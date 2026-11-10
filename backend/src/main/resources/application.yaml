@@ -41,8 +41,10 @@ spring:
 server:
   port: 8080
 
-# Jetons d'authentification (JWT)
 app:
+  # Fuseau horaire de l'atelier : définit « aujourd'hui » pour les dates de rupture estimées
+  time-zone: ${APP_TIME_ZONE:Europe/Brussels}
+  # Jetons d'authentification (JWT)
   jwt:
     # Clé de signature HS256 : au moins 32 caractères. La valeur par défaut ne sert qu'au développement,
     # en production elle doit venir de la variable d'environnement JWT_SECRET.

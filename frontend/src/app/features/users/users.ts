@@ -22,7 +22,6 @@ import { UserService } from './user.service';
   selector: 'app-users',
   imports: [MatButtonModule, MatIconModule, MatProgressBarModule, MatTableModule],
   templateUrl: './users.html',
-  styleUrl: './users.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class Users {

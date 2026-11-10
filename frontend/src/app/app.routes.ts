@@ -34,6 +34,10 @@ export const routes: Routes = [
         loadComponent: () => import('./features/stock/stock-movements').then((m) => m.StockMovements),
       },
       {
+        path: 'forecasts',
+        loadComponent: () => import('./features/forecasts/forecasts').then((m) => m.Forecasts),
+      },
+      {
         path: 'suppliers',
         loadComponent: () => import('./features/suppliers/suppliers').then((m) => m.Suppliers),
       },
