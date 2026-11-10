@@ -26,6 +26,14 @@ export const routes: Routes = [
         loadComponent: () => import('./features/dashboard/dashboard').then((m) => m.Dashboard),
       },
       {
+        path: 'products',
+        loadComponent: () => import('./features/products/products').then((m) => m.Products),
+      },
+      {
+        path: 'suppliers',
+        loadComponent: () => import('./features/suppliers/suppliers').then((m) => m.Suppliers),
+      },
+      {
         path: 'users',
         loadComponent: () => import('./features/users/users').then((m) => m.Users),
         canActivate: [roleGuard],

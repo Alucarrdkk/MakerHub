@@ -104,7 +104,7 @@ Chaque étape est vérifiée (build, tests, navigateur) avant la suivante.
 |---|---|---|
 | 0 | Socle : projets, Docker, dépôt | fait |
 | 1 | Authentification JWT, rôles, connexion | fait |
-| 2 | Produits et fournisseurs | à faire |
+| 2 | Produits et fournisseurs | fait |
 | 3 | Mouvements de stock | à faire |
 | 4 | Prévision des ruptures | à faire |
 | 5 | Bons de commande + PDF | à faire |

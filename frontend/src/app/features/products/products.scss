@@ -1,0 +1,36 @@
+/* Champ de recherche au-dessus du tableau, assez large pour une référence et un nom */
+.search-field {
+  width: min(100%, 26rem);
+  margin-bottom: 1rem;
+}
+
+.sku-cell {
+  white-space: nowrap;
+  font-family: ui-monospace, 'Cascadia Mono', Consolas, monospace;
+}
+
+/* Produit au seuil ou en dessous : un léger liseré à gauche de la ligne, sans colorer tout le tableau */
+.row--low-stock {
+  box-shadow: inset 3px 0 0 var(--mat-sys-error);
+}
+
+.stock {
+  white-space: nowrap;
+}
+
+.stock--low {
+  color: var(--mat-sys-error);
+  font-weight: 500;
+}
+
+/* Pastille « Stock bas », même forme que l'étiquette de rôle de l'écran Utilisateurs */
+.low-stock-badge {
+  display: inline-block;
+  margin-left: 0.5rem;
+  padding: 0.125rem 0.5rem;
+  border-radius: var(--mat-sys-corner-full);
+  font: var(--mat-sys-label-small);
+  white-space: nowrap;
+  background: var(--mat-sys-error-container);
+  color: var(--mat-sys-on-error-container);
+}

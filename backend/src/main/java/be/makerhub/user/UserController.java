@@ -2,6 +2,8 @@ package be.makerhub.user;
 
 import java.util.List;
 
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -23,6 +25,7 @@ import be.makerhub.user.dto.UserResponse;
 /**
  * Gestion des comptes utilisateurs. L'accès (rôle RESPONSABLE) est contrôlé dans SecurityConfig.
  */
+@Tag(name = "Utilisateurs", description = "Gestion des comptes (réservée au responsable)")
 @RestController
 @RequestMapping("/api/users")
 public class UserController {
@@ -33,11 +36,13 @@ public class UserController {
         this.userService = userService;
     }
 
+    @Operation(summary = "Lister les comptes")
     @GetMapping
     public List<UserResponse> findAll() {
         return userService.findAll();
     }
 
+    @Operation(summary = "Créer un compte")
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     public UserResponse create(@Valid @RequestBody CreateUserRequest request) {
@@ -46,12 +51,14 @@ public class UserController {
 
     // Pour update et delete, l'utilisateur connecté est transmis au service : il ne peut ni changer
     // le rôle de son propre compte, ni le supprimer
+    @Operation(summary = "Modifier un compte (sauf son propre rôle)")
     @PutMapping("/{id}")
     public UserResponse update(@PathVariable Long id, @Valid @RequestBody UpdateUserRequest request,
                                @AuthenticationPrincipal UserDetails currentUser) {
         return userService.update(id, request, currentUser.getUsername());
     }
 
+    @Operation(summary = "Supprimer un compte (sauf le sien)")
     @DeleteMapping("/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void delete(@PathVariable Long id, @AuthenticationPrincipal UserDetails currentUser) {

@@ -87,7 +87,7 @@ export class UserFormDialog {
       ? this.userService.update(this.editedUser.id, { fullName, role, password: password || null })
       : this.userService.create({ username, password, fullName, role });
 
-    this.saving.set(true);
+    this.setSaving(true);
     this.saveError.set(null);
     request.subscribe({
       next: () => {
@@ -98,10 +98,19 @@ export class UserFormDialog {
         this.dialogRef.close(true);
       },
       error: (error: unknown) => {
-        this.saving.set(false);
+        this.setSaving(false);
         this.saveError.set(getErrorMessage(error));
       },
     });
+  }
+
+  /**
+   * Pendant l'enregistrement, Échap et le clic à l'extérieur ne ferment plus le dialogue :
+   * sinon l'élément serait enregistré sans notification ni rafraîchissement de la liste.
+   */
+  private setSaving(saving: boolean): void {
+    this.saving.set(saving);
+    this.dialogRef.disableClose = saving;
   }
 
   private passwordValidators() {
