@@ -1,0 +1,83 @@
+<div class="page-header">
+  <h1 class="page-title">Fournisseurs</h1>
+  <button mat-flat-button type="button" (click)="openCreate()">
+    <mat-icon>add_business</mat-icon>
+    Nouveau fournisseur
+  </button>
+</div>
+
+<div class="table-card">
+  @if (loading()) {
+    <mat-progress-bar mode="indeterminate" aria-label="Chargement des fournisseurs" />
+  }
+
+  <table mat-table [dataSource]="suppliers()">
+    <ng-container matColumnDef="name">
+      <th mat-header-cell *matHeaderCellDef>Nom</th>
+      <td mat-cell *matCellDef="let supplier">{{ supplier.name }}</td>
+    </ng-container>
+
+    <ng-container matColumnDef="email">
+      <th mat-header-cell *matHeaderCellDef>E-mail</th>
+      <td mat-cell *matCellDef="let supplier">
+        @if (supplier.email) {
+          <a [href]="'mailto:' + supplier.email">{{ supplier.email }}</a>
+        } @else {
+          <span class="muted">—</span>
+        }
+      </td>
+    </ng-container>
+
+    <ng-container matColumnDef="phone">
+      <th mat-header-cell *matHeaderCellDef>Téléphone</th>
+      <td mat-cell *matCellDef="let supplier">
+        @if (supplier.phone) {
+          {{ supplier.phone }}
+        } @else {
+          <span class="muted">—</span>
+        }
+      </td>
+    </ng-container>
+
+    <ng-container matColumnDef="leadTimeDays">
+      <th mat-header-cell *matHeaderCellDef class="number-column">Délai de livraison</th>
+      <td mat-cell *matCellDef="let supplier" class="number-column">
+        {{ supplier.leadTimeDays }} {{ supplier.leadTimeDays > 1 ? 'jours' : 'jour' }}
+      </td>
+    </ng-container>
+
+    <ng-container matColumnDef="actions">
+      <th mat-header-cell *matHeaderCellDef class="actions-column">Actions</th>
+      <td mat-cell *matCellDef="let supplier" class="actions-column">
+        <button mat-icon-button type="button" [attr.aria-label]="'Modifier ' + supplier.name" (click)="openEdit(supplier)">
+          <mat-icon>edit</mat-icon>
+        </button>
+        <button
+          mat-icon-button
+          type="button"
+          [attr.aria-label]="'Supprimer ' + supplier.name"
+          (click)="confirmDelete(supplier)"
+        >
+          <mat-icon>delete</mat-icon>
+        </button>
+      </td>
+    </ng-container>
+
+    <tr mat-header-row *matHeaderRowDef="columns"></tr>
+    <tr mat-row *matRowDef="let row; columns: columns"></tr>
+    <tr class="mat-mdc-row" *matNoDataRow>
+      <td class="mat-mdc-cell empty-row" [attr.colspan]="columns.length">
+        @if (loading()) {
+          Chargement…
+        } @else if (loadError(); as message) {
+          <div class="load-error" role="alert">
+            <span>{{ message }}</span>
+            <button mat-button type="button" (click)="loadSuppliers()">Réessayer</button>
+          </div>
+        } @else {
+          Aucun fournisseur pour le moment. Ajoutez-en un avec « Nouveau fournisseur ».
+        }
+      </td>
+    </tr>
+  </table>
+</div>

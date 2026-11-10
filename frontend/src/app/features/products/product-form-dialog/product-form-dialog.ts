@@ -1,0 +1,158 @@
+import { DecimalPipe } from '@angular/common';
+import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import { MatButtonModule } from '@angular/material/button';
+import { MAT_DIALOG_DATA, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
+import { MatFormFieldModule } from '@angular/material/form-field';
+import { MatIconModule } from '@angular/material/icon';
+import { MatInputModule } from '@angular/material/input';
+import { MatSelectModule } from '@angular/material/select';
+
+import { getErrorMessage } from '../../../shared/models/api-error';
+import { Product, ProductRequest } from '../../../shared/models/product';
+import { Supplier } from '../../../shared/models/supplier';
+import { integer, maxDecimals } from '../../../shared/validators/number-validators';
+import { notBlank } from '../../../shared/validators/not-blank';
+import { SupplierService } from '../../suppliers/supplier.service';
+import { ProductService } from '../product.service';
+
+/** Mêmes limites que les annotations de validation du DTO du backend. */
+const SKU_MAX = 30;
+const NAME_MAX = 150;
+const UNIT_MAX = 20;
+const MIN_THRESHOLD_MIN = 0;
+const PACK_SIZE_MIN = 1;
+const PRICE_MIN = 0;
+const PRICE_DECIMALS = 2;
+
+/** Données d'ouverture du dialogue : le produit à modifier, ou null pour une création. */
+export interface ProductFormDialogData {
+  product: Product | null;
+}
+
+/**
+ * Dialogue de création / modification d'un produit.
+ * Il charge la liste des fournisseurs pour le sélecteur, puis enregistre lui-même via ProductService :
+ * en cas d'erreur (ex. référence déjà utilisée), il reste ouvert et affiche le message du backend ;
+ * en cas de succès, il se ferme avec `true`.
+ * Le stock actuel n'est pas modifiable ici : il n'évolue que par les mouvements de stock.
+ */
+@Component({
+  selector: 'app-product-form-dialog',
+  imports: [
+    DecimalPipe,
+    ReactiveFormsModule,
+    MatButtonModule,
+    MatDialogModule,
+    MatFormFieldModule,
+    MatIconModule,
+    MatInputModule,
+    MatSelectModule,
+  ],
+  templateUrl: './product-form-dialog.html',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+})
+export class ProductFormDialog {
+  private readonly productService = inject(ProductService);
+  private readonly supplierService = inject(SupplierService);
+  private readonly dialogRef = inject<MatDialogRef<ProductFormDialog, boolean>>(MatDialogRef);
+
+  /** Produit modifié ; null en création. */
+  readonly editedProduct = inject<ProductFormDialogData>(MAT_DIALOG_DATA).product;
+  readonly isEditMode = this.editedProduct !== null;
+  readonly limits = { SKU_MAX, NAME_MAX, UNIT_MAX, MIN_THRESHOLD_MIN, PACK_SIZE_MIN, PRICE_MIN, PRICE_DECIMALS };
+
+  readonly suppliers = signal<Supplier[]>([]);
+  readonly suppliersLoaded = signal(false);
+  readonly saving = signal(false);
+  readonly saveError = signal<string | null>(null);
+
+  private readonly formBuilder = inject(NonNullableFormBuilder);
+  readonly form = this.formBuilder.group({
+    sku: [this.editedProduct?.sku ?? '', [notBlank, Validators.maxLength(SKU_MAX)]],
+    name: [this.editedProduct?.name ?? '', [notBlank, Validators.maxLength(NAME_MAX)]],
+    unit: [this.editedProduct?.unit ?? '', [notBlank, Validators.maxLength(UNIT_MAX)]],
+    // Valeurs par défaut d'un nouveau produit : pas de seuil d'alerte, vendu à l'unité.
+    minThreshold: this.formBuilder.control<number | null>(this.editedProduct?.minThreshold ?? 0, [
+      Validators.required,
+      integer,
+      Validators.min(MIN_THRESHOLD_MIN),
+    ]),
+    packSize: this.formBuilder.control<number | null>(this.editedProduct?.packSize ?? 1, [
+      Validators.required,
+      integer,
+      Validators.min(PACK_SIZE_MIN),
+    ]),
+    unitPrice: this.formBuilder.control<number | null>(this.editedProduct?.unitPrice ?? null, [
+      Validators.required,
+      Validators.min(PRICE_MIN),
+      maxDecimals(PRICE_DECIMALS),
+    ]),
+    supplierId: this.formBuilder.control<number | null>(this.editedProduct?.supplierId ?? null, [
+      Validators.required,
+    ]),
+  });
+
+  constructor() {
+    this.loadSuppliers();
+  }
+
+  save(): void {
+    // Formulaire invalide : mat-error affiche déjà les messages (le formulaire est marqué « soumis »).
+    if (this.form.invalid) {
+      return;
+    }
+    const request = this.buildRequest();
+    const call = this.editedProduct
+      ? this.productService.update(this.editedProduct.id, request)
+      : this.productService.create(request);
+
+    this.setSaving(true);
+    this.saveError.set(null);
+    call.subscribe({
+      next: () => this.dialogRef.close(true),
+      error: (error: unknown) => {
+        this.setSaving(false);
+        this.saveError.set(getErrorMessage(error));
+      },
+    });
+  }
+
+  /**
+   * Pendant l'enregistrement, Échap et le clic à l'extérieur ne ferment plus le dialogue :
+   * sinon l'élément serait enregistré sans notification ni rafraîchissement de la liste.
+   */
+  private setSaving(saving: boolean): void {
+    this.saving.set(saving);
+    this.dialogRef.disableClose = saving;
+  }
+
+  private loadSuppliers(): void {
+    this.supplierService.getAll().subscribe({
+      next: (suppliers) => {
+        this.suppliers.set(suppliers);
+        this.suppliersLoaded.set(true);
+      },
+      // Sans fournisseurs, le produit ne peut pas être enregistré : on l'explique dans le bandeau d'erreur.
+      error: (error: unknown) => this.saveError.set(getErrorMessage(error)),
+    });
+  }
+
+  /**
+   * Les espaces autour des textes sont retirés. Le backend le fait aussi (et compare les références
+   * sans tenir compte de la casse) ; le faire ici envoie simplement les valeurs telles qu'elles seront enregistrées.
+   */
+  private buildRequest(): ProductRequest {
+    const { sku, name, unit, minThreshold, packSize, unitPrice, supplierId } = this.form.getRawValue();
+    // Les « ! » sont sûrs : Validators.required a été vérifié par save().
+    return {
+      sku: sku.trim(),
+      name: name.trim(),
+      unit: unit.trim(),
+      minThreshold: minThreshold!,
+      packSize: packSize!,
+      unitPrice: unitPrice!,
+      supplierId: supplierId!,
+    };
+  }
+}

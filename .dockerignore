@@ -1,0 +1,6 @@
+# Fichiers inutiles pour construire l'image du backend
+.git
+.env
+frontend
+docs
+backend/target

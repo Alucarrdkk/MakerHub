@@ -1,0 +1,51 @@
+# Configuration du backend MakerHub.
+# Chaque valeur ${NOM:défaut} peut être remplacée par une variable d'environnement
+# (fichier .env à la racine du projet, voir .env.example).
+
+spring:
+  application:
+    name: makerhub
+
+  # Charge le fichier .env s'il existe (lancement depuis backend/ ou depuis la racine)
+  config:
+    import:
+      - optional:file:../.env[.properties]
+      - optional:file:.env[.properties]
+
+  # Connexion à PostgreSQL
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/makerhub}
+    username: ${DB_USER:makerhub}
+    password: ${DB_PASSWORD:makerhub}
+
+  jpa:
+    hibernate:
+      # Le schéma est créé par Flyway ; Hibernate vérifie seulement que les entités correspondent
+      ddl-auto: validate
+    open-in-view: false
+
+  # Scripts SQL : schéma (database/migrations) puis données de démonstration (database/seed)
+  flyway:
+    locations: classpath:db/migration,classpath:db/seed
+
+  # Assistant IA : AI_PROVIDER choisit le fournisseur ("anthropic" pour Claude, "google-genai" pour Gemini)
+  ai:
+    model:
+      chat: ${AI_PROVIDER:anthropic}
+    anthropic:
+      api-key: ${ANTHROPIC_API_KEY:not-set}
+    google:
+      genai:
+        api-key: ${GEMINI_API_KEY:not-set}
+
+server:
+  port: 8080
+
+# Jetons d'authentification (JWT)
+app:
+  jwt:
+    # Clé de signature HS256 : au moins 32 caractères. La valeur par défaut ne sert qu'au développement,
+    # en production elle doit venir de la variable d'environnement JWT_SECRET.
+    secret: ${JWT_SECRET:change-me-this-is-a-development-secret-key}
+    # Durée de validité d'un jeton : 480 min = une journée de travail, ensuite il faut se reconnecter
+    expiration-minutes: 480
