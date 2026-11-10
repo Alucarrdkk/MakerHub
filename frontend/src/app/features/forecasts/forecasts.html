@@ -1,4 +1,11 @@
-<h1 class="page-title">Prévisions de rupture</h1>
+<div class="page-header">
+  <h1 class="page-title">Prévisions de rupture</h1>
+  <!-- Suite logique d'une prévision : la page des bons génère les propositions à partir de ces mêmes calculs. -->
+  <a mat-stroked-button routerLink="/orders">
+    <mat-icon>receipt_long</mat-icon>
+    Préparer les bons de commande
+  </a>
+</div>
 
 <!-- Synthèse calculée sur tous les produits, quel que soit le filtre du tableau.
      Masquée tant que les données ne sont pas là : des zéros laisseraient croire que tout va bien. -->

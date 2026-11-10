@@ -1,0 +1,146 @@
+package be.makerhub.order;
+
+import java.util.List;
+
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.Valid;
+import org.springframework.http.ContentDisposition;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.core.userdetails.UserDetails;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.ResponseStatus;
+import org.springframework.web.bind.annotation.RestController;
+
+import be.makerhub.order.dto.AddLineRequest;
+import be.makerhub.order.dto.CreatePurchaseOrderRequest;
+import be.makerhub.order.dto.ProposalResponse;
+import be.makerhub.order.dto.PurchaseOrderDetail;
+import be.makerhub.order.dto.PurchaseOrderSummary;
+import be.makerhub.order.dto.UpdateLineRequest;
+
+/**
+ * Bons de commande fournisseurs, accessibles à tout utilisateur connecté (magasinier et responsable).
+ */
+@Tag(name = "Bons de commande", description = """
+        Propositions automatiques, brouillons modifiables, validation, annulation et export PDF. \
+        Quantité proposée = consommation moyenne/jour × (délai fournisseur + 14 jours de couverture) \
+        + seuil minimum − stock actuel − quantité déjà en commande (bons validés ou partiellement reçus), \
+        arrondie au multiple supérieur du conditionnement ; aucune proposition si le résultat est <= 0. \
+        Statuts : DRAFT (seul modifiable / supprimable) → VALIDATED → CANCELLED ; toute autre transition → 409.""")
+@RestController
+@RequestMapping("/api/purchase-orders")
+public class PurchaseOrderController {
+
+    private final PurchaseOrderService purchaseOrderService;
+    private final OrderProposalService orderProposalService;
+    private final PurchaseOrderPdfService purchaseOrderPdfService;
+
+    public PurchaseOrderController(PurchaseOrderService purchaseOrderService,
+                                   OrderProposalService orderProposalService,
+                                   PurchaseOrderPdfService purchaseOrderPdfService) {
+        this.purchaseOrderService = purchaseOrderService;
+        this.orderProposalService = orderProposalService;
+        this.purchaseOrderPdfService = purchaseOrderPdfService;
+    }
+
+    @Operation(summary = "Lister les bons de commande (les plus récents d'abord), filtre facultatif par statut")
+    @GetMapping
+    public List<PurchaseOrderSummary> findAll(
+            @Parameter(description = "Ne garder que les bons de ce statut")
+            @RequestParam(required = false) PurchaseOrderStatus status) {
+        return purchaseOrderService.findAll(status);
+    }
+
+    @Operation(summary = "Consulter un bon de commande et ses lignes (triées par nom de produit)")
+    @GetMapping("/{id}")
+    public PurchaseOrderDetail findById(@PathVariable Long id) {
+        return purchaseOrderService.findById(id);
+    }
+
+    @Operation(summary = "Générer les propositions de commande",
+            description = "Produits dont la prévision n'est pas OK, regroupés par fournisseur dans le brouillon "
+                    + "existant le plus récent ou dans un nouveau brouillon. Un produit déjà présent dans un "
+                    + "brouillon est ignoré : relancer la génération ne crée pas de doublon. Chaque ligne "
+                    + "proposée porte sa justification chiffrée.")
+    @PostMapping("/proposals")
+    public ProposalResponse generateProposals(@AuthenticationPrincipal UserDetails currentUser) {
+        return orderProposalService.generateProposals(currentUser.getUsername());
+    }
+
+    @Operation(summary = "Créer un bon de commande vide (brouillon) pour un fournisseur")
+    @PostMapping
+    @ResponseStatus(HttpStatus.CREATED)
+    public PurchaseOrderDetail create(@Valid @RequestBody CreatePurchaseOrderRequest request,
+                                      @AuthenticationPrincipal UserDetails currentUser) {
+        return purchaseOrderService.create(request.supplierId(), currentUser.getUsername());
+    }
+
+    @Operation(summary = "Ajouter un produit à un brouillon (au prix actuel du produit)",
+            description = "409 si le bon n'est pas un brouillon, si le produit n'est pas fourni par le "
+                    + "fournisseur du bon ou s'il figure déjà dans le bon.")
+    @PostMapping("/{id}/lines")
+    @ResponseStatus(HttpStatus.CREATED)
+    public PurchaseOrderDetail addLine(@PathVariable Long id, @Valid @RequestBody AddLineRequest request) {
+        return purchaseOrderService.addLine(id, request.productId(), request.quantity());
+    }
+
+    @Operation(summary = "Modifier la quantité d'une ligne de brouillon (la justification est conservée)")
+    @PutMapping("/{id}/lines/{lineId}")
+    public PurchaseOrderDetail updateLine(@PathVariable Long id, @PathVariable Long lineId,
+                                          @Valid @RequestBody UpdateLineRequest request) {
+        return purchaseOrderService.updateLine(id, lineId, request.quantity());
+    }
+
+    @Operation(summary = "Retirer une ligne d'un brouillon")
+    @DeleteMapping("/{id}/lines/{lineId}")
+    public PurchaseOrderDetail removeLine(@PathVariable Long id, @PathVariable Long lineId) {
+        return purchaseOrderService.removeLine(id, lineId);
+    }
+
+    @Operation(summary = "Valider un brouillon (au moins une ligne)",
+            description = "Fixe la date de validation et la livraison prévue (aujourd'hui + délai du fournisseur).")
+    @PostMapping("/{id}/validate")
+    public PurchaseOrderDetail validate(@PathVariable Long id) {
+        return purchaseOrderService.validate(id);
+    }
+
+    @Operation(summary = "Annuler un bon validé (rien n'a encore été reçu)")
+    @PostMapping("/{id}/cancel")
+    public PurchaseOrderDetail cancel(@PathVariable Long id) {
+        return purchaseOrderService.cancel(id);
+    }
+
+    @Operation(summary = "Supprimer un brouillon (un bon validé s'annule)")
+    @DeleteMapping("/{id}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void delete(@PathVariable Long id) {
+        purchaseOrderService.delete(id);
+    }
+
+    @Operation(summary = "Télécharger le bon de commande en PDF (refusé pour un brouillon)")
+    // Pas de « produces = application/pdf » ici : Spring l'appliquerait aussi aux réponses d'erreur,
+    // et ne pourrait plus renvoyer le message JSON d'un 404 ou d'un 409. Le type est fixé dans la réponse.
+    @GetMapping("/{id}/pdf")
+    public ResponseEntity<byte[]> downloadPdf(@PathVariable Long id) {
+        PurchaseOrderPdf pdf = purchaseOrderPdfService.generate(id);
+        // attachment : le navigateur propose d'enregistrer le fichier, sous le nom de la référence du bon
+        ContentDisposition disposition = ContentDisposition.attachment().filename(pdf.fileName()).build();
+        return ResponseEntity.ok()
+                .contentType(MediaType.APPLICATION_PDF)
+                .header(HttpHeaders.CONTENT_DISPOSITION, disposition.toString())
+                .body(pdf.content());
+    }
+}

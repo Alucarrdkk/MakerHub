@@ -1,0 +1,373 @@
+package be.makerhub.order;
+
+import static be.makerhub.order.OrderTestData.AUTHOR;
+import static be.makerhub.order.OrderTestData.NOW;
+import static be.makerhub.order.OrderTestData.addLine;
+import static be.makerhub.order.OrderTestData.draft;
+import static be.makerhub.order.OrderTestData.product;
+import static be.makerhub.order.OrderTestData.supplier;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.inOrder;
+import static org.mockito.Mockito.lenient;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+import java.math.BigDecimal;
+import java.time.Clock;
+import java.time.LocalDate;
+import java.time.ZoneOffset;
+import java.util.Optional;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InOrder;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+
+import be.makerhub.common.BusinessRuleException;
+import be.makerhub.common.ResourceNotFoundException;
+import be.makerhub.order.dto.PurchaseOrderDetail;
+import be.makerhub.product.Product;
+import be.makerhub.product.ProductService;
+import be.makerhub.supplier.Supplier;
+import be.makerhub.supplier.SupplierService;
+import be.makerhub.user.UserService;
+
+/**
+ * Tests unitaires de PurchaseOrderService et des règles portées par l'entité PurchaseOrder :
+ * transitions de statut, lignes (fournisseur, doublon, justification), numérotation.
+ * Repositories et services simulés ; horloge FIXE au 10/11/2026.
+ */
+@ExtendWith(MockitoExtension.class)
+class PurchaseOrderServiceTest {
+
+    private static final LocalDate TODAY = LocalDate.of(2026, 11, 10);
+
+    // Délai de livraison de 6 jours
+    private final Supplier supplier = supplier(1L, "Atelier Fournitures", 6);
+    private final Supplier otherSupplier = supplier(2L, "Visserie Express", 2);
+    private final Product mdf = product(10L, "Panneau MDF", supplier, 40, 15, 10, "2.35");
+
+    @Mock
+    private PurchaseOrderRepository purchaseOrderRepository;
+
+    @Mock
+    private SupplierService supplierService;
+
+    @Mock
+    private ProductService productService;
+
+    @Mock
+    private UserService userService;
+
+    private PurchaseOrderService purchaseOrderService;
+
+    @BeforeEach
+    void setUp() {
+        purchaseOrderService = new PurchaseOrderService(purchaseOrderRepository, supplierService, productService,
+                userService, Clock.fixed(NOW, ZoneOffset.UTC));
+    }
+
+    // ---------- Création et numérotation ----------
+
+    @Test
+    void create_buildsEmptyDraftNumberedWithYearAndSequence() {
+        when(supplierService.getSupplier(1L)).thenReturn(supplier);
+        when(userService.getByUsername("magasinier")).thenReturn(AUTHOR);
+        when(purchaseOrderRepository.nextReferenceNumber()).thenReturn(42L);
+        when(purchaseOrderRepository.save(any(PurchaseOrder.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        PurchaseOrderDetail detail = purchaseOrderService.create(1L, "magasinier");
+
+        assertThat(detail.reference()).isEqualTo("BC-2026-0042");
+        assertThat(detail.status()).isEqualTo(PurchaseOrderStatus.DRAFT);
+        assertThat(detail.createdAt()).isEqualTo(NOW);
+        assertThat(detail.createdByName()).isEqualTo("Marc Magasinier");
+        assertThat(detail.lines()).isEmpty();
+        assertThat(detail.totalAmount()).isEqualByComparingTo("0.00");
+        assertThat(detail.validatedAt()).isNull();
+        assertThat(detail.late()).isFalse();
+    }
+
+    @Test
+    void findById_withUnknownOrder_throwsResourceNotFoundException() {
+        when(purchaseOrderRepository.findDetailById(99L)).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> purchaseOrderService.findById(99L))
+                .isInstanceOf(ResourceNotFoundException.class)
+                .hasMessage("Bon de commande introuvable (id 99)");
+    }
+
+    // ---------- Lignes ----------
+
+    @Test
+    void addLine_usesCurrentProductPriceAndNoJustification() {
+        PurchaseOrder order = givenOrder(draft(5L, supplier));
+        when(productService.getProduct(10L)).thenReturn(mdf);
+
+        PurchaseOrderDetail detail = purchaseOrderService.addLine(5L, 10L, 20);
+
+        assertThat(detail.lines()).singleElement().satisfies(line -> {
+            assertThat(line.quantityOrdered()).isEqualTo(20);
+            assertThat(line.unitPrice()).isEqualByComparingTo("2.35");
+            assertThat(line.lineTotal()).isEqualByComparingTo("47.00");
+            assertThat(line.justification()).isNull();
+        });
+        assertThat(detail.totalAmount()).isEqualByComparingTo("47.00");
+        // L'INSERT est envoyé tout de suite pour que la ligne ait son id dans la réponse
+        verify(purchaseOrderRepository).flush();
+        assertThat(order.getLines()).hasSize(1);
+    }
+
+    @Test
+    void addLine_withProductOfAnotherSupplier_isRefused() {
+        givenOrder(draft(5L, supplier));
+        Product screw = product(20L, "Vis M4", otherSupplier, 150, 200, 100, "0.11");
+        when(productService.getProduct(20L)).thenReturn(screw);
+
+        assertThatThrownBy(() -> purchaseOrderService.addLine(5L, 20L, 100))
+                .isInstanceOf(BusinessRuleException.class)
+                .hasMessage("Le produit « Vis M4 » n'est pas fourni par Atelier Fournitures : il ne peut pas figurer dans ce bon");
+    }
+
+    @Test
+    void addLine_withProductAlreadyInOrder_isRefused() {
+        PurchaseOrder order = givenOrder(draft(5L, supplier));
+        addLine(order, 1L, mdf, 10, null);
+        when(productService.getProduct(10L)).thenReturn(mdf);
+
+        assertThatThrownBy(() -> purchaseOrderService.addLine(5L, 10L, 5))
+                .isInstanceOf(BusinessRuleException.class)
+                .hasMessage("Le produit « Panneau MDF » figure déjà dans ce bon : modifiez la quantité de sa ligne");
+        assertThat(order.getLines()).hasSize(1);
+    }
+
+    @Test
+    void addLine_onValidatedOrder_isRefused() {
+        PurchaseOrder order = givenOrder(validatedOrder());
+        when(productService.getProduct(11L)).thenReturn(product(11L, "Alcool", supplier, 3, 3, 6, "9.80"));
+
+        assertThatThrownBy(() -> purchaseOrderService.addLine(5L, 11L, 6))
+                .isInstanceOf(BusinessRuleException.class)
+                .hasMessage("Le bon BC-2026-0005 a le statut « validé » : seul un brouillon peut être modifié ou supprimé");
+        assertThat(order.getLines()).hasSize(1);
+    }
+
+    @Test
+    void updateLine_changesQuantityAndKeepsJustification() {
+        PurchaseOrder order = givenOrder(draft(5L, supplier));
+        addLine(order, 1L, mdf, 10, "Justification d'origine");
+
+        PurchaseOrderDetail detail = purchaseOrderService.updateLine(5L, 1L, 30);
+
+        assertThat(detail.lines().getFirst().quantityOrdered()).isEqualTo(30);
+        assertThat(detail.lines().getFirst().justification()).isEqualTo("Justification d'origine");
+    }
+
+    @Test
+    void updateLine_withUnknownLine_throwsResourceNotFoundException() {
+        givenOrder(draft(5L, supplier));
+
+        assertThatThrownBy(() -> purchaseOrderService.updateLine(5L, 99L, 30))
+                .isInstanceOf(ResourceNotFoundException.class)
+                .hasMessage("Ligne introuvable (id 99) dans le bon BC-2026-0005");
+    }
+
+    @Test
+    void removeLine_onValidatedOrder_isRefused() {
+        PurchaseOrder order = givenOrder(validatedOrder());
+
+        assertThatThrownBy(() -> purchaseOrderService.removeLine(5L, 1L))
+                .isInstanceOf(BusinessRuleException.class);
+        assertThat(order.getLines()).hasSize(1);
+    }
+
+    @Test
+    void removeLine_onDraft_removesTheLine() {
+        PurchaseOrder order = givenOrder(draft(5L, supplier));
+        addLine(order, 1L, mdf, 10, null);
+
+        PurchaseOrderDetail detail = purchaseOrderService.removeLine(5L, 1L);
+
+        assertThat(detail.lines()).isEmpty();
+        assertThat(order.getLines()).isEmpty();
+    }
+
+    // ---------- Validation ----------
+
+    @Test
+    void validate_draftWithLines_setsValidationDateAndExpectedDelivery() {
+        PurchaseOrder order = givenOrder(draft(5L, supplier));
+        addLine(order, 1L, mdf, 10, null);
+
+        PurchaseOrderDetail detail = purchaseOrderService.validate(5L);
+
+        assertThat(detail.status()).isEqualTo(PurchaseOrderStatus.VALIDATED);
+        assertThat(detail.validatedAt()).isEqualTo(NOW);
+        // Aujourd'hui + délai du fournisseur (6 jours)
+        assertThat(detail.expectedDeliveryDate()).isEqualTo(TODAY.plusDays(6));
+        assertThat(detail.late()).isFalse();
+    }
+
+    @Test
+    void validate_locksTheOrderBeforeReadingItsStatus() {
+        PurchaseOrder order = givenOrder(draft(5L, supplier));
+        addLine(order, 1L, mdf, 10, null);
+
+        purchaseOrderService.validate(5L);
+
+        InOrder calls = inOrder(purchaseOrderRepository);
+        calls.verify(purchaseOrderRepository).findByIdForUpdate(5L);
+        calls.verify(purchaseOrderRepository).findDetailById(5L);
+    }
+
+    @Test
+    void writeOnUnknownOrder_throwsResourceNotFoundException() {
+        when(purchaseOrderRepository.findByIdForUpdate(99L)).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> purchaseOrderService.cancel(99L))
+                .isInstanceOf(ResourceNotFoundException.class)
+                .hasMessage("Bon de commande introuvable (id 99)");
+    }
+
+    @Test
+    void validate_whenAProductChangedSupplierSinceItsLine_isRefused() {
+        PurchaseOrder order = givenOrder(draft(5L, supplier));
+        addLine(order, 1L, mdf, 10, null);
+        // Le produit a été rattaché à un autre fournisseur après son ajout au brouillon
+        mdf.setSupplier(otherSupplier);
+
+        assertThatThrownBy(() -> purchaseOrderService.validate(5L))
+                .isInstanceOf(BusinessRuleException.class)
+                .hasMessage("Le produit « Panneau MDF » n'est pas fourni par Atelier Fournitures : il ne peut pas figurer dans ce bon");
+        assertThat(order.getStatus()).isEqualTo(PurchaseOrderStatus.DRAFT);
+    }
+
+    @Test
+    void requireExportable_onlyForValidatedOrReceivedOrders() {
+        PurchaseOrder order = validatedOrder();
+        order.requireExportable();
+
+        assertThatThrownBy(() -> draft(6L, supplier).requireExportable())
+                .isInstanceOf(BusinessRuleException.class)
+                .hasMessage("Le bon BC-2026-0006 a le statut « brouillon » : seul un bon validé, partiellement reçu ou reçu peut être exporté en PDF");
+        order.cancel();
+        assertThatThrownBy(order::requireExportable)
+                .isInstanceOf(BusinessRuleException.class)
+                .hasMessageStartingWith("Le bon BC-2026-0005 a le statut « annulé »");
+        assertThat(PurchaseOrderStatus.EXPORTABLE).containsExactlyInAnyOrder(PurchaseOrderStatus.VALIDATED,
+                PurchaseOrderStatus.PARTIALLY_RECEIVED, PurchaseOrderStatus.RECEIVED);
+    }
+
+    @Test
+    void validate_draftWithoutLine_isRefused() {
+        PurchaseOrder order = givenOrder(draft(5L, supplier));
+
+        assertThatThrownBy(() -> purchaseOrderService.validate(5L))
+                .isInstanceOf(BusinessRuleException.class)
+                .hasMessage("Le bon BC-2026-0005 ne contient aucune ligne : il ne peut pas être validé");
+        assertThat(order.getStatus()).isEqualTo(PurchaseOrderStatus.DRAFT);
+    }
+
+    @Test
+    void validate_alreadyValidatedOrder_isRefused() {
+        givenOrder(validatedOrder());
+
+        assertThatThrownBy(() -> purchaseOrderService.validate(5L))
+                .isInstanceOf(BusinessRuleException.class)
+                .hasMessage("Le bon BC-2026-0005 a le statut « validé » : seul un brouillon peut être validé");
+    }
+
+    // ---------- Annulation ----------
+
+    @Test
+    void cancel_validatedOrder_becomesCancelled() {
+        givenOrder(validatedOrder());
+
+        assertThat(purchaseOrderService.cancel(5L).status()).isEqualTo(PurchaseOrderStatus.CANCELLED);
+    }
+
+    @Test
+    void cancel_draft_isRefused() {
+        givenOrder(draft(5L, supplier));
+
+        assertThatThrownBy(() -> purchaseOrderService.cancel(5L))
+                .isInstanceOf(BusinessRuleException.class)
+                .hasMessageStartingWith("Le bon BC-2026-0005 a le statut « brouillon » : seul un bon validé");
+    }
+
+    @Test
+    void cancel_alreadyCancelledOrder_isRefused() {
+        PurchaseOrder order = givenOrder(validatedOrder());
+        order.cancel();
+
+        assertThatThrownBy(() -> purchaseOrderService.cancel(5L))
+                .isInstanceOf(BusinessRuleException.class)
+                .hasMessageStartingWith("Le bon BC-2026-0005 a le statut « annulé »");
+    }
+
+    // ---------- Suppression et retard ----------
+
+    @Test
+    void delete_draft_deletesIt() {
+        PurchaseOrder order = givenOrder(draft(5L, supplier));
+
+        purchaseOrderService.delete(5L);
+
+        verify(purchaseOrderRepository).delete(order);
+    }
+
+    @Test
+    void delete_validatedOrder_isRefused() {
+        givenOrder(validatedOrder());
+
+        assertThatThrownBy(() -> purchaseOrderService.delete(5L))
+                .isInstanceOf(BusinessRuleException.class);
+        verify(purchaseOrderRepository, never()).delete(any());
+    }
+
+    @Test
+    void isLate_onlyForOrdersAwaitingDeliveryPastTheExpectedDate() {
+        PurchaseOrder order = validatedOrder();
+        LocalDate expected = order.getExpectedDeliveryDate();
+
+        assertThat(order.isLate(expected)).isFalse();
+        assertThat(order.isLate(expected.plusDays(1))).isTrue();
+        order.cancel();
+        // Un bon annulé n'est plus attendu : jamais en retard
+        assertThat(order.isLate(expected.plusDays(1))).isFalse();
+        assertThat(draft(6L, supplier).isLate(expected.plusDays(1))).isFalse();
+    }
+
+    @Test
+    void totalAmount_sumsLinesWithTwoDecimals() {
+        PurchaseOrder order = draft(5L, supplier);
+        addLine(order, 1L, mdf, 3, null);
+        addLine(order, 2L, product(11L, "Alcool", supplier, 3, 3, 6, "9.80"), 6, null);
+
+        // 3 × 2,35 + 6 × 9,80 = 7,05 + 58,80
+        assertThat(order.getTotalAmount()).isEqualTo(new BigDecimal("65.85"));
+    }
+
+    /** Bon n° 5 validé aujourd'hui avec une ligne (livraison prévue dans 6 jours). */
+    private PurchaseOrder validatedOrder() {
+        PurchaseOrder order = draft(5L, supplier);
+        addLine(order, 1L, mdf, 10, null);
+        order.validate(NOW, TODAY.plusDays(6));
+        return order;
+    }
+
+    /**
+     * Le bon est trouvé par la lecture verrouillée (écritures) comme par la lecture du détail.
+     * lenient : les tests de lecture seule n'utilisent pas la lecture verrouillée.
+     */
+    private PurchaseOrder givenOrder(PurchaseOrder order) {
+        lenient().when(purchaseOrderRepository.findByIdForUpdate(order.getId())).thenReturn(Optional.of(order));
+        when(purchaseOrderRepository.findDetailById(order.getId())).thenReturn(Optional.of(order));
+        return order;
+    }
+}

@@ -18,6 +18,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 
 import be.makerhub.common.BusinessRuleException;
 import be.makerhub.common.ResourceNotFoundException;
+import be.makerhub.order.PurchaseOrderLineRepository;
 import be.makerhub.product.dto.ProductRequest;
 import be.makerhub.product.dto.ProductResponse;
 import be.makerhub.stock.StockMovementRepository;
@@ -40,6 +41,9 @@ class ProductServiceTest {
 
     @Mock
     private StockMovementRepository stockMovementRepository;
+
+    @Mock
+    private PurchaseOrderLineRepository purchaseOrderLineRepository;
 
     @InjectMocks
     private ProductService productService;
@@ -116,6 +120,19 @@ class ProductServiceTest {
         assertThatThrownBy(() -> productService.delete(1L))
                 .isInstanceOf(BusinessRuleException.class)
                 .hasMessage("Ce produit a des mouvements de stock : il ne peut pas être supprimé");
+        verify(productRepository, never()).delete(any());
+    }
+
+    @Test
+    void delete_whenProductIsInPurchaseOrder_throwsBusinessRuleException() {
+        Product product = new Product("ELE-ESP32", "ESP32", "pièce", 5, 1, BigDecimal.ONE, SUPPLIER);
+        when(productRepository.findById(1L)).thenReturn(Optional.of(product));
+        when(stockMovementRepository.existsByProductId(1L)).thenReturn(false);
+        when(purchaseOrderLineRepository.existsByProductId(1L)).thenReturn(true);
+
+        assertThatThrownBy(() -> productService.delete(1L))
+                .isInstanceOf(BusinessRuleException.class)
+                .hasMessage("Ce produit figure dans des bons de commande : il ne peut pas être supprimé");
         verify(productRepository, never()).delete(any());
     }
 

@@ -175,3 +175,47 @@ FROM movements m
 -- Une quantité nulle (ex. produit sans stock ni sortie) ne donne pas de mouvement : CHECK quantity > 0
 WHERE m.qty > 0
 ORDER BY m.local_at, m.product_id;
+
+-- ---------------------------------------------------------------------------------------------
+-- Bons de commande de démonstration (étape 5) : deux bons VALIDÉS, en attente de livraison.
+--   - ElectroComposants : validé il y a 12 jours, livraison prévue il y a 2 jours → EN RETARD ;
+--   - Visserie Express  : validé hier, livraison prévue demain → en cours.
+-- Leurs quantités comptent comme « déjà en commande » dans les propositions automatiques.
+-- Ils ne créent aucun mouvement de stock : le stock ne change qu'à la réception (étape 6).
+--
+-- Idempotence : les bons ne sont insérés que si la table est encore vide (premier lancement).
+-- Dates relatives à now(), et « aujourd'hui » pris en heure de Bruxelles, comme l'historique ci-dessus.
+-- ---------------------------------------------------------------------------------------------
+WITH demo_orders (supplier_name, sku, quantity, validated_days_ago, delivery_in_days) AS (
+    VALUES
+    ('ElectroComposants', 'ELE-ESP32', 10, 12, -2),
+    ('Visserie Express',  'VIS-M4-16', 200, 1, 1)
+),
+inserted_orders AS (
+    INSERT INTO purchase_orders (reference, supplier_id, status, created_at, created_by,
+                                 validated_at, expected_delivery_date)
+    SELECT
+        -- Référence au format BC-AAAA-NNNN, numérotée par la même séquence que l'application
+        'BC-' || to_char(now() AT TIME ZONE 'Europe/Brussels', 'YYYY') || '-'
+            || lpad(nextval('purchase_order_reference_seq')::text, 4, '0'),
+        s.id,
+        'VALIDATED',
+        -- Brouillon créé une heure avant sa validation
+        now() - make_interval(days => d.validated_days_ago) - interval '1 hour',
+        (SELECT u.id FROM users u WHERE u.username = 'magasinier'),
+        now() - make_interval(days => d.validated_days_ago),
+        (now() AT TIME ZONE 'Europe/Brussels')::date + d.delivery_in_days
+    FROM demo_orders d
+    JOIN suppliers s ON s.name = d.supplier_name
+    WHERE NOT EXISTS (SELECT 1 FROM purchase_orders)
+    -- Le plus ancien reçoit le premier numéro (PostgreSQL trie avant d'appeler nextval)
+    ORDER BY d.validated_days_ago DESC
+    RETURNING id, supplier_id
+)
+-- Une ligne par bon, au prix actuel du produit ; pas de justification (bons « saisis à la main »)
+INSERT INTO purchase_order_lines (purchase_order_id, product_id, quantity_ordered, unit_price)
+SELECT o.id, p.id, d.quantity, p.unit_price
+FROM inserted_orders o
+JOIN suppliers s ON s.id = o.supplier_id
+JOIN demo_orders d ON d.supplier_name = s.name
+JOIN products p ON lower(p.sku) = lower(d.sku);

@@ -1,0 +1,54 @@
+package be.makerhub.order;
+
+import java.math.BigDecimal;
+import java.time.Instant;
+
+import org.springframework.test.util.ReflectionTestUtils;
+
+import be.makerhub.product.Product;
+import be.makerhub.supplier.Supplier;
+import be.makerhub.user.Role;
+import be.makerhub.user.User;
+
+/**
+ * Entités prêtes à l'emploi pour les tests unitaires des bons de commande.
+ * Les id sont normalement attribués par la base : les tests les écrivent directement (ReflectionTestUtils)
+ * pour simuler des entités relues en base.
+ */
+final class OrderTestData {
+
+    static final Instant NOW = Instant.parse("2026-11-10T10:00:00Z");
+    static final User AUTHOR = new User("magasinier", "hash", "Marc Magasinier", Role.MAGASINIER);
+
+    private OrderTestData() {
+    }
+
+    static Supplier supplier(Long id, String name, int leadTimeDays) {
+        Supplier supplier = new Supplier(name, null, null, leadTimeDays);
+        ReflectionTestUtils.setField(supplier, "id", id);
+        return supplier;
+    }
+
+    static Product product(Long id, String name, Supplier supplier, int stock, int minThreshold, int packSize,
+                           String unitPrice) {
+        Product product = new Product("SKU-" + id, name, "pièce", minThreshold, packSize, new BigDecimal(unitPrice),
+                supplier);
+        ReflectionTestUtils.setField(product, "id", id);
+        ReflectionTestUtils.setField(product, "currentStock", stock);
+        return product;
+    }
+
+    static PurchaseOrder draft(Long id, Supplier supplier) {
+        PurchaseOrder order = new PurchaseOrder("BC-2026-" + String.format("%04d", id), supplier, AUTHOR, NOW);
+        ReflectionTestUtils.setField(order, "id", id);
+        return order;
+    }
+
+    /** Ajoute une ligne au brouillon et lui donne un id, comme après son enregistrement. */
+    static PurchaseOrderLine addLine(PurchaseOrder order, Long lineId, Product product, int quantity,
+                                     String justification) {
+        PurchaseOrderLine line = order.addLine(product, quantity, justification);
+        ReflectionTestUtils.setField(line, "id", lineId);
+        return line;
+    }
+}

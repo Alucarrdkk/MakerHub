@@ -38,6 +38,15 @@ export const routes: Routes = [
         loadComponent: () => import('./features/forecasts/forecasts').then((m) => m.Forecasts),
       },
       {
+        path: 'orders',
+        loadComponent: () => import('./features/orders/orders').then((m) => m.Orders),
+      },
+      {
+        path: 'orders/:id',
+        loadComponent: () =>
+          import('./features/orders/order-detail/order-detail').then((m) => m.OrderDetail),
+      },
+      {
         path: 'suppliers',
         loadComponent: () => import('./features/suppliers/suppliers').then((m) => m.Suppliers),
       },

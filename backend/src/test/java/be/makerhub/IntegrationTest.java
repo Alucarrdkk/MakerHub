@@ -67,6 +67,19 @@ public abstract class IntegrationTest {
                 .orElseThrow(() -> new AssertionError("Fournisseur « " + name + " » absent de GET /api/suppliers"));
     }
 
+    /** Identifiant d'un produit du seed, retrouvé par sa référence via la recherche. */
+    protected long productIdBySku(String bearer, String sku) throws Exception {
+        String body = mockMvc.perform(get("/api/products").param("search", sku).header(HttpHeaders.AUTHORIZATION, bearer))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        List<Map<String, Object>> products = JsonPath.read(body, "$");
+        return products.stream()
+                .filter(product -> sku.equals(product.get("sku")))
+                .map(product -> ((Number) product.get("id")).longValue())
+                .findFirst()
+                .orElseThrow(() -> new AssertionError("Produit « " + sku + " » absent de GET /api/products"));
+    }
+
     protected static String loginJson(String username, String password) {
         return """
                 {"username": "%s", "password": "%s"}

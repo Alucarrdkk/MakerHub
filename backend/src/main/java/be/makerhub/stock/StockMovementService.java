@@ -9,14 +9,12 @@ import org.springframework.transaction.annotation.Transactional;
 
 import be.makerhub.common.BusinessRuleException;
 import be.makerhub.common.PageResponse;
-import be.makerhub.common.ResourceNotFoundException;
 import be.makerhub.product.Product;
 import be.makerhub.product.ProductRepository;
 import be.makerhub.product.ProductService;
 import be.makerhub.stock.dto.StockMovementRequest;
 import be.makerhub.stock.dto.StockMovementResponse;
-import be.makerhub.user.User;
-import be.makerhub.user.UserRepository;
+import be.makerhub.user.UserService;
 
 /**
  * Règles métier des mouvements de stock. C'est le SEUL endroit de l'application qui modifie
@@ -35,19 +33,19 @@ public class StockMovementService {
     private final StockMovementRepository stockMovementRepository;
     private final ProductRepository productRepository;
     private final ProductService productService;
-    private final UserRepository userRepository;
+    private final UserService userService;
     // Sert uniquement à relire le produit après la mise à jour de son stock (refresh)
     private final EntityManager entityManager;
 
     public StockMovementService(StockMovementRepository stockMovementRepository,
                                 ProductRepository productRepository,
                                 ProductService productService,
-                                UserRepository userRepository,
+                                UserService userService,
                                 EntityManager entityManager) {
         this.stockMovementRepository = stockMovementRepository;
         this.productRepository = productRepository;
         this.productService = productService;
-        this.userRepository = userRepository;
+        this.userService = userService;
         this.entityManager = entityManager;
     }
 
@@ -91,12 +89,7 @@ public class StockMovementService {
                 request.quantity(),
                 product.getCurrentStock(),
                 blankToNull(request.reason()),
-                getAuthor(username));
+                userService.getByUsername(username));
         return StockMovementMapper.toResponse(stockMovementRepository.save(movement));
-    }
-
-    private User getAuthor(String username) {
-        return userRepository.findByUsername(username)
-                .orElseThrow(() -> new ResourceNotFoundException("Utilisateur introuvable : " + username));
     }
 }
