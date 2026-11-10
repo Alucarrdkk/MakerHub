@@ -3,10 +3,12 @@ package be.makerhub.order;
 import java.util.Set;
 
 /**
- * Étapes de la vie d'un bon de commande (mêmes valeurs que le CHECK de la migration V4).
+ * Étapes de la vie d'un bon de commande (mêmes valeurs que le CHECK des migrations V4 et V5).
  *
- * Transitions autorisées : DRAFT → VALIDATED → PARTIALLY_RECEIVED → RECEIVED (réception, étape 6),
- * et VALIDATED → CANCELLED tant que rien n'a été reçu. Elles sont contrôlées par PurchaseOrder.
+ * Transitions autorisées, contrôlées par PurchaseOrder :
+ * DRAFT → VALIDATED → (PARTIALLY_RECEIVED →) RECEIVED par les réceptions,
+ * VALIDATED → CANCELLED tant que rien n'a été reçu,
+ * PARTIALLY_RECEIVED → CLOSED quand le reste ne sera jamais livré.
  */
 public enum PurchaseOrderStatus {
 
@@ -23,19 +25,25 @@ public enum PurchaseOrderStatus {
     RECEIVED("reçu"),
 
     /** Annulé avant toute réception. */
-    CANCELLED("annulé");
+    CANCELLED("annulé"),
+
+    /** Soldé : partiellement reçu, le reste ne sera jamais livré. Plus rien n'est attendu. */
+    CLOSED("soldé");
 
     /**
      * Statuts dont la marchandise est attendue : leurs quantités restant à livrer comptent
-     * comme « déjà en commande », et ce sont les seuls bons qui peuvent être en retard.
+     * comme « déjà en commande », ce sont les seuls bons qui peuvent être en retard,
+     * et les seuls qui peuvent être réceptionnés.
+     * CLOSED n'en fait volontairement pas partie : le reliquat d'un bon soldé n'arrivera plus.
      */
     public static final Set<PurchaseOrderStatus> AWAITING_DELIVERY = Set.of(VALIDATED, PARTIALLY_RECEIVED);
 
     /**
      * Statuts dont le PDF peut être produit : le bon a été validé et n'est pas annulé.
      * Un brouillon peut encore changer ; un bon annulé ne doit pas être envoyé au fournisseur.
+     * Un bon soldé reste exportable : c'est un document de l'historique des achats.
      */
-    public static final Set<PurchaseOrderStatus> EXPORTABLE = Set.of(VALIDATED, PARTIALLY_RECEIVED, RECEIVED);
+    public static final Set<PurchaseOrderStatus> EXPORTABLE = Set.of(VALIDATED, PARTIALLY_RECEIVED, RECEIVED, CLOSED);
 
     // Libellé français, utilisé dans les messages d'erreur
     private final String label;

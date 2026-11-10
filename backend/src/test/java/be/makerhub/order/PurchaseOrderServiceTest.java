@@ -254,13 +254,13 @@ class PurchaseOrderServiceTest {
 
         assertThatThrownBy(() -> draft(6L, supplier).requireExportable())
                 .isInstanceOf(BusinessRuleException.class)
-                .hasMessage("Le bon BC-2026-0006 a le statut « brouillon » : seul un bon validé, partiellement reçu ou reçu peut être exporté en PDF");
+                .hasMessage("Le bon BC-2026-0006 a le statut « brouillon » : seul un bon validé, partiellement reçu, reçu ou soldé peut être exporté en PDF");
         order.cancel();
         assertThatThrownBy(order::requireExportable)
                 .isInstanceOf(BusinessRuleException.class)
                 .hasMessageStartingWith("Le bon BC-2026-0005 a le statut « annulé »");
         assertThat(PurchaseOrderStatus.EXPORTABLE).containsExactlyInAnyOrder(PurchaseOrderStatus.VALIDATED,
-                PurchaseOrderStatus.PARTIALLY_RECEIVED, PurchaseOrderStatus.RECEIVED);
+                PurchaseOrderStatus.PARTIALLY_RECEIVED, PurchaseOrderStatus.RECEIVED, PurchaseOrderStatus.CLOSED);
     }
 
     @Test

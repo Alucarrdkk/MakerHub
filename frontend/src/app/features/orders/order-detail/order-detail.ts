@@ -27,7 +27,11 @@ import { filter, Observable } from 'rxjs';
 import { ConfirmDialog, ConfirmDialogData } from '../../../shared/components/confirm-dialog/confirm-dialog';
 import { getErrorMessage } from '../../../shared/models/api-error';
 import {
+  hasReception,
+  isExportable,
   isPackMultiple,
+  isReceivable,
+  linesToReceive,
   ORDER_QUANTITY_MAX,
   ORDER_QUANTITY_MIN,
   PURCHASE_ORDER_STATUS_BADGES,
@@ -40,13 +44,16 @@ import { saveFile } from '../../../shared/utils/save-file';
 import { integer } from '../../../shared/validators/number-validators';
 import { openAddLineDialog } from '../add-line-dialog/add-line-dialog';
 import { PurchaseOrderService } from '../purchase-order.service';
+import { openReceptionDialog } from '../reception-dialog/reception-dialog';
 
 /**
  * Page de détail d'un bon de commande (deux rôles). Ce qui est proposé dépend du statut :
  * - brouillon : lignes modifiables (quantité, ajout, retrait), validation ou suppression du brouillon ;
- * - validé : export PDF et annulation ;
- * - reçu (partiellement ou non) : export PDF, avec la quantité déjà reçue par ligne ;
+ * - validé : réception de la livraison, export PDF et annulation ;
+ * - reçu partiellement : nouvelle réception, export PDF, ou solde du bon si le reste ne viendra jamais ;
+ * - reçu ou soldé : consultation et export PDF ;
  * - annulé : consultation seule (le backend refuse aussi son PDF).
+ * Dès qu'une livraison a été reçue, le tableau montre par ligne le commandé, le reçu et le reste.
  * Chaque action renvoie le bon à jour, qui remplace simplement celui affiché.
  * La justification des lignes proposées est affichée sous le produit : elle explique la quantité au magasinier.
  */
@@ -91,25 +98,28 @@ export class OrderDetail {
 
   readonly isDraft = computed(() => this.order()?.status === 'DRAFT');
   readonly canCancel = computed(() => this.order()?.status === 'VALIDATED');
-  /**
-   * PDF disponible pour un bon validé, reçu partiellement ou reçu : même règle que le backend,
-   * qui refuse (409) le PDF d'un brouillon ou d'un bon annulé.
-   */
+  readonly canReceive = computed(() => {
+    const status = this.order()?.status;
+    return !!status && isReceivable(status);
+  });
+  /** Solder n'a de sens que si une partie est arrivée et que le reste ne viendra plus. */
+  readonly canClose = computed(() => this.order()?.status === 'PARTIALLY_RECEIVED');
+  /** PDF disponible pour un bon validé, reçu (en partie ou non) ou soldé : même règle que le backend. */
   readonly canExportPdf = computed(() => {
     const status = this.order()?.status;
-    return status === 'VALIDATED' || status === 'PARTIALLY_RECEIVED' || status === 'RECEIVED';
+    return !!status && isExportable(status);
   });
-  /** La quantité reçue n'a de sens qu'une fois une réception commencée. */
+  /** Les quantités reçues et restantes n'ont de sens qu'après une première livraison. */
   readonly showReceived = computed(() => {
-    const status = this.order()?.status;
-    return status === 'PARTIALLY_RECEIVED' || status === 'RECEIVED';
+    const order = this.order();
+    return !!order && hasReception(order);
   });
 
-  /** Colonnes du tableau des lignes : « Reçu » et « Actions » n'apparaissent que lorsqu'elles servent. */
+  /** Colonnes du tableau des lignes : « Reçu », « Reste » et « Actions » n'apparaissent que lorsqu'elles servent. */
   readonly columns = computed(() => [
     'product',
     'quantity',
-    ...(this.showReceived() ? ['quantityReceived'] : []),
+    ...(this.showReceived() ? ['quantityReceived', 'remaining'] : []),
     'packSize',
     'unitPrice',
     'lineTotal',
@@ -218,16 +228,7 @@ export class OrderDetail {
   }
 
   openAddLine(order: PurchaseOrderDetail): void {
-    openAddLineDialog(this.dialog, order).subscribe((updated) => {
-      if (updated) {
-        this.order.set(updated);
-        this.notification.success('Ligne ajoutée.');
-      } else {
-        // Dialogue fermé sans ajout : l'ajout a peut-être échoué parce que le bon a changé ailleurs
-        // (ex. validé depuis un autre poste). Recharger garantit d'afficher son état réel.
-        this.loadOrder();
-      }
-    });
+    openAddLineDialog(this.dialog, order).subscribe((updated) => this.applyDialogResult(updated, 'Ligne ajoutée.'));
   }
 
   // --- Actions sur le bon ---
@@ -269,6 +270,27 @@ export class OrderDetail {
     });
   }
 
+  // --- Réception (bon validé ou reçu partiellement) ---
+
+  openReception(order: PurchaseOrderDetail): void {
+    openReceptionDialog(this.dialog, order).subscribe((updated) =>
+      this.applyDialogResult(updated, 'Réception enregistrée : le stock a été mis à jour.'),
+    );
+  }
+
+  confirmClose(order: PurchaseOrderDetail): void {
+    const pendingLines = linesToReceive(order).length;
+    this.confirm({
+      title: 'Solder le bon',
+      message:
+        `Le bon ${order.reference} passera au statut « Soldé » : le reste de ${pendingLines} ligne(s) ` +
+        `ne sera plus attendu ni compté comme « en commande ». Les quantités déjà reçues restent en stock. ` +
+        `Cette action est définitive.`,
+      confirmLabel: 'Solder le bon',
+      cancelLabel: 'Garder le bon',
+    }).subscribe(() => this.runAction(this.orderService.close(order.id), `Bon ${order.reference} soldé.`));
+  }
+
   exportPdf(order: PurchaseOrderDetail): void {
     this.busy.set(true);
     this.orderService.getPdf(order.id, `${order.reference}.pdf`).subscribe({
@@ -286,6 +308,21 @@ export class OrderDetail {
       .open<ConfirmDialog, ConfirmDialogData, true>(ConfirmDialog, { data })
       .afterClosed()
       .pipe(filter((confirmed): confirmed is true => confirmed === true));
+  }
+
+  /**
+   * Résultat d'un dialogue qui enregistre lui-même (ajout de ligne, réception) : le bon à jour,
+   * ou undefined s'il a été fermé sans enregistrer. Dans ce cas l'action a peut-être échoué parce que
+   * le bon a changé ailleurs (ex. validé ou réceptionné depuis un autre poste) : recharger garantit
+   * d'afficher son état réel.
+   */
+  private applyDialogResult(updated: PurchaseOrderDetail | undefined, successMessage: string): void {
+    if (updated) {
+      this.order.set(updated);
+      this.notification.success(successMessage);
+    } else {
+      this.loadOrder();
+    }
   }
 
   /** Exécute une action qui renvoie le bon à jour, puis l'affiche à la place de l'ancien. */

@@ -80,6 +80,22 @@ class StockMovementServiceTest {
         assertThat(response.createdAt()).isNotNull();
     }
 
+    /** Point d'entrée à paramètres métier, utilisé par la réception des bons de commande (et plus tard l'IA). */
+    @Test
+    void recordMovement_withBusinessParameters_recordsReasonAndAuthor() {
+        when(productRepository.addToStock(1L, 4)).thenReturn(1);
+        when(productService.getProduct(1L)).thenReturn(productWithStock(16));
+        when(userService.getByUsername("responsable")).thenReturn(AUTHOR);
+        when(stockMovementRepository.save(any(StockMovement.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        StockMovementResponse response = stockMovementService.recordMovement(
+                1L, MovementType.IN, 4, "Réception du bon BC-2026-0007", "responsable");
+
+        assertThat(response.quantity()).isEqualTo(4);
+        assertThat(response.stockAfter()).isEqualTo(16);
+        assertThat(response.reason()).isEqualTo("Réception du bon BC-2026-0007");
+    }
+
     @Test
     void create_exit_subtractsQuantity() {
         // Une sortie se traduit par une variation négative du stock

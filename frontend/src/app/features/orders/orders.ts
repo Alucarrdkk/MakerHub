@@ -32,13 +32,14 @@ const STATUS_FILTERS: { value: StatusFilter; label: string }[] = [
   { value: 'VALIDATED', label: 'Validés' },
   { value: 'PARTIALLY_RECEIVED', label: 'Reçus partiellement' },
   { value: 'RECEIVED', label: 'Reçus' },
+  { value: 'CLOSED', label: 'Soldés' },
   { value: 'CANCELLED', label: 'Annulés' },
 ];
 
 /**
  * Page « Bons de commande » (deux rôles) : liste filtrable par statut (filtre fait par le serveur),
  * génération automatique des propositions à partir des prévisions, et création d'un bon à la main.
- * Le travail sur un bon (lignes, validation, PDF) se fait sur sa page de détail.
+ * Le travail sur un bon (lignes, validation, réception, PDF) se fait sur sa page de détail.
  */
 @Component({
   selector: 'app-orders',

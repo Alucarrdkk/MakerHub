@@ -70,6 +70,7 @@ public final class PurchaseOrderMapper {
                 product.getPackSize(),
                 line.getQuantityOrdered(),
                 line.getQuantityReceived(),
+                line.getRemainingQuantity(),
                 line.getUnitPrice(),
                 line.getLineTotal(),
                 line.getJustification());

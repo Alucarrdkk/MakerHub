@@ -57,9 +57,17 @@ public class StockMovementService {
                 .map(StockMovementMapper::toResponse));
     }
 
+    /** Mouvement saisi par un utilisateur via l'API (formulaire des mouvements de stock). */
+    @Transactional
+    public StockMovementResponse create(StockMovementRequest request, String username) {
+        return recordMovement(request.productId(), request.type(), request.quantity(), request.reason(), username);
+    }
+
     /**
      * Enregistre un mouvement et met à jour le stock, dans une seule transaction : si une étape échoue,
      * rien n'est enregistré (ni le mouvement, ni le changement de stock).
+     * Paramètres métier plutôt qu'un DTO HTTP : c'est le point d'entrée commun de tout ce qui modifie
+     * le stock (saisie manuelle, réception d'un bon de commande, assistant IA).
      *
      * Peut être appelée depuis une transaction existante (ex. réception d'un bon de commande) : elle s'y
      * joint, et les entités déjà chargées par l'appelant restent gérées par Hibernate (seul le produit
@@ -68,16 +76,21 @@ public class StockMovementService {
      * Le stock est modifié EN PREMIER, par une requête atomique qui refuse un stock négatif
      * (voir ProductRepository.addToStock) : la ligne du produit reste ensuite verrouillée jusqu'à la fin
      * de la transaction, ce qui empêche deux mouvements simultanés de se marcher dessus.
+     *
+     * @param quantity quantité toujours positive : c'est le type qui donne le sens du mouvement
+     * @param reason   motif facultatif (vide ou blanc → null)
+     * @param username utilisateur connecté, auteur du mouvement
      */
     @Transactional
-    public StockMovementResponse create(StockMovementRequest request, String username) {
-        int delta = request.type().signedQuantity(request.quantity());
-        boolean stockUpdated = productRepository.addToStock(request.productId(), delta) == 1;
+    public StockMovementResponse recordMovement(Long productId, MovementType type, int quantity, String reason,
+                                                String username) {
+        int delta = type.signedQuantity(quantity);
+        boolean stockUpdated = productRepository.addToStock(productId, delta) == 1;
 
         // getProduct lève l'erreur 404 si le produit n'existe pas. Sinon, le produit a pu être chargé
         // AVANT l'UPDATE (il est alors en mémoire avec l'ancien stock) : refresh relit sa ligne en base,
         // et uniquement la sienne. On obtient ainsi le stock réel, pour le message 409 comme pour stockAfter.
-        Product product = productService.getProduct(request.productId());
+        Product product = productService.getProduct(productId);
         entityManager.refresh(product);
         if (!stockUpdated) {
             throw new BusinessRuleException("Stock insuffisant : " + product.getCurrentStock() + " disponible(s)");
@@ -85,10 +98,10 @@ public class StockMovementService {
 
         StockMovement movement = new StockMovement(
                 product,
-                request.type(),
-                request.quantity(),
+                type,
+                quantity,
                 product.getCurrentStock(),
-                blankToNull(request.reason()),
+                blankToNull(reason),
                 userService.getByUsername(username));
         return StockMovementMapper.toResponse(stockMovementRepository.save(movement));
     }

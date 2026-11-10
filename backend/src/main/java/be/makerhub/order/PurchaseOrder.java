@@ -6,6 +6,7 @@ import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 
 import jakarta.persistence.CascadeType;
@@ -146,6 +147,44 @@ public class PurchaseOrder {
         this.status = PurchaseOrderStatus.CANCELLED;
     }
 
+    /**
+     * Enregistre une livraison : pour chaque ligne indiquée (id → quantité reçue maintenant), la quantité
+     * reçue augmente. Une ligne absente n'a rien reçu. Le bon devient RECEIVED si tout est arrivé,
+     * PARTIALLY_RECEIVED sinon.
+     *
+     * Toutes les lignes sont vérifiées AVANT la première modification : une réception refusée (statut,
+     * ligne inconnue, quantité au-delà du reste) ne laisse aucune ligne à moitié mise à jour.
+     * Le stock, lui, est mis à jour par l'appelant (ReceptionService) via les mouvements de stock.
+     *
+     * @param quantitiesByLineId quantité reçue maintenant pour chaque ligne livrée (une Map : une ligne au plus une fois)
+     */
+    public void receive(Map<Long, Integer> quantitiesByLineId) {
+        requireAwaitingDelivery("seul un bon validé ou partiellement reçu peut être réceptionné");
+        if (quantitiesByLineId.isEmpty()) {
+            throw new BusinessRuleException("Aucune quantité reçue : indiquez au moins une ligne livrée");
+        }
+        quantitiesByLineId.forEach((lineId, quantity) -> getLine(lineId).requireReceivable(quantity));
+
+        quantitiesByLineId.forEach((lineId, quantity) -> getLine(lineId).receive(quantity));
+        this.status = isFullyReceived() ? PurchaseOrderStatus.RECEIVED : PurchaseOrderStatus.PARTIALLY_RECEIVED;
+    }
+
+    /**
+     * PARTIALLY_RECEIVED → CLOSED : le reste ne sera jamais livré. Le reliquat cesse alors de compter
+     * comme « déjà en commande » et le bon n'est plus jamais en retard. Un bon validé dont rien n'est
+     * arrivé s'annule (cancel) ; un bon entièrement reçu est déjà terminé.
+     */
+    public void close() {
+        requireStatus(PurchaseOrderStatus.PARTIALLY_RECEIVED,
+                "seul un bon partiellement reçu peut être soldé (un bon validé dont rien n'est arrivé s'annule)");
+        this.status = PurchaseOrderStatus.CLOSED;
+    }
+
+    /** Toutes les lignes ont été entièrement livrées. */
+    public boolean isFullyReceived() {
+        return lines.stream().allMatch(PurchaseOrderLine::isFullyReceived);
+    }
+
     /** Vérifie que le bon est encore un brouillon, seul état où il peut être modifié ou supprimé. */
     public void requireDraft() {
         requireStatus(PurchaseOrderStatus.DRAFT, "seul un brouillon peut être modifié ou supprimé");
@@ -158,7 +197,7 @@ public class PurchaseOrder {
     public void requireExportable() {
         if (!status.isExportable()) {
             throw new BusinessRuleException("Le bon " + reference + " a le statut « " + status.getLabel()
-                    + " » : seul un bon validé, partiellement reçu ou reçu peut être exporté en PDF");
+                    + " » : seul un bon validé, partiellement reçu, reçu ou soldé peut être exporté en PDF");
         }
     }
 
@@ -189,7 +228,8 @@ public class PurchaseOrder {
         }
     }
 
-    private PurchaseOrderLine getLine(Long lineId) {
+    /** Ligne de CE bon ; 404 si l'id est inconnu ou désigne la ligne d'un autre bon. */
+    PurchaseOrderLine getLine(Long lineId) {
         return lines.stream()
                 // Dans ce sens : une ligne tout juste ajoutée n'a pas encore d'id (attribué à l'enregistrement)
                 .filter(line -> lineId.equals(line.getId()))
@@ -200,9 +240,18 @@ public class PurchaseOrder {
 
     private void requireStatus(PurchaseOrderStatus expected, String rule) {
         if (status != expected) {
-            throw new BusinessRuleException(
-                    "Le bon " + reference + " a le statut « " + status.getLabel() + " » : " + rule);
+            throw statusRefused(rule);
         }
+    }
+
+    private void requireAwaitingDelivery(String rule) {
+        if (!status.isAwaitingDelivery()) {
+            throw statusRefused(rule);
+        }
+    }
+
+    private BusinessRuleException statusRefused(String rule) {
+        return new BusinessRuleException("Le bon " + reference + " a le statut « " + status.getLabel() + " » : " + rule);
     }
 
     public Long getId() {

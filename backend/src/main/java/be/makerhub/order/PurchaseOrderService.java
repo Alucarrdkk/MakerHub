@@ -143,7 +143,7 @@ public class PurchaseOrderService {
      * est chargé. Toutes les écritures passent par ici AVANT de vérifier le statut : deux modifications
      * simultanées du même bon (ex. validation et changement de quantité) s'exécutent ainsi l'une après
      * l'autre, et la seconde voit le statut laissé par la première.
-     * Utilisable aussi par la réception (étape 6), qui modifiera le bon dans sa propre transaction.
+     * Utilisée aussi par ReceptionService (réception et solde), qui modifie le bon dans sa propre transaction.
      */
     @Transactional
     public PurchaseOrder getOrderForUpdate(Long id) {

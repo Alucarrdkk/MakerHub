@@ -13,6 +13,7 @@ import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
 
+import be.makerhub.common.BusinessRuleException;
 import be.makerhub.product.Product;
 
 /**
@@ -43,7 +44,7 @@ public class PurchaseOrderLine {
     @Column(name = "quantity_ordered", nullable = false)
     private int quantityOrdered;
 
-    // Mis à jour par la réception (étape 6) ; toujours 0 à cette étape
+    // Cumul des quantités livrées, augmenté à chaque réception ; jamais plus que la quantité commandée
     @Column(name = "quantity_received", nullable = false)
     private int quantityReceived;
 
@@ -79,6 +80,35 @@ public class PurchaseOrderLine {
      */
     void changeQuantity(int quantity) {
         this.quantityOrdered = quantity;
+    }
+
+    /** Quantité encore attendue du fournisseur : commandé − déjà reçu. */
+    public int getRemainingQuantity() {
+        return quantityOrdered - quantityReceived;
+    }
+
+    public boolean isFullyReceived() {
+        return getRemainingQuantity() == 0;
+    }
+
+    /**
+     * Vérifie qu'une quantité peut être réceptionnée sur cette ligne, sans rien modifier.
+     * On ne reçoit jamais plus que le reste attendu : un surplus livré par le fournisseur ne fait pas
+     * partie de la commande, il s'enregistre à part par un mouvement de stock manuel (entrée).
+     */
+    void requireReceivable(int quantity) {
+        if (quantity < 1) {
+            throw new BusinessRuleException("Produit « " + product.getName() + " » : la quantité reçue doit être d'au moins 1");
+        }
+        if (quantity > getRemainingQuantity()) {
+            throw new BusinessRuleException("Produit « " + product.getName() + " » : impossible de réceptionner "
+                    + quantity + ", il reste " + getRemainingQuantity() + " à recevoir");
+        }
+    }
+
+    /** Ajoute une quantité livrée ; appelée par PurchaseOrder.receive, après requireReceivable. */
+    void receive(int quantity) {
+        this.quantityReceived += quantity;
     }
 
     public Long getId() {

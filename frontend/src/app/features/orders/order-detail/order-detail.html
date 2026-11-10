@@ -45,10 +45,28 @@
           Annuler le bon
         </button>
       }
+      @if (canClose()) {
+        <button mat-stroked-button type="button" [disabled]="busy()" (click)="confirmClose(order)">
+          <mat-icon>done_all</mat-icon>
+          Solder le bon
+        </button>
+      }
       @if (canExportPdf()) {
-        <button mat-flat-button type="button" [disabled]="busy()" (click)="exportPdf(order)">
+        <!-- Bouton plein seulement s'il est l'action principale : sinon, c'est la réception. -->
+        <button
+          [matButton]="canReceive() ? 'outlined' : 'filled'"
+          type="button"
+          [disabled]="busy()"
+          (click)="exportPdf(order)"
+        >
           <mat-icon>picture_as_pdf</mat-icon>
           Exporter en PDF
+        </button>
+      }
+      @if (canReceive()) {
+        <button mat-flat-button type="button" [disabled]="busy()" (click)="openReception(order)">
+          <mat-icon>move_to_inbox</mat-icon>
+          Réceptionner la livraison
         </button>
       }
     </div>
@@ -137,7 +155,9 @@
       </ng-container>
 
       <ng-container matColumnDef="quantity">
-        <th mat-header-cell *matHeaderCellDef class="number-column">Quantité</th>
+        <th mat-header-cell *matHeaderCellDef class="number-column">
+          {{ showReceived() ? 'Commandé' : 'Quantité' }}
+        </th>
         <td mat-cell *matCellDef="let line" class="number-column nowrap">
           @if (editingLineId() === line.id) {
             <!-- Entrée enregistre, Échap annule : modification rapide sans quitter le clavier. -->
@@ -186,6 +206,23 @@
         <th mat-header-cell *matHeaderCellDef class="number-column">Reçu</th>
         <td mat-cell *matCellDef="let line" class="number-column nowrap">
           {{ line.quantityReceived | number }} {{ line.unit }}
+        </td>
+        <td mat-footer-cell *matFooterCellDef></td>
+      </ng-container>
+
+      <ng-container matColumnDef="remaining">
+        <!-- Sur un bon soldé, le reste ne viendra plus : on le nomme pour ce qu'il est. -->
+        <th mat-header-cell *matHeaderCellDef class="number-column">
+          {{ order.status === 'CLOSED' ? 'Non livré' : 'Reste' }}
+        </th>
+        <td mat-cell *matCellDef="let line" class="number-column nowrap">
+          @if (line.remainingQuantity === 0) {
+            <mat-icon class="received-icon" role="img" aria-label="Entièrement reçu" matTooltip="Entièrement reçu">
+              check_circle
+            </mat-icon>
+          } @else {
+            {{ line.remainingQuantity | number }} {{ line.unit }}
+          }
         </td>
         <td mat-footer-cell *matFooterCellDef></td>
       </ng-container>
@@ -240,7 +277,11 @@
       </ng-container>
 
       <tr mat-header-row *matHeaderRowDef="columns()"></tr>
-      <tr mat-row *matRowDef="let row; columns: columns()"></tr>
+      <tr
+        mat-row
+        *matRowDef="let row; columns: columns()"
+        [class.line--received]="showReceived() && row.remainingQuantity === 0"
+      ></tr>
       <tr mat-footer-row *matFooterRowDef="columns()"></tr>
       <tr class="mat-mdc-row" *matNoDataRow>
         <td class="mat-mdc-cell empty-row" [attr.colspan]="columns().length">

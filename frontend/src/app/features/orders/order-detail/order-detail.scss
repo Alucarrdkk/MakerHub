@@ -106,3 +106,16 @@
 .total-amount {
   font-weight: 500;
 }
+
+/* Ligne entièrement reçue : texte atténué et coche dans la colonne Reste, sans attirer l'œil */
+.line--received {
+  color: var(--mat-sys-on-surface-variant);
+}
+
+.received-icon {
+  font-size: 1.25rem;
+  width: 1.25rem;
+  height: 1.25rem;
+  vertical-align: middle;
+  color: var(--mat-sys-tertiary);
+}

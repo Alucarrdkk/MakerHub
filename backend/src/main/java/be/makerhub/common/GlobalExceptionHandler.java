@@ -7,6 +7,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.TypeMismatchException;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.dao.PessimisticLockingFailureException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.http.ResponseEntity;
@@ -75,6 +76,19 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(DataIntegrityViolationException.class)
     public ResponseEntity<ApiError> handleDataIntegrity(DataIntegrityViolationException exception) {
         return build(HttpStatus.CONFLICT, "Opération impossible : elle entre en conflit avec des données existantes");
+    }
+
+    /**
+     * Verrou de la base impossible à obtenir, le plus souvent un interblocage (deadlock) que PostgreSQL a résolu
+     * en annulant l'une des deux transactions. Rien n'a été enregistré : ce n'est pas une panne mais une
+     * collision avec une autre opération simultanée, que l'utilisateur peut simplement relancer.
+     * La classe mère couvre aussi ses sous-classes, dont CannotAcquireLockException (interblocage ou verrou
+     * non obtenu, traduction par Spring des erreurs PostgreSQL correspondantes).
+     */
+    @ExceptionHandler(PessimisticLockingFailureException.class)
+    public ResponseEntity<ApiError> handleLockFailure(PessimisticLockingFailureException exception) {
+        log.warn("Conflit de verrou en base : {}", exception.getMessage());
+        return build(HttpStatus.CONFLICT, "L'opération est entrée en conflit avec une autre : réessayez");
     }
 
     /**
