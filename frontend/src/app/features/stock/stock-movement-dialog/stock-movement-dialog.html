@@ -1,0 +1,91 @@
+<form [formGroup]="form" (ngSubmit)="save()" novalidate>
+  <h2 mat-dialog-title>Nouveau mouvement de stock</h2>
+
+  <mat-dialog-content class="form-column">
+    @if (saveError(); as message) {
+      <div class="error-banner" role="alert">
+        <mat-icon aria-hidden="true">error</mat-icon>
+        <span>{{ message }}</span>
+      </div>
+    }
+
+    <app-product-picker [control]="form.controls.product" [products]="products()" />
+
+    @let product = selectedProduct();
+    @let after = stockAfter();
+    <!-- aria-live : un lecteur d'écran annonce l'aperçu quand il change. -->
+    @if (product) {
+      <div class="stock-summary" aria-live="polite">
+        <span>
+          Stock actuel : <strong>{{ product.currentStock | number }} {{ product.unit }}</strong>
+        </span>
+        <!-- Un stock négatif n'est pas affiché : l'erreur sous la quantité l'explique déjà. -->
+        @if (after !== null && after >= 0) {
+          <span>
+            Après ce mouvement : <strong>{{ after | number }} {{ product.unit }}</strong>
+            @if (after <= product.minThreshold) {
+              <span class="below-threshold">(seuil minimum : {{ product.minThreshold | number }})</span>
+            }
+          </span>
+        }
+      </div>
+    }
+
+    <mat-button-toggle-group
+      class="type-toggle"
+      formControlName="type"
+      aria-label="Type de mouvement"
+      hideSingleSelectionIndicator
+    >
+      <mat-button-toggle value="IN">
+        <mat-icon aria-hidden="true">add</mat-icon>
+        Entrée
+      </mat-button-toggle>
+      <mat-button-toggle value="OUT">
+        <mat-icon aria-hidden="true">remove</mat-icon>
+        Sortie
+      </mat-button-toggle>
+    </mat-button-toggle-group>
+
+    <mat-form-field>
+      <mat-label>Quantité</mat-label>
+      <input
+        matInput
+        type="number"
+        formControlName="quantity"
+        min="1"
+        [max]="limits.QUANTITY_MAX"
+        step="1"
+        [errorStateMatcher]="quantityErrorMatcher"
+      />
+      @if (product) {
+        <span matTextSuffix>{{ product.unit }}</span>
+      }
+      <mat-error>
+        @if (form.controls.quantity.hasError('required')) {
+          La quantité est obligatoire.
+        } @else if (form.controls.quantity.hasError('max')) {
+          La quantité ne peut pas dépasser {{ limits.QUANTITY_MAX | number }}.
+        } @else if (form.controls.quantity.invalid) {
+          Nombre entier supérieur ou égal à {{ limits.QUANTITY_MIN }}.
+        } @else if (product) {
+          Stock insuffisant : {{ product.currentStock | number }} {{ product.unit }} disponible(s).
+        }
+      </mat-error>
+    </mat-form-field>
+
+    <mat-form-field>
+      <mat-label>Motif (facultatif)</mat-label>
+      <input matInput formControlName="reason" autocomplete="off" />
+      <mat-hint>Ex. consommation atelier, inventaire, casse</mat-hint>
+      <mat-error>{{ limits.REASON_MAX }} caractères maximum.</mat-error>
+    </mat-form-field>
+  </mat-dialog-content>
+
+  <mat-dialog-actions align="end">
+    <button mat-button type="button" mat-dialog-close>Annuler</button>
+    <button mat-flat-button type="submit" [disabled]="saving()">
+      {{ saving() ? 'Enregistrement…' : 'Enregistrer' }}
+    </button>
+  </mat-dialog-actions>
+</form>

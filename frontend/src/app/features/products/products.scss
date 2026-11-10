@@ -4,6 +4,11 @@
   margin-bottom: 1rem;
 }
 
+/* Trois actions par ligne ici (mouvement, modifier, supprimer) au lieu de deux sur les autres pages */
+.actions-column {
+  width: 10rem;
+}
+
 .sku-cell {
   white-space: nowrap;
   font-family: ui-monospace, 'Cascadia Mono', Consolas, monospace;

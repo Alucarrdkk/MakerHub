@@ -46,3 +46,132 @@ FROM (VALUES
     ('CON-MDF-3MM', 'Panneau MDF 3 mm pour découpe laser (60 x 40 cm)', 'pièce', 40, 15, 10, 2.35, 'Atelier Fournitures')
 ) AS p (sku, name, unit, current_stock, min_threshold, pack_size, unit_price, supplier_name)
 ON CONFLICT ((lower(sku))) DO NOTHING;
+
+-- ---------------------------------------------------------------------------------------------
+-- Historique de mouvements de stock (étape 3) sur les 60 derniers jours.
+--
+-- Principe : on part du stock ACTUEL de chaque produit (déjà posé ci-dessus) et on reconstruit
+-- un passé cohérent avec lui :
+--   1. des sorties (OUT) régulières, calculées à partir d'une petite table de paramètres ;
+--   2. éventuellement une « Réception fournisseur » (IN) intermédiaire, pour le réalisme ;
+--   3. un « Inventaire initial » (IN) il y a 60 jours, dont la quantité est DÉDUITE :
+--        inventaire initial = stock actuel + total des sorties − réception
+--      ainsi (somme des IN) − (somme des OUT) = stock actuel, exactement.
+-- stock_after est ensuite calculé par une somme cumulée (fonction de fenêtre), dans l'ordre chronologique.
+--
+-- Les dates sont relatives à now() : la démo reste « fraîche » quel que soit le jour où la base est créée.
+-- Aucune fonction random() : le résultat est reproductible et vérifiable.
+--
+-- Idempotence : seuls les produits du seed qui n'ont encore AUCUN mouvement reçoivent l'historique.
+-- Un rejeu du script n'ajoute donc rien, et un produit créé par l'utilisateur n'est jamais touché.
+--
+-- Jours sans mouvement : 7 et 30. Ce sont les bornes des fenêtres « 7 derniers jours » et
+-- « 30 derniers jours » : sans mouvement ces jours-là, les calculs de consommation donnent le même
+-- résultat quelle que soit l'heure d'exécution (et que le backend compte en dates ou en horodatages).
+-- Les mouvements ont lieu entre 8 h et 18 h, heure de Bruxelles : un mouvement du jour J-29 est donc
+-- toujours à moins de 30 jours de now(), un mouvement du jour J-31 toujours à plus de 30 jours
+-- (même raisonnement pour J-6 / J-8 avec la fenêtre de 7 jours).
+-- ---------------------------------------------------------------------------------------------
+INSERT INTO stock_movements (product_id, type, quantity, stock_after, reason, created_by, created_at)
+WITH params (sku, out_qty, out_every, recent_qty, recent_every, outs_from_day, reception_day, reception_qty) AS (
+    -- out_qty / out_every       : une sortie de out_qty unités tous les out_every jours (jours 8 à 59)
+    -- recent_qty / recent_every : même chose sur les 6 derniers jours (permet une hausse récente)
+    -- outs_from_day             : aucune sortie plus récente que ce jour (1 = sorties jusqu'à hier)
+    -- reception_day / _qty      : réception fournisseur intermédiaire (facultative)
+    VALUES
+    -- Consommation régulière, stock confortable (rupture lointaine)
+    ('FIL-PLA-BLK',  1,    3,    1,    3,    1,  35,   8),
+    ('VIS-M3-10',    25,   1,    25,   1,    1,  40,   500),
+    ('ECR-M3',       15,   1,    15,   1,    1,  45,   300),
+    ('INS-M3',       10,   2,    10,   2,    1,  NULL, NULL),
+    ('ELE-LED-R5',   10,   3,    10,   3,    1,  NULL, NULL),
+    ('CON-PEI-235',  1,    15,   NULL, NULL, 1,  NULL, NULL),
+    ('CON-MDF-3MM',  2,    2,    2,    2,    1,  28,   20),
+    -- Rupture estimée dans les prochains jours (ESP32 : avant le délai de 10 jours du fournisseur)
+    ('FIL-PLA-WHT',  1,    2,    1,    2,    1,  NULL, NULL),
+    ('ELE-ESP32',    1,    2,    1,    2,    1,  25,   10),
+    ('CON-IPA-1L',   1,    3,    1,    3,    1,  33,   6),
+    -- Situation inhabituelle : forte hausse des sorties sur les derniers jours
+    ('FIL-PETG-CLR', 1,    5,    1,    1,    1,  NULL, NULL),
+    ('VIS-M4-16',    10,   2,    20,   1,    1,  NULL, NULL),
+    -- En rupture (stock 0) : sorties récentes qui ont vidé le stock
+    ('FIL-TPU-RED',  1,    3,    1,    2,    1,  20,   4),
+    -- Aucune sortie sur 30 jours : quelques sorties anciennes (NEMA 17) ou aucune (résistances)
+    ('ELE-NEMA17',   1,    10,   NULL, NULL, 31, NULL, NULL),
+    ('ELE-RES-220',  NULL, NULL, NULL, NULL, 1,  NULL, NULL)
+),
+-- Produits du seed qui n'ont encore aucun mouvement (condition d'idempotence)
+targets AS (
+    SELECT pr.*, p.id AS product_id, p.current_stock
+    FROM params pr
+    JOIN products p ON lower(p.sku) = lower(pr.sku)
+    WHERE NOT EXISTS (SELECT 1 FROM stock_movements m WHERE m.product_id = p.id)
+),
+-- Sorties : un jour d (1 = hier ... 59) produit une sortie s'il tombe sur la fréquence du produit
+outs AS (
+    SELECT t.product_id, t.sku, d AS day_offset,
+           CASE WHEN d <= 6 THEN t.recent_qty ELSE t.out_qty END AS qty
+    FROM targets t
+    CROSS JOIN generate_series(1, 59) AS d
+    WHERE d NOT IN (7, 30)
+      AND d >= t.outs_from_day
+      AND (   (d <= 6 AND d % t.recent_every = 0)
+           OR (d >  6 AND d % t.out_every    = 0))
+),
+-- Réception intermédiaire. LEAST() garantit que le stock juste avant la réception reste >= 0
+-- (stock avant réception = stock actuel + sorties postérieures − réception), même si le stock
+-- actuel a été modifié depuis le seed.
+receptions AS (
+    SELECT t.product_id, t.reception_day AS day_offset,
+           LEAST(t.reception_qty,
+                 t.current_stock + COALESCE((SELECT sum(o.qty) FROM outs o
+                                             WHERE o.product_id = t.product_id
+                                               AND o.day_offset < t.reception_day), 0)) AS qty
+    FROM targets t
+    WHERE t.reception_day IS NOT NULL
+),
+-- Inventaire initial déduit : tout ce qui est sorti, plus le stock actuel, moins ce qui est entré depuis
+initial AS (
+    SELECT t.product_id, 60 AS day_offset,
+           t.current_stock
+             + COALESCE((SELECT sum(o.qty) FROM outs o WHERE o.product_id = t.product_id), 0)
+             - COALESCE((SELECT sum(r.qty) FROM receptions r WHERE r.product_id = t.product_id), 0) AS qty
+    FROM targets t
+),
+-- Minuit aujourd'hui, en heure LOCALE de Bruxelles (timestamp sans fuseau). Les heures de la démo
+-- sont pensées en heure de l'atelier : sans cette conversion, elles seraient calculées dans le fuseau
+-- de la session (UTC dans le conteneur) et s'afficheraient décalées d'1 h (hiver) ou 2 h (été).
+local_today AS (
+    SELECT date_trunc('day', now() AT TIME ZONE 'Europe/Brussels') AS midnight
+),
+-- Tous les mouvements, avec leur heure locale : inventaire à 8 h, réception à 8 h 30,
+-- sorties entre 10 h et 17 h 59 (heure et minute dérivées du jour et de la référence, donc fixes).
+-- Le calcul se fait en heure locale (jours de calendrier), ce qui reste juste au passage heure d'été / d'hiver.
+movements AS (
+    SELECT product_id, 'IN' AS type, qty, 'Inventaire initial' AS reason,
+           lt.midnight - make_interval(days => day_offset) + interval '8 hours' AS local_at
+    FROM initial CROSS JOIN local_today lt
+    UNION ALL
+    SELECT product_id, 'IN', qty, 'Réception fournisseur',
+           lt.midnight - make_interval(days => day_offset) + interval '8 hours 30 minutes'
+    FROM receptions CROSS JOIN local_today lt
+    UNION ALL
+    SELECT product_id, 'OUT', qty,
+           (ARRAY['Atelier', 'Projet client', 'Maintenance', 'Prototype', 'Formation'])[1 + (day_offset + length(sku)) % 5],
+           lt.midnight - make_interval(days => day_offset)
+             + make_interval(hours => 10 + (day_offset * 3 + length(sku)) % 8,
+                             mins  => (day_offset * 13 + length(sku) * 7) % 60)
+    FROM outs CROSS JOIN local_today lt
+)
+SELECT m.product_id, m.type, m.qty,
+       -- Stock après le mouvement = cumul chronologique des entrées (+) et sorties (−)
+       sum(CASE WHEN m.type = 'IN' THEN m.qty ELSE -m.qty END)
+           OVER (PARTITION BY m.product_id ORDER BY m.local_at),
+       m.reason,
+       (SELECT u.id FROM users u WHERE u.username = 'magasinier'),
+       -- Heure locale de Bruxelles reconvertie en instant absolu (TIMESTAMPTZ) pour le stockage
+       m.local_at AT TIME ZONE 'Europe/Brussels'
+FROM movements m
+-- Une quantité nulle (ex. produit sans stock ni sortie) ne donne pas de mouvement : CHECK quantity > 0
+WHERE m.qty > 0
+ORDER BY m.local_at, m.product_id;

@@ -53,7 +53,11 @@ cd backend && ./mvnw spring-boot:run # backend en local
 cd backend && ./mvnw test            # tests backend (Docker doit tourner : base de test Testcontainers)
 cd frontend && npm start             # frontend en local (proxy /api -> :8080)
 cd frontend && npx ng build          # build frontend
+docker compose down -v               # repartir d'une base neuve (données de démo recréées au démarrage)
 ```
+
+L'historique de démonstration est daté par rapport au jour où la base est créée : avant une démo,
+recréer la base (`docker compose down -v` puis `docker compose up`) pour des prévisions parlantes.
 
 Swagger : http://localhost:8080/swagger-ui.html
 
@@ -105,7 +109,7 @@ Chaque étape est vérifiée (build, tests, navigateur) avant la suivante.
 | 0 | Socle : projets, Docker, dépôt | fait |
 | 1 | Authentification JWT, rôles, connexion | fait |
 | 2 | Produits et fournisseurs | fait |
-| 3 | Mouvements de stock | à faire |
+| 3 | Mouvements de stock | fait |
 | 4 | Prévision des ruptures | à faire |
 | 5 | Bons de commande + PDF | à faire |
 | 6 | Réception des livraisons | à faire |
