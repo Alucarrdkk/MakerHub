@@ -26,6 +26,7 @@ import { ConfirmDialog, ConfirmDialogData } from '../../shared/components/confir
 import { getErrorMessage } from '../../shared/models/api-error';
 import { Product } from '../../shared/models/product';
 import { NotificationService } from '../../shared/services/notification.service';
+import { openStockMovementDialog, stockMovementSavedMessage } from '../stock/stock-movement-dialog/stock-movement-dialog';
 import { ProductFormDialog, ProductFormDialogData } from './product-form-dialog/product-form-dialog';
 import { ProductService } from './product.service';
 
@@ -35,7 +36,7 @@ const SEARCH_DEBOUNCE_MS = 300;
 /**
  * Page des produits (deux rôles) : liste filtrable par référence ou nom, mise en évidence
  * des produits sous leur seuil minimum, et accès à la création, la modification et la suppression.
- * Le formulaire lui-même vit dans ProductFormDialog.
+ * Le formulaire lui-même vit dans ProductFormDialog ; chaque ligne ouvre aussi la saisie d'un mouvement de stock.
  */
 @Component({
   selector: 'app-products',
@@ -128,6 +129,16 @@ export class Products {
 
   openEdit(product: Product): void {
     this.openForm(product, 'Produit modifié.');
+  }
+
+  /** Le produit est présélectionné ; la liste est rechargée pour afficher le nouveau stock. */
+  openStockMovement(product: Product): void {
+    openStockMovementDialog(this.dialog, { product }).subscribe((movement) => {
+      if (movement) {
+        this.notification.success(stockMovementSavedMessage(movement));
+        this.reload();
+      }
+    });
   }
 
   confirmDelete(product: Product): void {

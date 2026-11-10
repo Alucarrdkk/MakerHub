@@ -1,5 +1,7 @@
 package be.makerhub.supplier;
 
+import static be.makerhub.common.TextNormalizer.blankToNull;
+
 import java.util.List;
 
 import org.springframework.stereotype.Service;
@@ -97,9 +99,5 @@ public class SupplierService {
                 blankToNull(request.email()),
                 blankToNull(request.phone()),
                 request.leadTimeDays());
-    }
-
-    private static String blankToNull(String value) {
-        return value == null || value.isBlank() ? null : value.strip();
     }
 }

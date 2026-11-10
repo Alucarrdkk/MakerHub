@@ -1,0 +1,23 @@
+/* Rappel du stock du produit choisi et aperçu du stock après mouvement */
+.stock-summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1.5rem;
+  margin-bottom: 1rem;
+  padding: 0.75rem 1rem;
+  border-radius: var(--mat-sys-corner-small);
+  background: var(--mat-sys-surface-container);
+}
+
+.below-threshold {
+  color: var(--mat-sys-error);
+}
+
+/* Entrée / Sortie sur toute la largeur : le choix doit sauter aux yeux */
+.type-toggle {
+  margin-bottom: 1.25rem;
+
+  mat-button-toggle {
+    flex: 1;
+  }
+}

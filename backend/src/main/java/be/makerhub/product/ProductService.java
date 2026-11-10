@@ -9,6 +9,7 @@ import be.makerhub.common.BusinessRuleException;
 import be.makerhub.common.ResourceNotFoundException;
 import be.makerhub.product.dto.ProductRequest;
 import be.makerhub.product.dto.ProductResponse;
+import be.makerhub.stock.StockMovementRepository;
 import be.makerhub.supplier.Supplier;
 import be.makerhub.supplier.SupplierService;
 
@@ -22,10 +23,13 @@ public class ProductService {
 
     private final ProductRepository productRepository;
     private final SupplierService supplierService;
+    private final StockMovementRepository stockMovementRepository;
 
-    public ProductService(ProductRepository productRepository, SupplierService supplierService) {
+    public ProductService(ProductRepository productRepository, SupplierService supplierService,
+                          StockMovementRepository stockMovementRepository) {
         this.productRepository = productRepository;
         this.supplierService = supplierService;
+        this.stockMovementRepository = stockMovementRepository;
     }
 
     /** Liste triée par nom ; si un texte est fourni, ne garde que les produits dont la référence ou le nom le contient. */
@@ -82,12 +86,22 @@ public class ProductService {
         return ProductMapper.toResponse(product);
     }
 
+    /**
+     * Supprime un produit. La clé étrangère refuserait de toute façon la suppression s'il a des mouvements,
+     * mais on vérifie d'abord pour renvoyer un message clair plutôt qu'une erreur SQL générique.
+     * L'historique des mouvements n'est jamais effacé : il justifie le stock et sert aux prévisions.
+     */
     @Transactional
     public void delete(Long id) {
-        productRepository.delete(getProduct(id));
+        Product product = getProduct(id);
+        if (stockMovementRepository.existsByProductId(id)) {
+            throw new BusinessRuleException("Ce produit a des mouvements de stock : il ne peut pas être supprimé");
+        }
+        productRepository.delete(product);
     }
 
-    private Product getProduct(Long id) {
+    /** Utilisé aussi par StockMovementService pour retrouver le produit d'un mouvement. */
+    public Product getProduct(Long id) {
         return productRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Produit introuvable (id " + id + ")"));
     }

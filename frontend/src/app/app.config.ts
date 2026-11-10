@@ -10,11 +10,13 @@ import {
 } from '@angular/core';
 import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import { MAT_FORM_FIELD_DEFAULT_OPTIONS } from '@angular/material/form-field';
+import { MatPaginatorIntl } from '@angular/material/paginator';
 import { provideRouter } from '@angular/router';
 
 import { routes } from './app.routes';
 import { authInterceptor } from './core/auth/auth.interceptor';
 import { AuthService } from './core/auth/auth.service';
+import { FrenchPaginatorIntl } from './shared/i18n/french-paginator-intl';
 
 // Données de format françaises (séparateurs, symbole €…) utilisées par les pipes number et currency :
 // « 1 250,50 € » au lieu de « €1,250.50 ».
@@ -38,5 +40,7 @@ export const appConfig: ApplicationConfig = {
     { provide: DEFAULT_CURRENCY_CODE, useValue: 'EUR' },
     // Champs de formulaire « encadrés » partout, plus sobres que le style rempli par défaut.
     { provide: MAT_FORM_FIELD_DEFAULT_OPTIONS, useValue: { appearance: 'outline' } },
+    // Paginateurs en français (« Éléments par page », « 1 – 20 sur 135 »).
+    { provide: MatPaginatorIntl, useClass: FrenchPaginatorIntl },
   ],
 };

@@ -1,0 +1,44 @@
+/* La carte du tableau et ses colonnes communes sont définies dans styles.scss (partagées par les pages de liste). */
+
+/* Filtres au-dessus du tableau : produit puis type, passent à la ligne sur un écran étroit */
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 1rem;
+  margin-bottom: 1rem;
+}
+
+.product-filter {
+  width: min(100%, 26rem);
+}
+
+.nowrap {
+  white-space: nowrap;
+}
+
+.sku {
+  margin-right: 0.5rem;
+  white-space: nowrap;
+  font-family: ui-monospace, 'Cascadia Mono', Consolas, monospace;
+}
+
+/* Un motif long passe à la ligne au lieu d'élargir tout le tableau */
+.reason-cell {
+  max-width: 16rem;
+}
+
+/* Pastille du type : neutre pour une sortie, couleur principale pour une entrée (même forme que l'étiquette de rôle) */
+.type-badge {
+  display: inline-block;
+  padding: 0.125rem 0.625rem;
+  border-radius: var(--mat-sys-corner-full);
+  font: var(--mat-sys-label-medium);
+  background: var(--mat-sys-tertiary-container);
+  color: var(--mat-sys-on-tertiary-container);
+}
+
+.type-badge--in {
+  background: var(--mat-sys-primary-container);
+  color: var(--mat-sys-on-primary-container);
+}

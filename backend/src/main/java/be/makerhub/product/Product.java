@@ -18,7 +18,7 @@ import be.makerhub.supplier.Supplier;
  * Produit du catalogue de l'atelier, correspondant à la table {@code products} (migration V2).
  *
  * Le stock actuel n'a volontairement pas de setter : selon les règles métier, il ne change
- * que par un mouvement de stock (étape 3). Un nouveau produit démarre donc toujours à 0.
+ * que par un mouvement de stock (StockMovementService). Un nouveau produit démarre donc toujours à 0.
  */
 @Entity
 @Table(name = "products")
@@ -40,8 +40,8 @@ public class Product {
 
     // updatable = false : Hibernate n'écrit jamais cette colonne lors d'une modification du produit.
     // Sinon, un PUT réécrirait le stock lu en début de transaction et pourrait écraser un mouvement
-    // de stock enregistré entre-temps. Le stock ne sera modifié que par une requête dédiée
-    // des mouvements de stock (étape 3).
+    // de stock enregistré entre-temps. Le stock n'est modifié que par la requête atomique
+    // ProductRepository.addToStock, appelée par StockMovementService.
     @Column(name = "current_stock", nullable = false, updatable = false)
     private int currentStock;
 

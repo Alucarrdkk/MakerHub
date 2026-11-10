@@ -20,6 +20,7 @@ import be.makerhub.common.BusinessRuleException;
 import be.makerhub.common.ResourceNotFoundException;
 import be.makerhub.product.dto.ProductRequest;
 import be.makerhub.product.dto.ProductResponse;
+import be.makerhub.stock.StockMovementRepository;
 import be.makerhub.supplier.Supplier;
 import be.makerhub.supplier.SupplierService;
 
@@ -36,6 +37,9 @@ class ProductServiceTest {
 
     @Mock
     private SupplierService supplierService;
+
+    @Mock
+    private StockMovementRepository stockMovementRepository;
 
     @InjectMocks
     private ProductService productService;
@@ -101,6 +105,18 @@ class ProductServiceTest {
 
         assertThatThrownBy(() -> productService.delete(99L))
                 .isInstanceOf(ResourceNotFoundException.class);
+    }
+
+    @Test
+    void delete_whenProductHasStockMovements_throwsBusinessRuleException() {
+        Product product = new Product("FIL-PLA-BLK", "PLA noir", "bobine", 5, 1, BigDecimal.ONE, SUPPLIER);
+        when(productRepository.findById(1L)).thenReturn(Optional.of(product));
+        when(stockMovementRepository.existsByProductId(1L)).thenReturn(true);
+
+        assertThatThrownBy(() -> productService.delete(1L))
+                .isInstanceOf(BusinessRuleException.class)
+                .hasMessage("Ce produit a des mouvements de stock : il ne peut pas être supprimé");
+        verify(productRepository, never()).delete(any());
     }
 
     private static ProductRequest request(String sku, Long supplierId) {
