@@ -1,13 +1,18 @@
 package be.makerhub;
 
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import java.util.List;
+import java.util.Map;
 
 import com.jayway.jsonpath.JsonPath;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.annotation.Transactional;
@@ -43,6 +48,23 @@ public abstract class IntegrationTest {
                 .andReturn().getResponse().getContentAsString();
         String token = JsonPath.read(body, "$.token");
         return "Bearer " + token;
+    }
+
+    /**
+     * Identifiant d'un fournisseur du seed, retrouvé par son nom (les id générés ne sont pas fixes).
+     * La comparaison se fait en Java plutôt qu'en insérant le nom dans l'expression JsonPath,
+     * qui casserait dès qu'un nom contient une apostrophe.
+     */
+    protected long supplierIdByName(String bearer, String name) throws Exception {
+        String body = mockMvc.perform(get("/api/suppliers").header(HttpHeaders.AUTHORIZATION, bearer))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        List<Map<String, Object>> suppliers = JsonPath.read(body, "$");
+        return suppliers.stream()
+                .filter(supplier -> name.equals(supplier.get("name")))
+                .map(supplier -> ((Number) supplier.get("id")).longValue())
+                .findFirst()
+                .orElseThrow(() -> new AssertionError("Fournisseur « " + name + " » absent de GET /api/suppliers"));
     }
 
     protected static String loginJson(String username, String password) {

@@ -7,6 +7,7 @@ import { MatTableModule } from '@angular/material/table';
 
 import { AuthService } from '../../core/auth/auth.service';
 import { ConfirmDialog, ConfirmDialogData } from '../../shared/components/confirm-dialog/confirm-dialog';
+import { getErrorMessage } from '../../shared/models/api-error';
 import { Role, ROLE_LABELS, User } from '../../shared/models/user';
 import { NotificationService } from '../../shared/services/notification.service';
 import { UserFormDialog, UserFormDialogData } from './user-form-dialog/user-form-dialog';
@@ -35,6 +36,8 @@ export class Users {
 
   readonly users = signal<User[]>([]);
   readonly loading = signal(false);
+  /** Message affiché à la place du tableau si le chargement a échoué. */
+  readonly loadError = signal<string | null>(null);
 
   constructor() {
     this.loadUsers();
@@ -82,16 +85,18 @@ export class Users {
       });
   }
 
-  private loadUsers(): void {
+  loadUsers(): void {
     this.loading.set(true);
+    this.loadError.set(null);
     this.userService.getAll().subscribe({
       next: (users) => {
         this.users.set(users);
         this.loading.set(false);
       },
       error: (error: unknown) => {
+        this.users.set([]);
         this.loading.set(false);
-        this.notification.error(error);
+        this.loadError.set(getErrorMessage(error));
       },
     });
   }

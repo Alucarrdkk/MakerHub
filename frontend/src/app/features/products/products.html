@@ -1,0 +1,106 @@
+<div class="page-header">
+  <h1 class="page-title">Produits</h1>
+  <button mat-flat-button type="button" (click)="openCreate()">
+    <mat-icon>add</mat-icon>
+    Nouveau produit
+  </button>
+</div>
+
+<mat-form-field class="search-field" subscriptSizing="dynamic">
+  <mat-label>Rechercher par référence ou nom</mat-label>
+  <mat-icon matPrefix aria-hidden="true">search</mat-icon>
+  <input matInput type="search" [formControl]="searchControl" autocomplete="off" />
+  @if (searchControl.value) {
+    <button matSuffix mat-icon-button type="button" aria-label="Effacer la recherche" (click)="clearSearch()">
+      <mat-icon>close</mat-icon>
+    </button>
+  }
+</mat-form-field>
+
+<div class="table-card">
+  @if (loading()) {
+    <mat-progress-bar mode="indeterminate" aria-label="Chargement des produits" />
+  }
+
+  <table mat-table [dataSource]="products()">
+    <ng-container matColumnDef="sku">
+      <th mat-header-cell *matHeaderCellDef>Référence</th>
+      <td mat-cell *matCellDef="let product" class="sku-cell">{{ product.sku }}</td>
+    </ng-container>
+
+    <ng-container matColumnDef="name">
+      <th mat-header-cell *matHeaderCellDef>Nom</th>
+      <td mat-cell *matCellDef="let product">{{ product.name }}</td>
+    </ng-container>
+
+    <ng-container matColumnDef="supplierName">
+      <th mat-header-cell *matHeaderCellDef>Fournisseur</th>
+      <td mat-cell *matCellDef="let product">{{ product.supplierName }}</td>
+    </ng-container>
+
+    <ng-container matColumnDef="currentStock">
+      <th mat-header-cell *matHeaderCellDef class="number-column">Stock</th>
+      <td mat-cell *matCellDef="let product" class="number-column">
+        <span class="stock" [class.stock--low]="product.belowThreshold">
+          {{ product.currentStock | number }} {{ product.unit }}
+        </span>
+        @if (product.belowThreshold) {
+          <span class="low-stock-badge">Stock bas</span>
+        }
+      </td>
+    </ng-container>
+
+    <ng-container matColumnDef="minThreshold">
+      <th mat-header-cell *matHeaderCellDef class="number-column">Seuil minimum</th>
+      <td mat-cell *matCellDef="let product" class="number-column">{{ product.minThreshold | number }}</td>
+    </ng-container>
+
+    <ng-container matColumnDef="packSize">
+      <th mat-header-cell *matHeaderCellDef class="number-column">Conditionnement</th>
+      <td mat-cell *matCellDef="let product" class="number-column">
+        <span title="Quantité par colis">{{ product.packSize | number }}</span>
+      </td>
+    </ng-container>
+
+    <ng-container matColumnDef="unitPrice">
+      <th mat-header-cell *matHeaderCellDef class="number-column">Prix unitaire</th>
+      <td mat-cell *matCellDef="let product" class="number-column">{{ product.unitPrice | currency }}</td>
+    </ng-container>
+
+    <ng-container matColumnDef="actions">
+      <th mat-header-cell *matHeaderCellDef class="actions-column">Actions</th>
+      <td mat-cell *matCellDef="let product" class="actions-column">
+        <button mat-icon-button type="button" [attr.aria-label]="'Modifier ' + product.name" (click)="openEdit(product)">
+          <mat-icon>edit</mat-icon>
+        </button>
+        <button
+          mat-icon-button
+          type="button"
+          [attr.aria-label]="'Supprimer ' + product.name"
+          (click)="confirmDelete(product)"
+        >
+          <mat-icon>delete</mat-icon>
+        </button>
+      </td>
+    </ng-container>
+
+    <tr mat-header-row *matHeaderRowDef="columns"></tr>
+    <tr mat-row *matRowDef="let row; columns: columns" [class.row--low-stock]="row.belowThreshold"></tr>
+    <tr class="mat-mdc-row" *matNoDataRow>
+      <td class="mat-mdc-cell empty-row" [attr.colspan]="columns.length">
+        @if (loading()) {
+          Chargement…
+        } @else if (loadError(); as message) {
+          <div class="load-error" role="alert">
+            <span>{{ message }}</span>
+            <button mat-button type="button" (click)="reload()">Réessayer</button>
+          </div>
+        } @else if (appliedSearch()) {
+          Aucun produit ne correspond à « {{ appliedSearch() }} ».
+        } @else {
+          Aucun produit pour le moment. Ajoutez-en un avec « Nouveau produit ».
+        }
+      </td>
+    </tr>
+  </table>
+</div>

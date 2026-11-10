@@ -1,0 +1,125 @@
+<form [formGroup]="form" (ngSubmit)="save()" novalidate>
+  <h2 mat-dialog-title>{{ isEditMode ? 'Modifier le produit' : 'Nouveau produit' }}</h2>
+
+  <mat-dialog-content class="form-column">
+    @if (saveError(); as message) {
+      <div class="error-banner" role="alert">
+        <mat-icon aria-hidden="true">error</mat-icon>
+        <span>{{ message }}</span>
+      </div>
+    }
+
+    <div class="form-row">
+      <mat-form-field>
+        <mat-label>Référence</mat-label>
+        <input matInput formControlName="sku" autocomplete="off" />
+        <mat-error>
+          @if (form.controls.sku.hasError('blank')) {
+            La référence est obligatoire.
+          } @else {
+            {{ limits.SKU_MAX }} caractères maximum.
+          }
+        </mat-error>
+      </mat-form-field>
+
+      <mat-form-field>
+        <mat-label>Unité</mat-label>
+        <input matInput formControlName="unit" autocomplete="off" />
+        <mat-hint>Ex. pièce, m, kg</mat-hint>
+        <mat-error>
+          @if (form.controls.unit.hasError('blank')) {
+            L'unité est obligatoire.
+          } @else {
+            {{ limits.UNIT_MAX }} caractères maximum.
+          }
+        </mat-error>
+      </mat-form-field>
+    </div>
+
+    <mat-form-field>
+      <mat-label>Nom</mat-label>
+      <input matInput formControlName="name" autocomplete="off" />
+      <mat-error>
+        @if (form.controls.name.hasError('blank')) {
+          Le nom est obligatoire.
+        } @else {
+          {{ limits.NAME_MAX }} caractères maximum.
+        }
+      </mat-error>
+    </mat-form-field>
+
+    <mat-form-field>
+      <mat-label>Fournisseur</mat-label>
+      <mat-select formControlName="supplierId">
+        @for (supplier of suppliers(); track supplier.id) {
+          <mat-option [value]="supplier.id">{{ supplier.name }}</mat-option>
+        }
+      </mat-select>
+      @if (suppliersLoaded() && suppliers().length === 0) {
+        <mat-hint>Aucun fournisseur : créez-en d'abord un dans « Fournisseurs ».</mat-hint>
+      }
+      <mat-error>Le fournisseur est obligatoire.</mat-error>
+    </mat-form-field>
+
+    <div class="form-row">
+      <mat-form-field>
+        <mat-label>Seuil minimum</mat-label>
+        <input matInput type="number" formControlName="minThreshold" min="0" step="1" />
+        <mat-hint>« Stock bas » au seuil ou en dessous</mat-hint>
+        <mat-error>
+          @if (form.controls.minThreshold.hasError('required')) {
+            Le seuil minimum est obligatoire.
+          } @else {
+            Nombre entier supérieur ou égal à {{ limits.MIN_THRESHOLD_MIN }}.
+          }
+        </mat-error>
+      </mat-form-field>
+
+      <mat-form-field>
+        <mat-label>Conditionnement</mat-label>
+        <input matInput type="number" formControlName="packSize" min="1" step="1" />
+        <mat-hint>Quantité par colis</mat-hint>
+        <mat-error>
+          @if (form.controls.packSize.hasError('required')) {
+            Le conditionnement est obligatoire.
+          } @else {
+            Nombre entier supérieur ou égal à {{ limits.PACK_SIZE_MIN }}.
+          }
+        </mat-error>
+      </mat-form-field>
+    </div>
+
+    <mat-form-field>
+      <mat-label>Prix unitaire</mat-label>
+      <input matInput type="number" formControlName="unitPrice" min="0" step="0.01" />
+      <span matTextSuffix>€</span>
+      <mat-error>
+        @if (form.controls.unitPrice.hasError('required')) {
+          Le prix unitaire est obligatoire.
+        } @else if (form.controls.unitPrice.hasError('maxDecimals')) {
+          {{ limits.PRICE_DECIMALS }} décimales maximum.
+        } @else {
+          Le prix doit être supérieur ou égal à {{ limits.PRICE_MIN }} €.
+        }
+      </mat-error>
+    </mat-form-field>
+
+    <!-- Hors du formulaire réactif : le stock n'est jamais envoyé au backend. -->
+    @if (editedProduct; as product) {
+      <mat-form-field>
+        <mat-label>Stock actuel</mat-label>
+        <input matInput readonly [value]="(product.currentStock | number) + ' ' + product.unit" />
+        <mat-hint>Lecture seule : le stock évolue uniquement par les mouvements de stock.</mat-hint>
+      </mat-form-field>
+    } @else {
+      <p class="muted">Un nouveau produit démarre avec un stock de 0 ; il évoluera par les mouvements de stock.</p>
+    }
+  </mat-dialog-content>
+
+  <mat-dialog-actions align="end">
+    <button mat-button type="button" mat-dialog-close>Annuler</button>
+    <button mat-flat-button type="submit" [disabled]="saving()">
+      {{ saving() ? 'Enregistrement…' : 'Enregistrer' }}
+    </button>
+  </mat-dialog-actions>
+</form>

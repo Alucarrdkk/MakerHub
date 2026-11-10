@@ -54,7 +54,16 @@
     <tr mat-row *matRowDef="let row; columns: columns"></tr>
     <tr class="mat-mdc-row" *matNoDataRow>
       <td class="mat-mdc-cell empty-row" [attr.colspan]="columns.length">
-        {{ loading() ? 'Chargement…' : 'Aucun utilisateur.' }}
+        @if (loading()) {
+          Chargement…
+        } @else if (loadError(); as message) {
+          <div class="load-error" role="alert">
+            <span>{{ message }}</span>
+            <button mat-button type="button" (click)="loadUsers()">Réessayer</button>
+          </div>
+        } @else {
+          Aucun utilisateur.
+        }
       </td>
     </tr>
   </table>

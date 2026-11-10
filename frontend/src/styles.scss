@@ -102,3 +102,49 @@ body {
     width: 100%;
   }
 }
+
+/* Deux champs courts côte à côte dans un formulaire en colonne (ex. seuil et conditionnement) */
+.form-row {
+  display: flex;
+  gap: 1rem;
+
+  > * {
+    flex: 1;
+    min-width: 0;
+  }
+}
+
+/* --- Pages de liste (Utilisateurs, Produits, Fournisseurs) : mêmes tableaux partout --- */
+
+/* Tableau posé sur une carte. overflow: auto (et non hidden) : sur un petit écran,
+   un tableau trop large défile horizontalement au lieu d'être coupé. */
+.table-card {
+  overflow: auto;
+  background: var(--mat-sys-surface);
+  border: 1px solid var(--mat-sys-outline-variant);
+  border-radius: var(--mat-sys-corner-medium);
+}
+
+.actions-column {
+  width: 7rem;
+  text-align: right;
+  white-space: nowrap;
+}
+
+/* Les nombres sont alignés à droite pour se comparer facilement d'une ligne à l'autre */
+.number-column {
+  text-align: right;
+}
+
+/* Ligne affichée quand le tableau est vide (chargement, liste vide, aucun résultat, erreur) */
+.empty-row {
+  padding: 1rem;
+  color: var(--mat-sys-on-surface-variant);
+}
+
+.load-error {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  color: var(--mat-sys-error);
+}
