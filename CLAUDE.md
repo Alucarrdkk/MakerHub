@@ -1,0 +1,110 @@
+# MakerHub — guide du projet pour Claude
+
+## Objectif
+
+Application web qui aide un **magasinier** à gérer ses stocks et ses commandes fournisseurs, avec un
+assistant IA. Cahier des charges : `Projet.docx`. Le projet sera **défendu à l'oral** et transmis à
+d'autres personnes : priorité à un code **simple, propre et commenté**.
+
+## Périmètre
+
+- Fonctionnalités principales : produits/fournisseurs, mouvements de stock, tableau de bord, prévision
+  des ruptures, bons de commande (propositions, validation, PDF), réception (y compris partielle), notifications.
+- IA : questions en langage naturel, rapport hebdomadaire, création de bon en brouillon, explication des propositions.
+- **Bonus retenu : uniquement l'authentification** (rôles `MAGASINIER` et `RESPONSABLE`).
+  Hors périmètre : messagerie interne, e-mails (Spring Mail), lecture de bon de livraison scanné.
+
+## Stack (versions vérifiées à la création)
+
+| Partie | Technologie |
+|---|---|
+| Backend | Java 25, Spring Boot 4.1.2, Spring Data JPA, Spring Security (JWT), Flyway, springdoc 3.2.0, OpenPDF 3.0.5 |
+| IA | Spring AI 2.0.1 — starters Anthropic (Claude) **et** Google GenAI (Gemini) |
+| Base | PostgreSQL 17 (conteneur Docker) |
+| Frontend | Angular 22 (composants standalone), PrimeNG 22 (thème Aura), SCSS |
+
+## Structure : un dossier racine = une responsabilité
+
+```
+database/   schéma (migrations/) et données de démo (seed/) — seule source du schéma
+backend/    API REST Spring Boot, paquet racine be.makerhub
+frontend/   interface Angular + PrimeNG
+docs/       support de défense (architecture, formules, parcours de démo)
+```
+
+- **Backend** : un paquet par fonctionnalité (`auth`, `user`, `supplier`, `product`, `stock`, `forecast`,
+  `order`, `notification`, `dashboard`, `ai`) + `common` (erreurs, config) et `security` (JWT).
+  Organisation interne toujours identique : `XxxController` → `XxxService` → `XxxRepository` → entité `Xxx`,
+  avec un sous-paquet `dto/`.
+- **Frontend** (`src/app`) : `core/` (auth, interceptor, guards), `shared/` (modèles, composants réutilisables),
+  `layout/` (menu), `features/<nom>/` (une page par fonctionnalité, miroir des paquets du backend).
+- **Base** : le `pom.xml` embarque `database/migrations` et `database/seed` ; Flyway les exécute au démarrage.
+
+## Commandes
+
+```bash
+docker compose up --build            # tout lancer (front :4200, API :8080, base :5432)
+docker compose up -d db              # base seule, pour développer
+cd backend && ./mvnw spring-boot:run # backend en local
+cd backend && ./mvnw test            # tests backend
+cd frontend && npm start             # frontend en local (proxy /api -> :8080)
+cd frontend && npx ng build          # build frontend
+```
+
+Swagger : http://localhost:8080/swagger-ui.html
+
+## Conventions
+
+- **Code en anglais** (classes, méthodes, variables), **commentaires en français** qui expliquent le *pourquoi*.
+  Textes affichés à l'utilisateur en français.
+- Clean code : méthodes courtes, noms explicites, une responsabilité par classe, pas de code mort ni de duplication.
+- Les contrôleurs ne contiennent aucune logique métier ; ils exposent uniquement des **DTO** (jamais les entités).
+- Validation des entrées avec Bean Validation ; erreurs gérées dans un `GlobalExceptionHandler` unique.
+- Injection par constructeur. Pas de Lombok (code explicite, plus simple à défendre) ; `record` pour les DTO.
+- Schéma : jamais de `ddl-auto` créateur, toujours une nouvelle migration `V<n>__description.sql`.
+- Front : composants standalone, signaux, un service HTTP par fonctionnalité, appels relatifs `/api/...`.
+- Aucun secret dans le dépôt : clés dans `.env` (modèle : `.env.example`).
+
+## Règles métier
+
+- Le stock (`Product.currentStock`) n'est modifié **que** par la création d'un `StockMovement`.
+- Consommation moyenne/jour = sorties des 30 derniers jours ÷ 30.
+- Date de rupture estimée = aujourd'hui + stock actuel ÷ consommation moyenne.
+- Quantité proposée = consommation moyenne × (délai fournisseur + 14 j de couverture) + seuil minimum
+  − stock actuel − quantités déjà en commande, arrondie au conditionnement supérieur.
+- Situation inhabituelle : consommation des 7 derniers jours > 1,5 × la moyenne sur 30 jours.
+- Chaque ligne de bon proposée conserve sa justification.
+- L'IA ne fait jamais de SQL libre : elle appelle des outils (`@Tool`) qui utilisent les services.
+  Un bon créé par l'IA reste en `DRAFT` jusqu'à validation par le magasinier.
+
+## Choix du LLM
+
+Variable `AI_PROVIDER` dans `.env` : `anthropic` (Claude) ou `google-genai` (Gemini), avec la clé
+correspondante (`ANTHROPIC_API_KEY` / `GEMINI_API_KEY`). Aucun changement de code.
+
+## Git / GitHub
+
+Dépôt privé `Alucarrdkk/MakerHub`. Branches : `main` ← `dev` ← `step-N-nom`.
+
+1. Chaque étape : branche `step-N-nom` créée depuis `dev` à jour, commits clairs, push, **pull request vers `dev`**.
+2. L'utilisateur relit et **merge lui-même**. Ne jamais merger, ni pousser directement sur `dev` ou `main`.
+3. Après le merge : **demander** avant de supprimer la branche de l'étape, puis mettre `dev` à jour.
+
+## Réalisation par étapes
+
+Agents spécialisés lancés sur le modèle **Opus** : `spring-boot-expert`, `postgres-expert`,
+`angular-expert`, `test-engineer`, `code-reviewer` (relecture en fin d'étape).
+Chaque étape est vérifiée (build, tests, navigateur) avant la suivante.
+
+| Étape | Contenu | État |
+|---|---|---|
+| 0 | Socle : projets, Docker, dépôt | fait |
+| 1 | Authentification JWT, rôles, connexion | à faire |
+| 2 | Produits et fournisseurs | à faire |
+| 3 | Mouvements de stock | à faire |
+| 4 | Prévision des ruptures | à faire |
+| 5 | Bons de commande + PDF | à faire |
+| 6 | Réception des livraisons | à faire |
+| 7 | Notifications et tableau de bord | à faire |
+| 8 | Assistant IA et rapport hebdomadaire | à faire |
+| 9 | Finitions et documentation de défense | à faire |
