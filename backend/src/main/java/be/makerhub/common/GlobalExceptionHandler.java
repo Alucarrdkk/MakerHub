@@ -1,0 +1,130 @@
+package be.makerhub.common;
+
+import java.util.LinkedHashMap;
+import java.util.Map;
+
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.TypeMismatchException;
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.HttpStatusCode;
+import org.springframework.http.ResponseEntity;
+import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.authentication.BadCredentialsException;
+import org.springframework.security.authentication.InternalAuthenticationServiceException;
+import org.springframework.security.core.AuthenticationException;
+import org.springframework.validation.FieldError;
+import org.springframework.web.ErrorResponse;
+import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.web.bind.annotation.ExceptionHandler;
+import org.springframework.web.bind.annotation.RestControllerAdvice;
+
+/**
+ * Point unique de traduction des exceptions en réponses HTTP au format {@link ApiError}.
+ * Les services lèvent des exceptions métier ; ce sont ces méthodes qui choisissent le code HTTP,
+ * ce qui garde les contrôleurs et les services libres de toute préoccupation HTTP.
+ *
+ * Spring choisit toujours le handler dont le type d'exception est le plus proche :
+ * le handler générique {@link #handleUnexpected} ne sert donc qu'en dernier recours.
+ */
+@RestControllerAdvice
+public class GlobalExceptionHandler {
+
+    private static final Logger log = LoggerFactory.getLogger(GlobalExceptionHandler.class);
+
+    /** Échec de @Valid sur un corps de requête : on renvoie le message de chaque champ en erreur. */
+    @ExceptionHandler(MethodArgumentNotValidException.class)
+    public ResponseEntity<ApiError> handleValidation(MethodArgumentNotValidException exception) {
+        Map<String, String> fieldErrors = new LinkedHashMap<>();
+        for (FieldError error : exception.getBindingResult().getFieldErrors()) {
+            // putIfAbsent : si un champ viole plusieurs règles, on garde un seul message
+            fieldErrors.putIfAbsent(error.getField(), error.getDefaultMessage());
+        }
+        ApiError body = new ApiError(HttpStatus.BAD_REQUEST.value(), "Données invalides", fieldErrors);
+        return ResponseEntity.badRequest().body(body);
+    }
+
+    /** JSON mal formé ou valeur impossible à convertir (ex. rôle inconnu). */
+    @ExceptionHandler(HttpMessageNotReadableException.class)
+    public ResponseEntity<ApiError> handleUnreadableBody(HttpMessageNotReadableException exception) {
+        return build(HttpStatus.BAD_REQUEST, "Requête invalide : le corps JSON est mal formé ou contient une valeur inconnue");
+    }
+
+    /** Paramètre d'URL du mauvais type, ex. /api/users/abc alors qu'un nombre est attendu. */
+    @ExceptionHandler(TypeMismatchException.class)
+    public ResponseEntity<ApiError> handleTypeMismatch(TypeMismatchException exception) {
+        return build(HttpStatus.BAD_REQUEST, "Requête invalide : paramètre « " + exception.getValue() + " » incorrect");
+    }
+
+    @ExceptionHandler(ResourceNotFoundException.class)
+    public ResponseEntity<ApiError> handleNotFound(ResourceNotFoundException exception) {
+        return build(HttpStatus.NOT_FOUND, exception.getMessage());
+    }
+
+    @ExceptionHandler(BusinessRuleException.class)
+    public ResponseEntity<ApiError> handleBusinessRule(BusinessRuleException exception) {
+        return build(HttpStatus.CONFLICT, exception.getMessage());
+    }
+
+    /**
+     * Contrainte de la base violée (ex. deux créations simultanées du même username : les deux passent
+     * la vérification du service, mais l'index UNIQUE refuse la seconde).
+     */
+    @ExceptionHandler(DataIntegrityViolationException.class)
+    public ResponseEntity<ApiError> handleDataIntegrity(DataIntegrityViolationException exception) {
+        return build(HttpStatus.CONFLICT, "Opération impossible : elle entre en conflit avec des données existantes");
+    }
+
+    /**
+     * Mauvais identifiants au login. DaoAuthenticationProvider transforme aussi « utilisateur inconnu »
+     * en BadCredentialsException : le message est donc le même dans les deux cas, pour ne pas révéler
+     * quels noms d'utilisateur existent.
+     */
+    @ExceptionHandler(BadCredentialsException.class)
+    public ResponseEntity<ApiError> handleBadCredentials(BadCredentialsException exception) {
+        return build(HttpStatus.UNAUTHORIZED, "Identifiant ou mot de passe incorrect");
+    }
+
+    /**
+     * Autres refus de Spring Security levés dans un contrôleur (ex. sécurité de méthode) : on les relance
+     * pour que la chaîne de sécurité réponde elle-même 401 ou 403 (via SecurityErrorHandler),
+     * au lieu que le handler générique ci-dessous les transforme en 500.
+     */
+    @ExceptionHandler({AccessDeniedException.class, AuthenticationException.class})
+    public void rethrowSecurityException(RuntimeException exception) {
+        throw exception;
+    }
+
+    /**
+     * Dernier recours : erreur imprévue → 500 sans détail technique pour le client, mais journalisée.
+     * InternalAuthenticationServiceException (ex. base indisponible pendant le login) est listée
+     * explicitement : c'est une AuthenticationException, mais une panne et non un mauvais mot de passe.
+     */
+    @ExceptionHandler({Exception.class, InternalAuthenticationServiceException.class})
+    public ResponseEntity<ApiError> handleUnexpected(Exception exception) {
+        // Les erreurs techniques de Spring MVC (route inconnue → 404, méthode non supportée → 405...)
+        // connaissent déjà leur code HTTP : on conserve ce code s'il signale une erreur du client (4xx)
+        if (exception instanceof ErrorResponse errorResponse && errorResponse.getStatusCode().is4xxClientError()) {
+            HttpStatusCode status = errorResponse.getStatusCode();
+            return ResponseEntity.status(status).body(new ApiError(status.value(), messageFor(status)));
+        }
+        log.error("Erreur inattendue", exception);
+        return build(HttpStatus.INTERNAL_SERVER_ERROR, "Erreur interne du serveur");
+    }
+
+    private static String messageFor(HttpStatusCode status) {
+        if (status.value() == HttpStatus.NOT_FOUND.value()) {
+            return "Ressource introuvable";
+        }
+        if (status.value() == HttpStatus.METHOD_NOT_ALLOWED.value()) {
+            return "Méthode HTTP non autorisée pour cette adresse";
+        }
+        return "Requête invalide";
+    }
+
+    private ResponseEntity<ApiError> build(HttpStatus status, String message) {
+        return ResponseEntity.status(status).body(new ApiError(status.value(), message));
+    }
+}

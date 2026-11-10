@@ -1,0 +1,53 @@
+package be.makerhub;
+
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import com.jayway.jsonpath.JsonPath;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.context.annotation.Import;
+import org.springframework.http.MediaType;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.transaction.annotation.Transactional;
+
+/**
+ * Socle commun des tests d'intégration : application complète, MockMvc (requêtes HTTP simulées,
+ * filtres de sécurité compris) et vraie base PostgreSQL avec les comptes de démo du seed.
+ *
+ * @Transactional : chaque test est annulé (rollback) à la fin, les données créées
+ * ne restent donc pas en base et les tests ne dépendent pas de leur ordre d'exécution.
+ */
+@SpringBootTest
+@AutoConfigureMockMvc
+@Import(TestcontainersConfiguration.class)
+@Transactional
+public abstract class IntegrationTest {
+
+    // Comptes créés par database/seed/R__demo_data.sql
+    protected static final String MAGASINIER = "magasinier";
+    protected static final String MAGASINIER_PASSWORD = "magasinier123";
+    protected static final String RESPONSABLE = "responsable";
+    protected static final String RESPONSABLE_PASSWORD = "responsable123";
+
+    @Autowired
+    protected MockMvc mockMvc;
+
+    /** Se connecte via l'API et renvoie l'en-tête Authorization prêt à l'emploi. */
+    protected String bearerTokenFor(String username, String password) throws Exception {
+        String body = mockMvc.perform(post("/api/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(loginJson(username, password)))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        String token = JsonPath.read(body, "$.token");
+        return "Bearer " + token;
+    }
+
+    protected static String loginJson(String username, String password) {
+        return """
+                {"username": "%s", "password": "%s"}
+                """.formatted(username, password);
+    }
+}

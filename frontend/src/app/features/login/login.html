@@ -1,0 +1,60 @@
+<main class="login-page">
+  <section class="login-card">
+    <header class="login-header">
+      <mat-icon class="login-logo" aria-hidden="true">inventory_2</mat-icon>
+      <h1>MakerHub</h1>
+      <p>Connectez-vous pour gérer vos stocks</p>
+    </header>
+
+    <form [formGroup]="form" (ngSubmit)="submit()" class="form-column" novalidate>
+      @if (errorMessage(); as message) {
+        <div class="error-banner" role="alert">
+          <mat-icon aria-hidden="true">error</mat-icon>
+          <span>{{ message }}</span>
+        </div>
+      }
+
+      <mat-form-field>
+        <mat-label>Nom d'utilisateur</mat-label>
+        <input matInput formControlName="username" autocomplete="username" />
+        <mat-error>Le nom d'utilisateur est obligatoire.</mat-error>
+      </mat-form-field>
+
+      <mat-form-field>
+        <mat-label>Mot de passe</mat-label>
+        <input
+          matInput
+          formControlName="password"
+          autocomplete="current-password"
+          [type]="passwordVisible() ? 'text' : 'password'"
+        />
+        <button
+          mat-icon-button
+          matSuffix
+          type="button"
+          [attr.aria-label]="passwordVisible() ? 'Masquer le mot de passe' : 'Afficher le mot de passe'"
+          (click)="togglePasswordVisibility()"
+        >
+          <mat-icon>{{ passwordVisible() ? 'visibility_off' : 'visibility' }}</mat-icon>
+        </button>
+        <mat-error>Le mot de passe est obligatoire.</mat-error>
+      </mat-form-field>
+
+      <button mat-flat-button type="submit" class="submit-button" [disabled]="loading()">
+        @if (loading()) {
+          <mat-progress-spinner mode="indeterminate" diameter="20" aria-label="Connexion en cours" />
+        } @else {
+          Se connecter
+        }
+      </button>
+    </form>
+
+    <aside class="demo-accounts" aria-label="Comptes de démonstration">
+      <h2>Comptes de démonstration</h2>
+      <ul>
+        <li><strong>magasinier</strong> / magasinier123</li>
+        <li><strong>responsable</strong> / responsable123</li>
+      </ul>
+    </aside>
+  </section>
+</main>
