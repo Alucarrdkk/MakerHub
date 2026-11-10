@@ -6,7 +6,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import org.junit.jupiter.api.Test;
+import org.springframework.dao.CannotAcquireLockException;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.dao.PessimisticLockingFailureException;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.authentication.InternalAuthenticationServiceException;
@@ -38,6 +40,17 @@ class GlobalExceptionHandlerTest {
         mockMvc.perform(get("/data-integrity"))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.status").value(409));
+    }
+
+    /** Interblocage résolu par PostgreSQL (une transaction annulée) ou verrou non obtenu : 409, pas 500. */
+    @Test
+    void deadlockOrLockFailure_returns409AskingToRetry() throws Exception {
+        for (String url : new String[] {"/deadlock", "/cannot-acquire-lock"}) {
+            mockMvc.perform(get(url))
+                    .andExpect(status().isConflict())
+                    .andExpect(jsonPath("$.status").value(409))
+                    .andExpect(jsonPath("$.message").value("L'opération est entrée en conflit avec une autre : réessayez"));
+        }
     }
 
     @Test
@@ -73,6 +86,16 @@ class GlobalExceptionHandlerTest {
         @GetMapping("/data-integrity")
         void dataIntegrity() {
             throw new DataIntegrityViolationException("duplicate key value violates unique constraint");
+        }
+
+        @GetMapping("/deadlock")
+        void deadlock() {
+            throw new PessimisticLockingFailureException("deadlock detected");
+        }
+
+        @GetMapping("/cannot-acquire-lock")
+        void cannotAcquireLock() {
+            throw new CannotAcquireLockException("could not obtain lock");
         }
 
         @GetMapping("/bad-credentials")

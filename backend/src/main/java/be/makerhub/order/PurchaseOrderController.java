@@ -29,17 +29,21 @@ import be.makerhub.order.dto.CreatePurchaseOrderRequest;
 import be.makerhub.order.dto.ProposalResponse;
 import be.makerhub.order.dto.PurchaseOrderDetail;
 import be.makerhub.order.dto.PurchaseOrderSummary;
+import be.makerhub.order.dto.ReceptionRequest;
 import be.makerhub.order.dto.UpdateLineRequest;
 
 /**
  * Bons de commande fournisseurs, accessibles à tout utilisateur connecté (magasinier et responsable).
  */
 @Tag(name = "Bons de commande", description = """
-        Propositions automatiques, brouillons modifiables, validation, annulation et export PDF. \
+        Propositions automatiques, brouillons modifiables, validation, annulation, réception, solde et export PDF. \
         Quantité proposée = consommation moyenne/jour × (délai fournisseur + 14 jours de couverture) \
         + seuil minimum − stock actuel − quantité déjà en commande (bons validés ou partiellement reçus), \
         arrondie au multiple supérieur du conditionnement ; aucune proposition si le résultat est <= 0. \
-        Statuts : DRAFT (seul modifiable / supprimable) → VALIDATED → CANCELLED ; toute autre transition → 409.""")
+        Statuts : DRAFT (seul modifiable / supprimable) → VALIDATED → (PARTIALLY_RECEIVED →) RECEIVED par les \
+        réceptions (une livraison complète fait passer directement de VALIDATED à RECEIVED) ; \
+        VALIDATED → CANCELLED tant que rien n'a été reçu ; PARTIALLY_RECEIVED → CLOSED (soldé) quand le reste \
+        ne sera jamais livré ; toute autre transition → 409.""")
 @RestController
 @RequestMapping("/api/purchase-orders")
 public class PurchaseOrderController {
@@ -47,13 +51,16 @@ public class PurchaseOrderController {
     private final PurchaseOrderService purchaseOrderService;
     private final OrderProposalService orderProposalService;
     private final PurchaseOrderPdfService purchaseOrderPdfService;
+    private final ReceptionService receptionService;
 
     public PurchaseOrderController(PurchaseOrderService purchaseOrderService,
                                    OrderProposalService orderProposalService,
-                                   PurchaseOrderPdfService purchaseOrderPdfService) {
+                                   PurchaseOrderPdfService purchaseOrderPdfService,
+                                   ReceptionService receptionService) {
         this.purchaseOrderService = purchaseOrderService;
         this.orderProposalService = orderProposalService;
         this.purchaseOrderPdfService = purchaseOrderPdfService;
+        this.receptionService = receptionService;
     }
 
     @Operation(summary = "Lister les bons de commande (les plus récents d'abord), filtre facultatif par statut")
@@ -123,6 +130,28 @@ public class PurchaseOrderController {
         return purchaseOrderService.cancel(id);
     }
 
+    // L'utilisateur connecté est transmis au service : il est l'auteur des entrées de stock créées
+    @Operation(summary = "Réceptionner une livraison (totale ou partielle)",
+            description = "Bon validé ou partiellement reçu uniquement. Pour chaque ligne livrée : quantité reçue "
+                    + "MAINTENANT (une ligne absente n'a rien reçu). Crée une entrée de stock par ligne (motif "
+                    + "« Réception du bon BC-AAAA-NNNN »). Statut obtenu : RECEIVED si tout est arrivé, sinon "
+                    + "PARTIALLY_RECEIVED. 409 si le statut ne permet pas la réception, si une ligne figure deux fois "
+                    + "ou si une quantité dépasse le reste à recevoir (un surplus se saisit par un mouvement de stock) ; "
+                    + "404 si une ligne n'appartient pas au bon. En cas d'erreur, rien n'est enregistré.")
+    @PostMapping("/{id}/receptions")
+    public PurchaseOrderDetail receive(@PathVariable Long id, @Valid @RequestBody ReceptionRequest request,
+                                       @AuthenticationPrincipal UserDetails currentUser) {
+        return receptionService.receive(id, request.lines(), currentUser.getUsername());
+    }
+
+    @Operation(summary = "Solder un bon partiellement reçu (le reste ne sera jamais livré)",
+            description = "Le bon passe au statut CLOSED : son reliquat ne compte plus comme « déjà en commande » "
+                    + "et il n'est plus jamais en retard. 409 pour tout autre statut que PARTIALLY_RECEIVED.")
+    @PostMapping("/{id}/close")
+    public PurchaseOrderDetail close(@PathVariable Long id) {
+        return receptionService.close(id);
+    }
+
     @Operation(summary = "Supprimer un brouillon (un bon validé s'annule)")
     @DeleteMapping("/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
@@ -130,7 +159,7 @@ public class PurchaseOrderController {
         purchaseOrderService.delete(id);
     }
 
-    @Operation(summary = "Télécharger le bon de commande en PDF (refusé pour un brouillon)")
+    @Operation(summary = "Télécharger le bon de commande en PDF (refusé pour un brouillon ou un bon annulé)")
     // Pas de « produces = application/pdf » ici : Spring l'appliquerait aussi aux réponses d'erreur,
     // et ne pourrait plus renvoyer le message JSON d'un 404 ou d'un 409. Le type est fixé dans la réponse.
     @GetMapping("/{id}/pdf")

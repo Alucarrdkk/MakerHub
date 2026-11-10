@@ -9,6 +9,7 @@ import {
   PurchaseOrderDetail,
   PurchaseOrderStatus,
   PurchaseOrderSummary,
+  ReceptionRequest,
   UpdatePurchaseOrderLineRequest,
 } from '../../shared/models/purchase-order';
 import { fileNameFromContentDisposition } from '../../shared/utils/save-file';
@@ -48,7 +49,7 @@ async function readBlobError(error: unknown): Promise<never> {
 /**
  * Accès à l'API des bons de commande (ouverte aux deux rôles).
  * Toutes les actions sur un bon renvoient son détail à jour : la page n'a qu'à le réafficher.
- * Les règles (brouillon modifiable, validation, annulation) sont vérifiées par le backend (409 sinon).
+ * Les règles (brouillon modifiable, validation, annulation, réception) sont vérifiées par le backend (409 sinon).
  */
 @Injectable({ providedIn: 'root' })
 export class PurchaseOrderService {
@@ -99,13 +100,26 @@ export class PurchaseOrderService {
     return this.http.post<PurchaseOrderDetail>(`${API_URL}/${id}/cancel`, null);
   }
 
+  /**
+   * Enregistre une livraison (éventuellement partielle) : chaque ligne envoyée crée une entrée de stock.
+   * Le bon passe à « Reçu » si tout est arrivé, sinon à « Reçu partiellement ».
+   */
+  receive(id: number, request: ReceptionRequest): Observable<PurchaseOrderDetail> {
+    return this.http.post<PurchaseOrderDetail>(`${API_URL}/${id}/receptions`, request);
+  }
+
+  /** Solde un bon reçu partiellement : le reste ne sera plus attendu (ni compté « en commande »). */
+  close(id: number): Observable<PurchaseOrderDetail> {
+    return this.http.post<PurchaseOrderDetail>(`${API_URL}/${id}/close`, null);
+  }
+
   /** Suppression définitive, possible uniquement pour un brouillon. */
   delete(id: number): Observable<void> {
     return this.http.delete<void>(`${API_URL}/${id}`);
   }
 
   /**
-   * Télécharge le PDF du bon (disponible pour un bon validé, reçu partiellement ou reçu ;
+   * Télécharge le PDF du bon (disponible pour un bon validé, reçu partiellement, reçu ou soldé ;
    * 409 pour un brouillon ou un bon annulé). `observe: 'response'` donne accès aux en-têtes,
    * donc au nom de fichier choisi par le serveur ; `fallbackName` sert s'il est absent.
    */

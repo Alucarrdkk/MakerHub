@@ -1,12 +1,19 @@
 /**
  * Modèles liés aux bons de commande fournisseur, calqués exactement sur les DTO de /api/purchase-orders.
  * Les calculs (quantités proposées, montants, date de livraison prévue, retard) sont faits par le backend :
- * le front se contente de les afficher, avec quelques aides de saisie (conditionnement, produits ajoutables).
+ * le front se contente de les afficher, avec quelques aides de saisie (conditionnement, produits ajoutables,
+ * quantités restant à recevoir).
  */
 import { Product } from './product';
 
 /** Cycle de vie d'un bon (mêmes valeurs que l'énumération du backend). */
-export type PurchaseOrderStatus = 'DRAFT' | 'VALIDATED' | 'PARTIALLY_RECEIVED' | 'RECEIVED' | 'CANCELLED';
+export type PurchaseOrderStatus =
+  | 'DRAFT'
+  | 'VALIDATED'
+  | 'PARTIALLY_RECEIVED'
+  | 'RECEIVED'
+  | 'CLOSED'
+  | 'CANCELLED';
 
 /** Libellés français des statuts, utilisés partout où un statut est affiché. */
 export const PURCHASE_ORDER_STATUS_LABELS: Record<PurchaseOrderStatus, string> = {
@@ -14,18 +21,21 @@ export const PURCHASE_ORDER_STATUS_LABELS: Record<PurchaseOrderStatus, string> =
   VALIDATED: 'Validé',
   PARTIALLY_RECEIVED: 'Reçu partiellement',
   RECEIVED: 'Reçu',
+  CLOSED: 'Soldé',
   CANCELLED: 'Annulé',
 };
 
 /**
  * Variante de pastille (styles.scss) de chaque statut : neutre tant que rien n'est engagé (brouillon),
  * couleur principale pour un bon en cours, avertissement pour une réception incomplète, rouge pour l'annulation.
+ * Un bon soldé est neutre lui aussi : il est terminé, il n'appelle plus aucune action.
  */
 export const PURCHASE_ORDER_STATUS_BADGES: Record<PurchaseOrderStatus, string> = {
   DRAFT: '',
   VALIDATED: 'badge--primary',
   PARTIALLY_RECEIVED: 'badge--warning',
   RECEIVED: 'badge--tertiary',
+  CLOSED: '',
   CANCELLED: 'badge--error',
 };
 
@@ -57,8 +67,10 @@ export interface PurchaseOrderLine {
   unit: string;
   packSize: number;
   quantityOrdered: number;
-  /** Quantité déjà livrée : renseignée par la réception (étape suivante), 0 avant. */
+  /** Quantité déjà livrée, cumulée sur toutes les réceptions ; 0 avant la première. */
   quantityReceived: number;
+  /** Calculé par le backend : ce qu'il reste à livrer (commandé − reçu, jamais négatif). */
+  remainingQuantity: number;
   unitPrice: number;
   lineTotal: number;
   /** Explication en français de la quantité proposée ; null pour une ligne ajoutée à la main. */
@@ -128,4 +140,73 @@ export function proposalResultMessage(result: ProposalResult): string {
     return 'Aucun produit à commander pour le moment.';
   }
   return `${result.orders.length} bon(s) en brouillon, ${result.createdLineCount} ligne(s) proposée(s).`;
+}
+
+// --- Réception des livraisons ---
+
+/** Une ligne du corps de POST /api/purchase-orders/{id}/receptions : ce qui est arrivé pour cette ligne. */
+export interface ReceptionLineRequest {
+  lineId: number;
+  quantity: number;
+}
+
+/** Corps de POST /api/purchase-orders/{id}/receptions ; une ligne absente n'a rien reçu. */
+export interface ReceptionRequest {
+  lines: ReceptionLineRequest[];
+}
+
+/** Quantité saisie pour une ligne dans le dialogue de réception (null si le champ est vide). */
+export interface ReceptionEntry {
+  lineId: number;
+  quantity: number | null;
+}
+
+/** Même règle que le backend : on ne réceptionne qu'un bon validé ou déjà reçu en partie. */
+export function isReceivable(status: PurchaseOrderStatus): boolean {
+  return status === 'VALIDATED' || status === 'PARTIALLY_RECEIVED';
+}
+
+/**
+ * Même liste que le backend : un bon a un PDF dès qu'il a été validé (y compris reçu ou soldé).
+ * Liste positive : un futur statut n'obtiendra pas de PDF par accident.
+ */
+export function isExportable(status: PurchaseOrderStatus): boolean {
+  return (
+    status === 'VALIDATED' || status === 'PARTIALLY_RECEIVED' || status === 'RECEIVED' || status === 'CLOSED'
+  );
+}
+
+/** Vrai dès qu'une livraison a été enregistrée : c'est alors que les colonnes Reçu / Reste ont un sens. */
+export function hasReception(order: PurchaseOrderDetail): boolean {
+  return order.lines.some((line) => line.quantityReceived > 0);
+}
+
+/** Lignes encore attendues, les seules proposées à la réception. */
+export function linesToReceive(order: PurchaseOrderDetail): PurchaseOrderLine[] {
+  return order.lines.filter((line) => line.remainingQuantity > 0);
+}
+
+/**
+ * Corps de la requête à partir des quantités saisies. Les lignes à 0 ou laissées vides ne sont pas
+ * envoyées : le backend refuse une quantité nulle, et une ligne absente signifie « rien reçu ».
+ */
+export function buildReceptionRequest(entries: ReceptionEntry[]): ReceptionRequest {
+  const lines = entries.filter(
+    (entry): entry is ReceptionLineRequest => entry.quantity !== null && entry.quantity > 0,
+  );
+  return { lines };
+}
+
+/** Nombre total d'unités reçues dans cette réception (pour le résumé avant validation). */
+export function receivedUnits(request: ReceptionRequest): number {
+  return request.lines.reduce((total, line) => total + line.quantity, 0);
+}
+
+/**
+ * Vrai si cette réception livre tout le reste du bon : il passera alors au statut « Reçu »
+ * (sinon « Reçu partiellement »). Chaque ligne attendue doit être reçue en totalité.
+ */
+export function completesOrder(order: PurchaseOrderDetail, request: ReceptionRequest): boolean {
+  const received = new Map(request.lines.map((line) => [line.lineId, line.quantity]));
+  return linesToReceive(order).every((line) => received.get(line.id) === line.remainingQuantity);
 }

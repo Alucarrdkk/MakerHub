@@ -1,0 +1,57 @@
+/* Classes communes (sku, number-column, error-banner, muted) : voir styles.scss. */
+
+/* Consigne à gauche, raccourcis à droite ; passent l'un sous l'autre si la place manque */
+.intro {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+
+  p {
+    flex: 1 1 20rem;
+    margin: 0;
+  }
+}
+
+.shortcuts {
+  display: flex;
+  gap: 0.25rem;
+}
+
+/* Tableau simple (pas de mat-table) : quelques lignes saisies d'affilée avec Tab */
+.reception-table {
+  width: 100%;
+  margin: 0.75rem 0;
+  border-collapse: collapse;
+
+  th {
+    padding: 0.5rem;
+    font: var(--mat-sys-label-medium);
+    color: var(--mat-sys-on-surface-variant);
+    text-align: left;
+    border-bottom: 1px solid var(--mat-sys-outline-variant);
+  }
+
+  td {
+    padding: 0.25rem 0.5rem;
+    border-bottom: 1px solid var(--mat-sys-outline-variant);
+  }
+
+  /* Placé après la règle générale ci-dessus : les en-têtes de nombres restent alignés à droite */
+  th.number-column {
+    text-align: right;
+  }
+}
+
+.quantity-field {
+  width: 9rem;
+}
+
+.summary {
+  margin: 0;
+}
+
+.error-text {
+  color: var(--mat-sys-error);
+}

@@ -67,7 +67,7 @@ public class PurchaseOrderPdfService {
     }
 
     /**
-     * Génère le PDF d'un bon validé, partiellement reçu ou reçu. Refusé (409) pour un brouillon (son contenu
+     * Génère le PDF d'un bon validé, partiellement reçu, reçu ou soldé. Refusé (409) pour un brouillon (son contenu
      * peut encore changer) et pour un bon annulé (il ne doit pas être envoyé au fournisseur).
      */
     public PurchaseOrderPdf generate(Long orderId) {

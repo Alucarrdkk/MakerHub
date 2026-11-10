@@ -172,7 +172,7 @@ class PurchaseOrderIntegrationTest extends IntegrationTest {
         mockMvc.perform(get("/api/purchase-orders/%d/pdf".formatted(orderId)).header(HttpHeaders.AUTHORIZATION, bearer))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.message").value("Le bon " + reference + " a le statut « brouillon » : "
-                        + "seul un bon validé, partiellement reçu ou reçu peut être exporté en PDF"));
+                        + "seul un bon validé, partiellement reçu, reçu ou soldé peut être exporté en PDF"));
 
         // 5. Validation : livraison prévue = aujourd'hui + 6 jours de délai
         postAction(bearer, orderId, "validate")
@@ -216,7 +216,7 @@ class PurchaseOrderIntegrationTest extends IntegrationTest {
         mockMvc.perform(get("/api/purchase-orders/%d/pdf".formatted(orderId)).header(HttpHeaders.AUTHORIZATION, bearer))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.message").value("Le bon " + reference + " a le statut « annulé » : "
-                        + "seul un bon validé, partiellement reçu ou reçu peut être exporté en PDF"));
+                        + "seul un bon validé, partiellement reçu, reçu ou soldé peut être exporté en PDF"));
     }
 
     @Test

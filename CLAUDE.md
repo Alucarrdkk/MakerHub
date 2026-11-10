@@ -93,8 +93,13 @@ Swagger : http://localhost:8080/swagger-ui.html
   existant est complété). Chaque ligne proposée conserve sa justification chiffrée.
 - Bon de commande : seul un `DRAFT` est modifiable ou supprimable ; validation `DRAFT` → `VALIDATED`
   (au moins une ligne, livraison prévue = aujourd'hui + délai fournisseur) ; annulation `VALIDATED` →
-  `CANCELLED` ; PDF uniquement pour `VALIDATED`, `PARTIALLY_RECEIVED`, `RECEIVED`. Les règles de statut
-  sont dans l'entité `PurchaseOrder` ; toute écriture passe par `PurchaseOrderService.getOrderForUpdate`.
+  `CANCELLED` ; PDF uniquement pour `VALIDATED`, `PARTIALLY_RECEIVED`, `RECEIVED`, `CLOSED`. Les règles de
+  statut sont dans l'entité `PurchaseOrder` ; toute écriture passe par `PurchaseOrderService.getOrderForUpdate`.
+- Réception (`ReceptionService`) : sur un bon `VALIDATED` ou `PARTIALLY_RECEIVED` ; quantité reçue ≤ reste
+  à recevoir (un surplus se saisit par un mouvement manuel) ; chaque ligne reçue crée un mouvement `IN`
+  « Réception du bon … » via `StockMovementService.recordMovement` ; tout ou rien dans une transaction ;
+  statut `RECEIVED` si tout est reçu, sinon `PARTIALLY_RECEIVED`. Solde : `PARTIALLY_RECEIVED` → `CLOSED`
+  (le reliquat n'est plus attendu, ni « en retard », ni compté comme « déjà en commande »).
 - L'IA ne fait jamais de SQL libre : elle appelle des outils (`@Tool`) qui utilisent les services.
   Un bon créé par l'IA reste en `DRAFT` jusqu'à validation par le magasinier.
 
@@ -125,7 +130,7 @@ Chaque étape est vérifiée (build, tests, navigateur) avant la suivante.
 | 3 | Mouvements de stock | fait |
 | 4 | Prévision des ruptures | fait |
 | 5 | Bons de commande + PDF | fait |
-| 6 | Réception des livraisons | à faire |
+| 6 | Réception des livraisons | fait |
 | 7 | Notifications et tableau de bord | à faire |
 | 8 | Assistant IA et rapport hebdomadaire | à faire |
 | 9 | Finitions et documentation de défense | à faire |

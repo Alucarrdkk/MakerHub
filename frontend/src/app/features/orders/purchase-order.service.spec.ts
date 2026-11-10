@@ -6,7 +6,7 @@ import { firstValueFrom } from 'rxjs';
 import { getErrorMessage } from '../../shared/models/api-error';
 import { PurchaseOrderService } from './purchase-order.service';
 
-/** Filtre par statut, actions sur les lignes et téléchargement du PDF (nom de fichier et erreurs). */
+/** Filtre par statut, actions sur les lignes, réception, solde et téléchargement du PDF (nom de fichier et erreurs). */
 describe('PurchaseOrderService', () => {
   let service: PurchaseOrderService;
   let http: HttpTestingController;
@@ -38,6 +38,23 @@ describe('PurchaseOrderService', () => {
     const request = http.expectOne('/api/purchase-orders/3/lines/8');
     expect(request.request.method).toBe('PUT');
     expect(request.request.body).toEqual({ quantity: 40 });
+    request.flush({});
+  });
+
+  it('envoie la réception avec POST sur le bon', () => {
+    const body = { lines: [{ lineId: 8, quantity: 5 }] };
+    service.receive(3, body).subscribe();
+    const request = http.expectOne('/api/purchase-orders/3/receptions');
+    expect(request.request.method).toBe('POST');
+    expect(request.request.body).toEqual(body);
+    request.flush({});
+  });
+
+  it('solde le bon avec POST, sans corps', () => {
+    service.close(3).subscribe();
+    const request = http.expectOne('/api/purchase-orders/3/close');
+    expect(request.request.method).toBe('POST');
+    expect(request.request.body).toBeNull();
     request.flush({});
   });
 

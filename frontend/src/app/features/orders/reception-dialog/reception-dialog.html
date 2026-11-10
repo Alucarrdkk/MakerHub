@@ -1,0 +1,87 @@
+<form [formGroup]="form" (ngSubmit)="save()" novalidate>
+  <h2 mat-dialog-title>Réceptionner la livraison</h2>
+
+  <mat-dialog-content>
+    @if (saveError(); as message) {
+      <div class="error-banner" role="alert">
+        <mat-icon aria-hidden="true">error</mat-icon>
+        <span>{{ message }}</span>
+      </div>
+    }
+
+    <div class="intro">
+      <p class="muted">
+        Bon {{ order.reference }} — {{ order.supplierName }}. Indiquez ce qui est arrivé ; mettez 0 pour un
+        produit non livré. Un surplus se saisit dans « Mouvements de stock ».
+      </p>
+      <div class="shortcuts">
+        <button mat-button type="button" [disabled]="saving()" (click)="clearAll()">Tout mettre à zéro</button>
+        <button mat-button type="button" [disabled]="saving()" (click)="receiveAll()">Tout recevoir</button>
+      </div>
+    </div>
+
+    <table class="reception-table" formArrayName="quantities">
+      <thead>
+        <tr>
+          <th scope="col">Produit</th>
+          <th scope="col" class="number-column">Commandé</th>
+          <th scope="col" class="number-column">Déjà reçu</th>
+          <th scope="col" class="number-column">Reste</th>
+          <th scope="col" class="number-column">Reçu maintenant</th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (line of lines; track line.id; let index = $index) {
+          <tr>
+            <td>
+              <span class="sku">{{ line.sku }}</span>
+              {{ line.name }}
+            </td>
+            <td class="number-column">{{ line.quantityOrdered | number }}</td>
+            <td class="number-column">{{ line.quantityReceived | number }}</td>
+            <td class="number-column">{{ line.remainingQuantity | number }}</td>
+            <td class="number-column">
+              <mat-form-field class="quantity-field" subscriptSizing="dynamic">
+                <input
+                  matInput
+                  type="number"
+                  [formControlName]="index"
+                  [attr.aria-label]="'Quantité reçue maintenant de ' + line.name"
+                  min="0"
+                  [max]="line.remainingQuantity"
+                  step="1"
+                />
+                <span matTextSuffix>{{ line.unit }}</span>
+                <mat-error>Entier de 0 à {{ line.remainingQuantity | number }}</mat-error>
+              </mat-form-field>
+            </td>
+          </tr>
+        }
+      </tbody>
+    </table>
+
+    <!-- Résumé relu par les lecteurs d'écran à chaque changement (role="status"). -->
+    @let recap = summary();
+    <p class="summary" role="status">
+      @if (invalid()) {
+        <span class="error-text">Corrigez les quantités signalées.</span>
+      } @else if (recap.productCount === 0) {
+        Aucune quantité saisie : rien ne sera enregistré.
+      } @else {
+        {{ recap.productCount }} produit(s), {{ recap.units | number }} unité(s) reçue(s) ;
+        @if (recap.completesOrder) {
+          le bon sera <strong>entièrement reçu</strong>.
+        } @else {
+          le bon restera <strong>partiellement reçu</strong>.
+        }
+      }
+    </p>
+  </mat-dialog-content>
+
+  <mat-dialog-actions align="end">
+    <button mat-button type="button" mat-dialog-close [disabled]="saving()">Annuler</button>
+    <button mat-flat-button type="submit" [disabled]="saving() || !canSave()">
+      {{ saving() ? 'Enregistrement…' : 'Enregistrer la réception' }}
+    </button>
+  </mat-dialog-actions>
+</form>
