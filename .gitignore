@@ -1,0 +1,22 @@
+# --- Secrets : ne jamais versionner les clés API ---
+.env
+
+# --- Backend (Maven / Java) ---
+backend/target/
+*.class
+*.log
+
+# --- Frontend (Node / Angular) ---
+frontend/node_modules/
+frontend/dist/
+frontend/.angular/
+
+# --- IDE et système ---
+.idea/
+*.iml
+.vscode/
+.DS_Store
+Thumbs.db
+
+# --- Fichiers temporaires Word ---
+~$*
