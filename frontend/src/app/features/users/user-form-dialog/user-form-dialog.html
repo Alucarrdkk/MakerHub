@@ -1,0 +1,73 @@
+<form [formGroup]="form" (ngSubmit)="save()" novalidate>
+  <h2 mat-dialog-title>{{ isEditMode ? "Modifier l'utilisateur" : 'Nouvel utilisateur' }}</h2>
+
+  <mat-dialog-content class="form-column">
+    @if (saveError(); as message) {
+      <div class="error-banner" role="alert">
+        <mat-icon aria-hidden="true">error</mat-icon>
+        <span>{{ message }}</span>
+      </div>
+    }
+
+    <mat-form-field>
+      <mat-label>Nom d'utilisateur</mat-label>
+      <input matInput formControlName="username" autocomplete="off" />
+      @if (isEditMode) {
+        <mat-hint>L'identifiant ne peut pas être modifié.</mat-hint>
+      }
+      <mat-error>
+        @if (form.controls.username.hasError('blank')) {
+          Le nom d'utilisateur est obligatoire.
+        } @else {
+          Entre {{ limits.USERNAME_MIN }} et {{ limits.USERNAME_MAX }} caractères.
+        }
+      </mat-error>
+    </mat-form-field>
+
+    <mat-form-field>
+      <mat-label>Nom complet</mat-label>
+      <input matInput formControlName="fullName" autocomplete="off" />
+      <mat-error>
+        @if (form.controls.fullName.hasError('blank')) {
+          Le nom complet est obligatoire.
+        } @else {
+          {{ limits.FULL_NAME_MAX }} caractères maximum.
+        }
+      </mat-error>
+    </mat-form-field>
+
+    <mat-form-field>
+      <mat-label>Rôle</mat-label>
+      <mat-select formControlName="role">
+        @for (option of roleOptions; track option.value) {
+          <mat-option [value]="option.value">{{ option.label }}</mat-option>
+        }
+      </mat-select>
+      @if (isOwnAccount) {
+        <mat-hint>Vous ne pouvez pas modifier votre propre rôle.</mat-hint>
+      }
+    </mat-form-field>
+
+    <mat-form-field>
+      <mat-label>Mot de passe</mat-label>
+      <input matInput type="password" formControlName="password" autocomplete="new-password" />
+      @if (isEditMode) {
+        <mat-hint>Laisser vide pour ne pas le changer.</mat-hint>
+      }
+      <mat-error>
+        @if (form.controls.password.hasError('blank')) {
+          Le mot de passe est obligatoire.
+        } @else {
+          Entre {{ limits.PASSWORD_MIN }} et {{ limits.PASSWORD_MAX }} caractères.
+        }
+      </mat-error>
+    </mat-form-field>
+  </mat-dialog-content>
+
+  <mat-dialog-actions align="end">
+    <button mat-button type="button" mat-dialog-close>Annuler</button>
+    <button mat-flat-button type="submit" [disabled]="saving()">
+      {{ saving() ? 'Enregistrement…' : 'Enregistrer' }}
+    </button>
+  </mat-dialog-actions>
+</form>

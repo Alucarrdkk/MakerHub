@@ -21,14 +21,18 @@ d'autres personnes : priorité à un code **simple, propre et commenté**.
 | Backend | Java 25, Spring Boot 4.1.2, Spring Data JPA, Spring Security (JWT), Flyway, springdoc 3.2.0, OpenPDF 3.0.5 |
 | IA | Spring AI 2.0.1 — starters Anthropic (Claude) **et** Google GenAI (Gemini) |
 | Base | PostgreSQL 17 (conteneur Docker) |
-| Frontend | Angular 22 (composants standalone), PrimeNG 22 (thème Aura), SCSS |
+| Frontend | Angular 22 (composants standalone), Angular Material 22 (Material 3), SCSS |
+
+> **Écart assumé par rapport au cahier des charges** : celui-ci prévoyait PrimeNG. Depuis sa version 18,
+> PrimeNG exige une clé de licence (bandeau « Invalid PrimeUI License » sans clé). Le projet utilise donc
+> **Angular Material** (licence MIT, maintenu par l'équipe Angular). Ne pas réintroduire PrimeNG.
 
 ## Structure : un dossier racine = une responsabilité
 
 ```
 database/   schéma (migrations/) et données de démo (seed/) — seule source du schéma
 backend/    API REST Spring Boot, paquet racine be.makerhub
-frontend/   interface Angular + PrimeNG
+frontend/   interface Angular + Angular Material
 docs/       support de défense (architecture, formules, parcours de démo)
 ```
 
@@ -46,7 +50,7 @@ docs/       support de défense (architecture, formules, parcours de démo)
 docker compose up --build            # tout lancer (front :4200, API :8080, base :5432)
 docker compose up -d db              # base seule, pour développer
 cd backend && ./mvnw spring-boot:run # backend en local
-cd backend && ./mvnw test            # tests backend
+cd backend && ./mvnw test            # tests backend (Docker doit tourner : base de test Testcontainers)
 cd frontend && npm start             # frontend en local (proxy /api -> :8080)
 cd frontend && npx ng build          # build frontend
 ```
@@ -99,7 +103,7 @@ Chaque étape est vérifiée (build, tests, navigateur) avant la suivante.
 | Étape | Contenu | État |
 |---|---|---|
 | 0 | Socle : projets, Docker, dépôt | fait |
-| 1 | Authentification JWT, rôles, connexion | à faire |
+| 1 | Authentification JWT, rôles, connexion | fait |
 | 2 | Produits et fournisseurs | à faire |
 | 3 | Mouvements de stock | à faire |
 | 4 | Prévision des ruptures | à faire |

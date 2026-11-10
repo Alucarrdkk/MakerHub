@@ -23,13 +23,20 @@ docker compose up --build
 
 Sans clé API, toute l'application fonctionne sauf l'assistant IA.
 
+## Comptes de démonstration
+
+| Rôle | Identifiant | Mot de passe |
+|---|---|---|
+| Magasinier | `magasinier` | `magasinier123` |
+| Responsable (gère aussi les comptes) | `responsable` | `responsable123` |
+
 ## Organisation du projet
 
 | Dossier | Rôle |
 |---|---|
 | `database/` | Schéma et données de démonstration (scripts SQL exécutés automatiquement) |
 | `backend/` | API REST — Java, Spring Boot |
-| `frontend/` | Interface — Angular, PrimeNG |
+| `frontend/` | Interface — Angular, Angular Material |
 | `docs/` | Documentation : architecture, règles de calcul, parcours de démonstration |
 
 ## Développer sans tout reconstruire

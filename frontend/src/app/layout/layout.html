@@ -1,0 +1,44 @@
+<mat-sidenav-container class="shell">
+  <mat-sidenav mode="side" opened class="sidebar">
+    <div class="brand">
+      <mat-icon aria-hidden="true">inventory_2</mat-icon>
+      <span>MakerHub</span>
+    </div>
+    <mat-nav-list aria-label="Menu principal">
+      @for (entry of menu(); track entry.route) {
+        <!-- exact: true sinon « / » serait considéré actif sur toutes les pages -->
+        <a
+          mat-list-item
+          [routerLink]="entry.route"
+          routerLinkActive
+          #link="routerLinkActive"
+          [routerLinkActiveOptions]="{ exact: entry.route === '/' }"
+          [activated]="link.isActive"
+        >
+          <mat-icon matListItemIcon aria-hidden="true">{{ entry.icon }}</mat-icon>
+          <span matListItemTitle>{{ entry.label }}</span>
+        </a>
+      }
+    </mat-nav-list>
+  </mat-sidenav>
+
+  <mat-sidenav-content class="main">
+    <mat-toolbar class="topbar">
+      <span class="spacer"></span>
+      @if (user(); as currentUser) {
+        <div class="user-info">
+          <span class="user-name">{{ currentUser.fullName }}</span>
+          <span class="user-role">{{ roleLabel() }}</span>
+        </div>
+      }
+      <button mat-button type="button" (click)="logout()">
+        <mat-icon>logout</mat-icon>
+        Se déconnecter
+      </button>
+    </mat-toolbar>
+
+    <main class="content">
+      <router-outlet />
+    </main>
+  </mat-sidenav-content>
+</mat-sidenav-container>

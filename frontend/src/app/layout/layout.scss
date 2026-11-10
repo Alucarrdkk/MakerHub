@@ -1,0 +1,54 @@
+/* Disposition : menu fixe à gauche, barre du haut et contenu à droite */
+.shell {
+  height: 100vh;
+  background: var(--mat-sys-surface-container-low);
+}
+
+.sidebar {
+  width: 15rem;
+  border-right: 1px solid var(--mat-sys-outline-variant);
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  height: 64px;
+  padding: 0 1.25rem;
+  font: var(--mat-sys-title-large);
+  border-bottom: 1px solid var(--mat-sys-outline-variant);
+
+  mat-icon {
+    color: var(--mat-sys-primary);
+  }
+}
+
+.topbar {
+  background: var(--mat-sys-surface);
+  border-bottom: 1px solid var(--mat-sys-outline-variant);
+  gap: 1rem;
+}
+
+.spacer {
+  flex: 1;
+}
+
+.user-info {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  line-height: 1.2;
+}
+
+.user-name {
+  font: var(--mat-sys-title-small);
+}
+
+.user-role {
+  font: var(--mat-sys-body-small);
+  color: var(--mat-sys-on-surface-variant);
+}
+
+.content {
+  padding: 1.5rem;
+}

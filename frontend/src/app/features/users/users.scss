@@ -1,0 +1,32 @@
+/* Tableau des utilisateurs posé sur une carte */
+.table-card {
+  overflow: hidden;
+  background: var(--mat-sys-surface);
+  border: 1px solid var(--mat-sys-outline-variant);
+  border-radius: var(--mat-sys-corner-medium);
+}
+
+.actions-column {
+  width: 7rem;
+  text-align: right;
+}
+
+.empty-row {
+  padding: 1rem;
+  color: var(--mat-sys-on-surface-variant);
+}
+
+/* Étiquette du rôle : neutre pour le magasinier, couleur principale pour le responsable */
+.role-badge {
+  display: inline-block;
+  padding: 0.125rem 0.625rem;
+  border-radius: var(--mat-sys-corner-full);
+  font: var(--mat-sys-label-medium);
+  background: var(--mat-sys-surface-container-highest);
+  color: var(--mat-sys-on-surface-variant);
+}
+
+.role-badge--manager {
+  background: var(--mat-sys-primary-container);
+  color: var(--mat-sys-on-primary-container);
+}
