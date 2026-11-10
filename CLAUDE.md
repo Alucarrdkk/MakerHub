@@ -87,7 +87,14 @@ Swagger : http://localhost:8080/swagger-ui.html
 - Quantité proposée = consommation moyenne × (délai fournisseur + 14 j de couverture) + seuil minimum
   − stock actuel − quantités déjà en commande, arrondie au conditionnement supérieur.
 - Situation inhabituelle : consommation des 7 derniers jours > 1,5 × la moyenne sur 30 jours.
-- Chaque ligne de bon proposée conserve sa justification.
+- Propositions (`OrderProposalService`, calcul dans `OrderQuantityCalculator`) : produits dont la prévision
+  n'est pas `OK` ; « déjà en commande » = commandé − reçu des bons `VALIDATED` / `PARTIALLY_RECEIVED` ;
+  un produit déjà présent dans un brouillon est ignoré ; un brouillon par fournisseur (le brouillon
+  existant est complété). Chaque ligne proposée conserve sa justification chiffrée.
+- Bon de commande : seul un `DRAFT` est modifiable ou supprimable ; validation `DRAFT` → `VALIDATED`
+  (au moins une ligne, livraison prévue = aujourd'hui + délai fournisseur) ; annulation `VALIDATED` →
+  `CANCELLED` ; PDF uniquement pour `VALIDATED`, `PARTIALLY_RECEIVED`, `RECEIVED`. Les règles de statut
+  sont dans l'entité `PurchaseOrder` ; toute écriture passe par `PurchaseOrderService.getOrderForUpdate`.
 - L'IA ne fait jamais de SQL libre : elle appelle des outils (`@Tool`) qui utilisent les services.
   Un bon créé par l'IA reste en `DRAFT` jusqu'à validation par le magasinier.
 
@@ -117,7 +124,7 @@ Chaque étape est vérifiée (build, tests, navigateur) avant la suivante.
 | 2 | Produits et fournisseurs | fait |
 | 3 | Mouvements de stock | fait |
 | 4 | Prévision des ruptures | fait |
-| 5 | Bons de commande + PDF | à faire |
+| 5 | Bons de commande + PDF | fait |
 | 6 | Réception des livraisons | à faire |
 | 7 | Notifications et tableau de bord | à faire |
 | 8 | Assistant IA et rapport hebdomadaire | à faire |

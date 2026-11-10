@@ -7,6 +7,7 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { MatTableModule } from '@angular/material/table';
 import { MatTooltipModule } from '@angular/material/tooltip';
+import { RouterLink } from '@angular/router';
 
 import { getErrorMessage } from '../../shared/models/api-error';
 import {
@@ -48,6 +49,7 @@ const STATUS_BADGE_CLASSES: Record<ForecastStatus, string> = {
     MatProgressBarModule,
     MatTableModule,
     MatTooltipModule,
+    RouterLink,
   ],
   templateUrl: './forecasts.html',
   styleUrl: './forecasts.scss',

@@ -18,6 +18,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 
 import be.makerhub.common.BusinessRuleException;
 import be.makerhub.common.ResourceNotFoundException;
+import be.makerhub.order.PurchaseOrderRepository;
 import be.makerhub.product.ProductRepository;
 import be.makerhub.supplier.dto.SupplierRequest;
 
@@ -32,6 +33,9 @@ class SupplierServiceTest {
 
     @Mock
     private ProductRepository productRepository;
+
+    @Mock
+    private PurchaseOrderRepository purchaseOrderRepository;
 
     @InjectMocks
     private SupplierService supplierService;
@@ -106,6 +110,19 @@ class SupplierServiceTest {
         assertThatThrownBy(() -> supplierService.delete(1L))
                 .isInstanceOf(BusinessRuleException.class)
                 .hasMessage("Ce fournisseur est encore lié à des produits");
+        verify(supplierRepository, never()).delete(any());
+    }
+
+    @Test
+    void delete_whenSupplierHasPurchaseOrders_throwsBusinessRuleException() {
+        Supplier supplier = new Supplier("Sans produit mais commandé", null, null, 4);
+        when(supplierRepository.findById(1L)).thenReturn(Optional.of(supplier));
+        when(productRepository.existsBySupplierId(1L)).thenReturn(false);
+        when(purchaseOrderRepository.existsBySupplierId(1L)).thenReturn(true);
+
+        assertThatThrownBy(() -> supplierService.delete(1L))
+                .isInstanceOf(BusinessRuleException.class)
+                .hasMessage("Ce fournisseur a des bons de commande : il ne peut pas être supprimé");
         verify(supplierRepository, never()).delete(any());
     }
 

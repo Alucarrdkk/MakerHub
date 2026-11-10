@@ -9,13 +9,14 @@ import org.springframework.transaction.annotation.Transactional;
 
 import be.makerhub.common.BusinessRuleException;
 import be.makerhub.common.ResourceNotFoundException;
+import be.makerhub.order.PurchaseOrderRepository;
 import be.makerhub.product.ProductRepository;
 import be.makerhub.supplier.dto.SupplierRequest;
 import be.makerhub.supplier.dto.SupplierResponse;
 
 /**
  * Règles métier de la gestion des fournisseurs : nom unique (sans tenir compte de la casse ni des
- * espaces autour), suppression interdite tant que des produits y sont rattachés.
+ * espaces autour), suppression interdite tant que des produits ou des bons de commande y sont rattachés.
  */
 @Service
 @Transactional(readOnly = true)
@@ -23,10 +24,13 @@ public class SupplierService {
 
     private final SupplierRepository supplierRepository;
     private final ProductRepository productRepository;
+    private final PurchaseOrderRepository purchaseOrderRepository;
 
-    public SupplierService(SupplierRepository supplierRepository, ProductRepository productRepository) {
+    public SupplierService(SupplierRepository supplierRepository, ProductRepository productRepository,
+                           PurchaseOrderRepository purchaseOrderRepository) {
         this.supplierRepository = supplierRepository;
         this.productRepository = productRepository;
+        this.purchaseOrderRepository = purchaseOrderRepository;
     }
 
     public List<SupplierResponse> findAll() {
@@ -66,14 +70,18 @@ public class SupplierService {
     }
 
     /**
-     * Supprime un fournisseur. La clé étrangère refuserait de toute façon la suppression s'il a des produits,
-     * mais on vérifie d'abord pour renvoyer un message clair plutôt qu'une erreur SQL générique.
+     * Supprime un fournisseur. Les clés étrangères refuseraient de toute façon la suppression s'il a des
+     * produits ou des bons de commande, mais on vérifie d'abord pour renvoyer un message clair plutôt
+     * qu'une erreur SQL générique. L'historique des commandes n'est jamais effacé.
      */
     @Transactional
     public void delete(Long id) {
         Supplier supplier = getSupplier(id);
         if (productRepository.existsBySupplierId(id)) {
             throw new BusinessRuleException("Ce fournisseur est encore lié à des produits");
+        }
+        if (purchaseOrderRepository.existsBySupplierId(id)) {
+            throw new BusinessRuleException("Ce fournisseur a des bons de commande : il ne peut pas être supprimé");
         }
         supplierRepository.delete(supplier);
     }

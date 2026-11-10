@@ -8,7 +8,6 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import java.math.BigDecimal;
-import java.util.Optional;
 
 import jakarta.persistence.EntityManager;
 import org.junit.jupiter.api.Test;
@@ -28,7 +27,7 @@ import be.makerhub.stock.dto.StockMovementResponse;
 import be.makerhub.supplier.Supplier;
 import be.makerhub.user.Role;
 import be.makerhub.user.User;
-import be.makerhub.user.UserRepository;
+import be.makerhub.user.UserService;
 
 /**
  * Tests unitaires des règles métier de StockMovementService (repositories et ProductService simulés).
@@ -50,7 +49,7 @@ class StockMovementServiceTest {
     private ProductService productService;
 
     @Mock
-    private UserRepository userRepository;
+    private UserService userService;
 
     // refresh() simulé ne fait rien : le stock « relu » est celui du produit renvoyé par getProduct
     @Mock
@@ -65,7 +64,7 @@ class StockMovementServiceTest {
         // Stock relu après la mise à jour : 12 + 5
         Product product = productWithStock(17);
         when(productService.getProduct(1L)).thenReturn(product);
-        when(userRepository.findByUsername("magasinier")).thenReturn(Optional.of(AUTHOR));
+        when(userService.getByUsername("magasinier")).thenReturn(AUTHOR);
         when(stockMovementRepository.save(any(StockMovement.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
         StockMovementResponse response = stockMovementService.create(
@@ -86,7 +85,7 @@ class StockMovementServiceTest {
         // Une sortie se traduit par une variation négative du stock
         when(productRepository.addToStock(1L, -3)).thenReturn(1);
         when(productService.getProduct(1L)).thenReturn(productWithStock(9));
-        when(userRepository.findByUsername("magasinier")).thenReturn(Optional.of(AUTHOR));
+        when(userService.getByUsername("magasinier")).thenReturn(AUTHOR);
         when(stockMovementRepository.save(any(StockMovement.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
         StockMovementResponse response = stockMovementService.create(
@@ -125,7 +124,8 @@ class StockMovementServiceTest {
         // Le stock a déjà été modifié en base : l'exception annule la transaction, donc ce changement aussi
         when(productRepository.addToStock(1L, 5)).thenReturn(1);
         when(productService.getProduct(1L)).thenReturn(productWithStock(17));
-        when(userRepository.findByUsername("fantome")).thenReturn(Optional.empty());
+        when(userService.getByUsername("fantome"))
+                .thenThrow(new ResourceNotFoundException("Utilisateur introuvable : fantome"));
 
         assertThatThrownBy(() -> stockMovementService.create(
                 new StockMovementRequest(1L, MovementType.IN, 5, null), "fantome"))
@@ -138,7 +138,7 @@ class StockMovementServiceTest {
     void create_withBlankReason_storesNullReason() {
         when(productRepository.addToStock(1L, 1)).thenReturn(1);
         when(productService.getProduct(1L)).thenReturn(productWithStock(13));
-        when(userRepository.findByUsername("magasinier")).thenReturn(Optional.of(AUTHOR));
+        when(userService.getByUsername("magasinier")).thenReturn(AUTHOR);
         when(stockMovementRepository.save(any(StockMovement.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
         StockMovementResponse response = stockMovementService.create(
@@ -151,7 +151,7 @@ class StockMovementServiceTest {
     void create_withReasonSurroundedBySpaces_storesStrippedReason() {
         when(productRepository.addToStock(1L, 1)).thenReturn(1);
         when(productService.getProduct(1L)).thenReturn(productWithStock(13));
-        when(userRepository.findByUsername("magasinier")).thenReturn(Optional.of(AUTHOR));
+        when(userService.getByUsername("magasinier")).thenReturn(AUTHOR);
         when(stockMovementRepository.save(any(StockMovement.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
         StockMovementResponse response = stockMovementService.create(

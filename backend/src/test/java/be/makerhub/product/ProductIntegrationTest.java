@@ -10,9 +10,6 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import java.util.List;
-import java.util.Map;
-
 import com.jayway.jsonpath.JsonPath;
 import jakarta.persistence.EntityManager;
 import org.junit.jupiter.api.Test;
@@ -255,19 +252,6 @@ class ProductIntegrationTest extends IntegrationTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(productJson("NEW-001", 999999)))
                 .andExpect(status().isNotFound());
-    }
-
-    /** Identifiant d'un produit du seed, retrouvé par sa référence via la recherche. */
-    private long productIdBySku(String bearer, String sku) throws Exception {
-        String body = mockMvc.perform(get("/api/products").param("search", sku).header(HttpHeaders.AUTHORIZATION, bearer))
-                .andExpect(status().isOk())
-                .andReturn().getResponse().getContentAsString();
-        List<Map<String, Object>> products = JsonPath.read(body, "$");
-        return products.stream()
-                .filter(product -> sku.equals(product.get("sku")))
-                .map(product -> ((Number) product.get("id")).longValue())
-                .findFirst()
-                .orElseThrow(() -> new AssertionError("Produit « " + sku + " » absent de GET /api/products"));
     }
 
     private static String productJson(String sku, long supplierId) {

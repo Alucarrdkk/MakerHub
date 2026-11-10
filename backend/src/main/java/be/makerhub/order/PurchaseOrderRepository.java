@@ -1,0 +1,77 @@
+package be.makerhub.order;
+
+import java.util.List;
+import java.util.Optional;
+
+import org.springframework.data.jpa.repository.EntityGraph;
+import jakarta.persistence.LockModeType;
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
+import org.springframework.data.jpa.repository.Query;
+
+/**
+ * Accès à la table purchase_orders.
+ *
+ * Les @EntityGraph chargent, dans la même requête SQL que les bons, tout ce que l'API affiche
+ * (fournisseur, lignes, produits des lignes) : sans eux, chaque bon déclencherait des requêtes
+ * supplémentaires (problème N+1), et la lecture échouerait hors transaction (open-in-view désactivé).
+ */
+public interface PurchaseOrderRepository extends JpaRepository<PurchaseOrder, Long> {
+
+    /**
+     * Liste des bons, du plus récent au plus ancien ; status est un filtre facultatif (null = tous).
+     * Les lignes sont chargées pour calculer le nombre de lignes et le montant total de chaque bon.
+     */
+    @EntityGraph(attributePaths = {"supplier", "lines"})
+    @Query("""
+            select o from PurchaseOrder o
+            where (:status is null or o.status = :status)
+            order by o.createdAt desc, o.id desc
+            """)
+    List<PurchaseOrder> search(PurchaseOrderStatus status);
+
+    /** Un bon avec tout son détail : fournisseur, auteur, lignes et produits des lignes. */
+    @EntityGraph(attributePaths = {"supplier", "createdBy", "lines", "lines.product"})
+    @Query("select o from PurchaseOrder o where o.id = :id")
+    Optional<PurchaseOrder> findDetailById(Long id);
+
+    /**
+     * Brouillons, du plus récent au plus ancien, avec leurs lignes : les propositions automatiques
+     * y cherchent le brouillon à compléter de chaque fournisseur et les produits déjà prévus.
+     */
+    @EntityGraph(attributePaths = {"supplier", "lines"})
+    @Query("""
+            select o from PurchaseOrder o
+            where o.status = be.makerhub.order.PurchaseOrderStatus.DRAFT
+            order by o.createdAt desc, o.id desc
+            """)
+    List<PurchaseOrder> findDraftsNewestFirst();
+
+    /**
+     * Relit un bon en VERROUILLANT sa ligne (SELECT ... FOR UPDATE) jusqu'à la fin de la transaction.
+     * Une seconde modification du même bon attend donc que la première soit terminée, puis relit son statut
+     * à jour : sans ce verrou, une validation et un changement de quantité simultanés réussiraient tous deux,
+     * laissant un bon VALIDÉ modifié après coup.
+     * Sans @EntityGraph : PostgreSQL refuse de verrouiller les tables jointes en LEFT JOIN (lignes absentes) ;
+     * le détail est chargé ensuite par findDetailById, une fois le verrou obtenu.
+     */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select o from PurchaseOrder o where o.id = :id")
+    Optional<PurchaseOrder> findByIdForUpdate(Long id);
+
+    /**
+     * Verrou « applicatif » de PostgreSQL (pg_advisory_xact_lock) : une seule transaction à la fois peut
+     * le détenir pour une clé donnée, et il est libéré automatiquement à la fin de la transaction.
+     * Sert à exécuter les générations de propositions l'une après l'autre (voir OrderProposalService).
+     * La fonction ne renvoie rien (void) : le count(*) autour donne simplement un résultat lisible par JPA.
+     */
+    @Query(value = "select count(*) from (select pg_advisory_xact_lock(:lockKey)) as acquired_lock", nativeQuery = true)
+    long acquireTransactionLock(long lockKey);
+
+    /** Sert à refuser la suppression d'un fournisseur qui a des bons de commande. */
+    boolean existsBySupplierId(Long supplierId);
+
+    /** Numéro suivant de la séquence des références (BC-AAAA-NNNN), unique même en cas de créations simultanées. */
+    @Query(value = "select nextval('purchase_order_reference_seq')", nativeQuery = true)
+    long nextReferenceNumber();
+}

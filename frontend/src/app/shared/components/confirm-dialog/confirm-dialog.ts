@@ -7,6 +7,10 @@ export interface ConfirmDialogData {
   title: string;
   message: string;
   confirmLabel: string;
+  /** Libellé du bouton de renoncement, « Annuler » par défaut (à changer si l'action est elle-même une annulation). */
+  cancelLabel?: string;
+  /** Bouton de confirmation en rouge (par défaut) ; false pour une action non destructrice comme une validation. */
+  danger?: boolean;
 }
 
 /**
@@ -21,8 +25,10 @@ export interface ConfirmDialogData {
     <h2 mat-dialog-title>{{ data.title }}</h2>
     <mat-dialog-content>{{ data.message }}</mat-dialog-content>
     <mat-dialog-actions align="end">
-      <button mat-button mat-dialog-close>Annuler</button>
-      <button mat-flat-button class="danger-button" [mat-dialog-close]="true">{{ data.confirmLabel }}</button>
+      <button mat-button mat-dialog-close>{{ data.cancelLabel ?? 'Annuler' }}</button>
+      <button mat-flat-button [class.danger-button]="data.danger !== false" [mat-dialog-close]="true">
+        {{ data.confirmLabel }}
+      </button>
     </mat-dialog-actions>
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,

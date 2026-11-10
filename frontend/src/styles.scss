@@ -65,6 +65,11 @@ body {
   color: var(--mat-sys-on-surface-variant);
 }
 
+/* Avertissement non bloquant (ex. quantité hors conditionnement) : couleur ambre, sans fond */
+.warning-text {
+  color: var(--app-on-warning-container);
+}
+
 /* Message d'erreur renvoyé par le backend, affiché en tête d'un formulaire */
 .error-banner {
   display: flex;

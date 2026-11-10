@@ -1,0 +1,121 @@
+import { HttpClient, HttpErrorResponse, HttpParams } from '@angular/common/http';
+import { inject, Injectable } from '@angular/core';
+import { catchError, from, map, Observable } from 'rxjs';
+
+import {
+  AddPurchaseOrderLineRequest,
+  CreatePurchaseOrderRequest,
+  ProposalResult,
+  PurchaseOrderDetail,
+  PurchaseOrderStatus,
+  PurchaseOrderSummary,
+  UpdatePurchaseOrderLineRequest,
+} from '../../shared/models/purchase-order';
+import { fileNameFromContentDisposition } from '../../shared/utils/save-file';
+
+const API_URL = '/api/purchase-orders';
+
+/** Fichier PDF reçu du serveur, prêt à être enregistré avec saveFile. */
+export interface PdfFile {
+  blob: Blob;
+  fileName: string;
+}
+
+/**
+ * Avec responseType 'blob', le corps d'une erreur (ex. 409) arrive lui aussi sous forme de Blob :
+ * getErrorMessage n'y trouverait pas le message du backend. On relit donc ce Blob en JSON et on
+ * renvoie une erreur HTTP au format habituel. Toute autre erreur est relancée telle quelle.
+ */
+async function readBlobError(error: unknown): Promise<never> {
+  if (!(error instanceof HttpErrorResponse) || !(error.error instanceof Blob)) {
+    throw error;
+  }
+  let body: unknown = null;
+  try {
+    body = JSON.parse(await error.error.text());
+  } catch {
+    // Corps illisible (ex. page d'erreur HTML d'un proxy) : getErrorMessage affichera le message générique.
+  }
+  throw new HttpErrorResponse({
+    error: body,
+    status: error.status,
+    statusText: error.statusText,
+    headers: error.headers,
+    url: error.url ?? undefined,
+  });
+}
+
+/**
+ * Accès à l'API des bons de commande (ouverte aux deux rôles).
+ * Toutes les actions sur un bon renvoient son détail à jour : la page n'a qu'à le réafficher.
+ * Les règles (brouillon modifiable, validation, annulation) sont vérifiées par le backend (409 sinon).
+ */
+@Injectable({ providedIn: 'root' })
+export class PurchaseOrderService {
+  private readonly http = inject(HttpClient);
+
+  /** Bons du plus récent au plus ancien ; sans statut (null), le serveur les renvoie tous. */
+  getAll(status: PurchaseOrderStatus | null): Observable<PurchaseOrderSummary[]> {
+    const params = status ? new HttpParams().set('status', status) : undefined;
+    return this.http.get<PurchaseOrderSummary[]>(API_URL, { params });
+  }
+
+  getById(id: number): Observable<PurchaseOrderDetail> {
+    return this.http.get<PurchaseOrderDetail>(`${API_URL}/${id}`);
+  }
+
+  /** Crée des brouillons, un par fournisseur, pour les produits à commander selon les prévisions. */
+  generateProposals(): Observable<ProposalResult> {
+    return this.http.post<ProposalResult>(`${API_URL}/proposals`, null);
+  }
+
+  /** Crée un brouillon vide pour ce fournisseur. */
+  create(request: CreatePurchaseOrderRequest): Observable<PurchaseOrderDetail> {
+    return this.http.post<PurchaseOrderDetail>(API_URL, request);
+  }
+
+  addLine(orderId: number, request: AddPurchaseOrderLineRequest): Observable<PurchaseOrderDetail> {
+    return this.http.post<PurchaseOrderDetail>(`${API_URL}/${orderId}/lines`, request);
+  }
+
+  updateLine(
+    orderId: number,
+    lineId: number,
+    request: UpdatePurchaseOrderLineRequest,
+  ): Observable<PurchaseOrderDetail> {
+    return this.http.put<PurchaseOrderDetail>(`${API_URL}/${orderId}/lines/${lineId}`, request);
+  }
+
+  deleteLine(orderId: number, lineId: number): Observable<PurchaseOrderDetail> {
+    return this.http.delete<PurchaseOrderDetail>(`${API_URL}/${orderId}/lines/${lineId}`);
+  }
+
+  /** Le backend fixe alors la date de livraison prévue (aujourd'hui + délai du fournisseur). */
+  validate(id: number): Observable<PurchaseOrderDetail> {
+    return this.http.post<PurchaseOrderDetail>(`${API_URL}/${id}/validate`, null);
+  }
+
+  cancel(id: number): Observable<PurchaseOrderDetail> {
+    return this.http.post<PurchaseOrderDetail>(`${API_URL}/${id}/cancel`, null);
+  }
+
+  /** Suppression définitive, possible uniquement pour un brouillon. */
+  delete(id: number): Observable<void> {
+    return this.http.delete<void>(`${API_URL}/${id}`);
+  }
+
+  /**
+   * Télécharge le PDF du bon (disponible pour un bon validé, reçu partiellement ou reçu ;
+   * 409 pour un brouillon ou un bon annulé). `observe: 'response'` donne accès aux en-têtes,
+   * donc au nom de fichier choisi par le serveur ; `fallbackName` sert s'il est absent.
+   */
+  getPdf(id: number, fallbackName: string): Observable<PdfFile> {
+    return this.http.get(`${API_URL}/${id}/pdf`, { observe: 'response', responseType: 'blob' }).pipe(
+      map((response) => ({
+        blob: response.body ?? new Blob(),
+        fileName: fileNameFromContentDisposition(response.headers.get('Content-Disposition'), fallbackName),
+      })),
+      catchError((error: unknown) => from(readBlobError(error))),
+    );
+  }
+}
