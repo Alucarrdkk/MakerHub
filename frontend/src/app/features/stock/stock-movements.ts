@@ -21,7 +21,7 @@ import {
   StockMovementFilter,
   StockMovementType,
 } from '../../shared/models/stock-movement';
-import { NotificationService } from '../../shared/services/notification.service';
+import { ToastService } from '../../shared/services/toast.service';
 import { ProductService } from '../products/product.service';
 import { openStockMovementDialog, stockMovementSavedMessage } from './stock-movement-dialog/stock-movement-dialog';
 import { StockMovementService } from './stock-movement.service';
@@ -61,7 +61,7 @@ export class StockMovements {
   private readonly stockMovementService = inject(StockMovementService);
   private readonly productService = inject(ProductService);
   private readonly dialog = inject(MatDialog);
-  private readonly notification = inject(NotificationService);
+  private readonly toast = inject(ToastService);
 
   /** Ordre des colonnes affichées par mat-table. */
   readonly columns = ['createdAt', 'product', 'type', 'quantity', 'stockAfter', 'reason', 'createdByName'];
@@ -128,7 +128,7 @@ export class StockMovements {
     openStockMovementDialog(this.dialog, { product: asProduct(this.productFilter.value), type }).subscribe(
       (movement) => {
         if (movement) {
-          this.notification.success(stockMovementSavedMessage(movement));
+          this.toast.success(stockMovementSavedMessage(movement));
           // Retour à la première page, où apparaît le mouvement le plus récent.
           this.query.update((query) => ({ ...query, page: 0 }));
         }
@@ -165,8 +165,8 @@ export class StockMovements {
   private loadProducts(): void {
     this.productService.getAll().subscribe({
       next: (products) => this.products.set(products),
-      // L'historique reste consultable sans la liste des produits : une notification suffit.
-      error: (error: unknown) => this.notification.error(error),
+      // L'historique reste consultable sans la liste des produits : un message d'erreur suffit.
+      error: (error: unknown) => this.toast.error(error),
     });
   }
 }

@@ -25,7 +25,7 @@ import {
 import { ConfirmDialog, ConfirmDialogData } from '../../shared/components/confirm-dialog/confirm-dialog';
 import { getErrorMessage } from '../../shared/models/api-error';
 import { Product } from '../../shared/models/product';
-import { NotificationService } from '../../shared/services/notification.service';
+import { ToastService } from '../../shared/services/toast.service';
 import { openStockMovementDialog, stockMovementSavedMessage } from '../stock/stock-movement-dialog/stock-movement-dialog';
 import { ProductFormDialog, ProductFormDialogData } from './product-form-dialog/product-form-dialog';
 import { ProductService } from './product.service';
@@ -58,7 +58,7 @@ const SEARCH_DEBOUNCE_MS = 300;
 export class Products {
   private readonly productService = inject(ProductService);
   private readonly dialog = inject(MatDialog);
-  private readonly notification = inject(NotificationService);
+  private readonly toast = inject(ToastService);
 
   /** Ordre des colonnes affichées par mat-table. */
   readonly columns = [
@@ -135,7 +135,7 @@ export class Products {
   openStockMovement(product: Product): void {
     openStockMovementDialog(this.dialog, { product }).subscribe((movement) => {
       if (movement) {
-        this.notification.success(stockMovementSavedMessage(movement));
+        this.toast.success(stockMovementSavedMessage(movement));
         this.reload();
       }
     });
@@ -171,7 +171,7 @@ export class Products {
       .subscribe((saved) => {
         // Le dialogue se ferme avec `true` uniquement après un enregistrement réussi.
         if (saved) {
-          this.notification.success(successMessage);
+          this.toast.success(successMessage);
           this.reload();
         }
       });
@@ -180,10 +180,10 @@ export class Products {
   private deleteProduct(product: Product): void {
     this.productService.delete(product.id).subscribe({
       next: () => {
-        this.notification.success('Produit supprimé.');
+        this.toast.success('Produit supprimé.');
         this.reload();
       },
-      error: (error: unknown) => this.notification.error(error),
+      error: (error: unknown) => this.toast.error(error),
     });
   }
 }

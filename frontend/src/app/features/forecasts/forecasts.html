@@ -143,16 +143,7 @@
     <ng-container matColumnDef="stockout">
       <th mat-header-cell *matHeaderCellDef>Rupture estimée</th>
       <td mat-cell *matCellDef="let forecast" class="nowrap">
-        @if (forecast.status === 'OUT_OF_STOCK') {
-          <strong class="stockout-now">{{ stockoutDelay(forecast) }}</strong>
-        } @else {
-          @if (forecast.estimatedStockoutDate; as date) {
-            {{ date | date: 'dd/MM/yyyy' }}
-          } @else {
-            <span class="muted">—</span>
-          }
-          <div class="detail">{{ stockoutDelay(forecast) }}</div>
-        }
+        <app-stockout-estimate [forecast]="forecast" />
       </td>
     </ng-container>
 

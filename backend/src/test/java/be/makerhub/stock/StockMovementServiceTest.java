@@ -3,6 +3,7 @@ package be.makerhub.stock;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -19,6 +20,7 @@ import org.springframework.test.util.ReflectionTestUtils;
 
 import be.makerhub.common.BusinessRuleException;
 import be.makerhub.common.ResourceNotFoundException;
+import be.makerhub.notification.NotificationService;
 import be.makerhub.product.Product;
 import be.makerhub.product.ProductRepository;
 import be.makerhub.product.ProductService;
@@ -50,6 +52,9 @@ class StockMovementServiceTest {
 
     @Mock
     private UserService userService;
+
+    @Mock
+    private NotificationService notificationService;
 
     // refresh() simulé ne fait rien : le stock « relu » est celui du produit renvoyé par getProduct
     @Mock
@@ -109,6 +114,34 @@ class StockMovementServiceTest {
 
         assertThat(response.type()).isEqualTo(MovementType.OUT);
         assertThat(response.stockAfter()).isEqualTo(9);
+    }
+
+    /**
+     * Le service des notifications reçoit le produit relu (stock après) et le stock AVANT le mouvement,
+     * déduit de la variation : c'est lui qui décide si le seuil vient d'être franchi.
+     */
+    @Test
+    void recordMovement_passesExactStockBeforeToThresholdCheck() {
+        when(productRepository.addToStock(1L, -7)).thenReturn(1);
+        Product product = productWithStock(5);
+        when(productService.getProduct(1L)).thenReturn(product);
+        when(userService.getByUsername("magasinier")).thenReturn(AUTHOR);
+        when(stockMovementRepository.save(any(StockMovement.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        stockMovementService.recordMovement(1L, MovementType.OUT, 7, null, "magasinier");
+
+        // Stock relu 5 après une sortie de 7 : il y en avait 12 avant
+        verify(notificationService).notifyIfThresholdReached(product, 12);
+    }
+
+    @Test
+    void recordMovement_refusedForInsufficientStock_createsNoNotification() {
+        when(productRepository.addToStock(1L, -5)).thenReturn(0);
+        when(productService.getProduct(1L)).thenReturn(productWithStock(2));
+
+        assertThatThrownBy(() -> stockMovementService.recordMovement(1L, MovementType.OUT, 5, null, "magasinier"))
+                .isInstanceOf(BusinessRuleException.class);
+        verify(notificationService, never()).notifyIfThresholdReached(any(), anyInt());
     }
 
     @Test

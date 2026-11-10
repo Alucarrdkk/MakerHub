@@ -39,7 +39,7 @@ import {
   PurchaseOrderDetail,
   PurchaseOrderLine,
 } from '../../../shared/models/purchase-order';
-import { NotificationService } from '../../../shared/services/notification.service';
+import { ToastService } from '../../../shared/services/toast.service';
 import { saveFile } from '../../../shared/utils/save-file';
 import { integer } from '../../../shared/validators/number-validators';
 import { openAddLineDialog } from '../add-line-dialog/add-line-dialog';
@@ -80,7 +80,7 @@ import { openReceptionDialog } from '../reception-dialog/reception-dialog';
 export class OrderDetail {
   private readonly orderService = inject(PurchaseOrderService);
   private readonly dialog = inject(MatDialog);
-  private readonly notification = inject(NotificationService);
+  private readonly toast = inject(ToastService);
   private readonly router = inject(Router);
   private readonly injector = inject(Injector);
 
@@ -262,7 +262,7 @@ export class OrderDetail {
       this.busy.set(true);
       this.orderService.delete(order.id).subscribe({
         next: () => {
-          this.notification.success(`Brouillon ${order.reference} supprimé.`);
+          this.toast.success(`Brouillon ${order.reference} supprimé.`);
           this.router.navigate(['/orders']);
         },
         error: (error: unknown) => this.handleActionError(error),
@@ -319,7 +319,7 @@ export class OrderDetail {
   private applyDialogResult(updated: PurchaseOrderDetail | undefined, successMessage: string): void {
     if (updated) {
       this.order.set(updated);
-      this.notification.success(successMessage);
+      this.toast.success(successMessage);
     } else {
       this.loadOrder();
     }
@@ -333,7 +333,7 @@ export class OrderDetail {
         this.order.set(order);
         this.busy.set(false);
         this.editingLineId.set(null);
-        this.notification.success(successMessage);
+        this.toast.success(successMessage);
       },
       error: (error: unknown) => this.handleActionError(error),
     });
@@ -346,7 +346,7 @@ export class OrderDetail {
    */
   private handleActionError(error: unknown): void {
     this.busy.set(false);
-    this.notification.error(error);
+    this.toast.error(error);
     if (error instanceof HttpErrorResponse && (error.status === 409 || error.status === 404)) {
       this.editingLineId.set(null);
       this.loadOrder();

@@ -8,6 +8,7 @@ import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 
 import { AuthService } from '../core/auth/auth.service';
 import { Role, ROLE_LABELS } from '../shared/models/user';
+import { NotificationBell } from './notification-bell/notification-bell';
 
 /**
  * Une entrée du menu latéral. `icon` est le nom d'une icône Material (ex. "home").
@@ -26,6 +27,8 @@ interface MenuEntry {
  */
 const MENU: MenuEntry[] = [
   { label: 'Tableau de bord', icon: 'dashboard', route: '/' },
+  // Juste sous le tableau de bord : ce sont les deux écrans de suivi « qu'est-ce qui demande mon attention ? ».
+  { label: 'Notifications', icon: 'notifications', route: '/notifications' },
   { label: 'Produits', icon: 'category', route: '/products' },
   { label: 'Mouvements de stock', icon: 'swap_vert', route: '/stock' },
   { label: 'Prévisions', icon: 'trending_down', route: '/forecasts' },
@@ -34,7 +37,10 @@ const MENU: MenuEntry[] = [
   { label: 'Utilisateurs', icon: 'group', route: '/users', roles: ['RESPONSABLE'] },
 ];
 
-/** Coquille de l'application une fois connecté : menu latéral, barre du haut et page courante. */
+/**
+ * Coquille de l'application une fois connecté : menu latéral, barre du haut (cloche des notifications,
+ * utilisateur, déconnexion) et page courante.
+ */
 @Component({
   selector: 'app-layout',
   imports: [
@@ -46,6 +52,7 @@ const MENU: MenuEntry[] = [
     MatListModule,
     MatSidenavModule,
     MatToolbarModule,
+    NotificationBell,
   ],
   templateUrl: './layout.html',
   styleUrl: './layout.scss',

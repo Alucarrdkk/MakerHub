@@ -4,11 +4,14 @@ import { MatSnackBar } from '@angular/material/snack-bar';
 import { getErrorMessage } from '../models/api-error';
 
 /**
- * Notifications courtes en bas de l'écran (MatSnackBar).
+ * Messages éphémères (« toasts ») en bas de l'écran (MatSnackBar) : confirmation d'une action ou erreur.
  * Centralise la configuration (durée, style) pour que les pages n'aient qu'une ligne à écrire.
+ * À ne pas confondre avec les notifications métier (seuil atteint, rupture prévue, retard de livraison),
+ * enregistrées par le backend et gérées dans features/notifications : ce service s'appelait
+ * NotificationService avant l'étape 7 et a été renommé pour lever l'ambiguïté.
  */
 @Injectable({ providedIn: 'root' })
-export class NotificationService {
+export class ToastService {
   private readonly snackBar = inject(MatSnackBar);
 
   success(message: string): void {

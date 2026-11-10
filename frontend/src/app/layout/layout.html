@@ -25,6 +25,7 @@
   <mat-sidenav-content class="main">
     <mat-toolbar class="topbar">
       <span class="spacer"></span>
+      <app-notification-bell />
       @if (user(); as currentUser) {
         <div class="user-info">
           <span class="user-name">{{ currentUser.fullName }}</span>

@@ -44,6 +44,12 @@ server:
 app:
   # Fuseau horaire de l'atelier : définit « aujourd'hui » pour les dates de rupture estimées
   time-zone: ${APP_TIME_ZONE:Europe/Brussels}
+  # Vérification des ruptures prévues et des livraisons en retard (notifications)
+  notifications:
+    # Tous les jours à 7 h (secondes minutes heures jour mois jour-de-semaine), dans le fuseau app.time-zone
+    check-cron: "0 0 7 * * *"
+    # Vérification aussi au démarrage, pour que la démo affiche des alertes dès le lancement
+    check-on-startup: true
   # Jetons d'authentification (JWT)
   jwt:
     # Clé de signature HS256 : au moins 32 caractères. La valeur par défaut ne sert qu'au développement,

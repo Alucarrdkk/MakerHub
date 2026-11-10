@@ -100,6 +100,15 @@ Swagger : http://localhost:8080/swagger-ui.html
   « Réception du bon … » via `StockMovementService.recordMovement` ; tout ou rien dans une transaction ;
   statut `RECEIVED` si tout est reçu, sinon `PARTIALLY_RECEIVED`. Solde : `PARTIALLY_RECEIVED` → `CLOSED`
   (le reliquat n'est plus attendu, ni « en retard », ni compté comme « déjà en commande »).
+- Notifications (communes à tous les utilisateurs) : `THRESHOLD_REACHED` à la sortie de stock qui fait
+  passer un produit d'au-dessus du seuil à « au seuil ou en dessous » (dans la transaction du mouvement) ;
+  `STOCKOUT_FORECAST` pour les produits `CRITICAL` ou `OUT_OF_STOCK` ; `LATE_DELIVERY` pour les bons en
+  retard. Pas de doublon tant qu'une notification non lue du même type existe pour le même produit ou bon
+  (rappel possible après lecture). Vérification (`NotificationCheckService.checkNow`) : chaque jour à 7 h,
+  au démarrage et à la demande. Les messages sont construits dans `NotificationMessages`.
+- Tableau de bord (`DashboardService`) : simple assemblage des services existants, aucune règle nouvelle.
+- Front : `ToastService` = messages éphémères en bas d'écran ; « notification » = alertes métier
+  (`NotificationStore`, cloche, page `/notifications`).
 - L'IA ne fait jamais de SQL libre : elle appelle des outils (`@Tool`) qui utilisent les services.
   Un bon créé par l'IA reste en `DRAFT` jusqu'à validation par le magasinier.
 
@@ -131,6 +140,6 @@ Chaque étape est vérifiée (build, tests, navigateur) avant la suivante.
 | 4 | Prévision des ruptures | fait |
 | 5 | Bons de commande + PDF | fait |
 | 6 | Réception des livraisons | fait |
-| 7 | Notifications et tableau de bord | à faire |
+| 7 | Notifications et tableau de bord | fait |
 | 8 | Assistant IA et rapport hebdomadaire | à faire |
 | 9 | Finitions et documentation de défense | à faire |

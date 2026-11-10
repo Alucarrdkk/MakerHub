@@ -1,0 +1,40 @@
+/* La carte du tableau, les colonnes communes et les pastilles sont définies dans styles.scss. */
+
+.header-actions {
+  display: flex;
+  gap: 0.75rem;
+}
+
+.filters {
+  margin-bottom: 1rem;
+}
+
+.type-column {
+  width: 3rem;
+}
+
+.type-icon {
+  vertical-align: middle;
+  color: var(--mat-sys-on-surface-variant);
+}
+
+/* Le lien et le bouton de lecture tiennent sur une ligne */
+.actions-column {
+  width: 12rem;
+}
+
+/* Notification non lue : liseré bleu, fond teinté et texte appuyé ; la pastille « Non lue »
+   la signale aussi sans dépendre de la couleur. */
+.row--unread {
+  box-shadow: inset 3px 0 0 var(--mat-sys-primary);
+  background: var(--mat-sys-surface-container-low);
+  font-weight: 500;
+
+  .type-icon {
+    color: var(--mat-sys-primary);
+  }
+}
+
+.unread-badge {
+  margin-right: 0.5rem;
+}

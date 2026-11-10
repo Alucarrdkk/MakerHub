@@ -210,3 +210,32 @@ export function completesOrder(order: PurchaseOrderDetail, request: ReceptionReq
   const received = new Map(request.lines.map((line) => [line.lineId, line.quantity]));
   return linesToReceive(order).every((line) => received.get(line.id) === line.remainingQuantity);
 }
+
+// --- Retard de livraison (tableau de bord) ---
+
+/** Durée d'un jour en millisecondes, pour convertir un écart entre deux dates en jours. */
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+/**
+ * Nombre de jours de retard d'une livraison prévue le `expectedDeliveryDate` ("YYYY-MM-DD") : 0 si la date
+ * n'est pas dépassée. Les deux dates sont ramenées à minuit, heure locale : on compte des jours du calendrier,
+ * pas des tranches de 24 h (Math.round absorbe l'heure gagnée ou perdue au changement d'heure).
+ * Le backend décide seul si un bon est « en retard » (champ `late`) ; ce calcul ne sert qu'à l'affichage.
+ */
+export function daysLate(expectedDeliveryDate: string, today: Date = new Date()): number {
+  const [year, month, day] = expectedDeliveryDate.split('-').map(Number);
+  const expected = new Date(year, month - 1, day);
+  const todayAtMidnight = new Date(today.getFullYear(), today.getMonth(), today.getDate());
+  return Math.max(0, Math.round((todayAtMidnight.getTime() - expected.getTime()) / DAY_MS));
+}
+
+/**
+ * Retard en toutes lettres, ex. « 3 jours de retard ». Si le backend signale un retard que le calcul local
+ * ne voit pas encore (horloges décalées autour de minuit), on se contente d'« En retard ».
+ */
+export function daysLateLabel(days: number): string {
+  if (days < 1) {
+    return 'En retard';
+  }
+  return days === 1 ? '1 jour de retard' : `${days} jours de retard`;
+}

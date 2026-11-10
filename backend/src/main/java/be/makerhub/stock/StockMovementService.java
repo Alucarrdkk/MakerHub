@@ -9,6 +9,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import be.makerhub.common.BusinessRuleException;
 import be.makerhub.common.PageResponse;
+import be.makerhub.notification.NotificationService;
 import be.makerhub.product.Product;
 import be.makerhub.product.ProductRepository;
 import be.makerhub.product.ProductService;
@@ -34,6 +35,8 @@ public class StockMovementService {
     private final ProductRepository productRepository;
     private final ProductService productService;
     private final UserService userService;
+    // Alerte « seuil minimum atteint », créée dans la même transaction que le mouvement
+    private final NotificationService notificationService;
     // Sert uniquement à relire le produit après la mise à jour de son stock (refresh)
     private final EntityManager entityManager;
 
@@ -41,11 +44,13 @@ public class StockMovementService {
                                 ProductRepository productRepository,
                                 ProductService productService,
                                 UserService userService,
+                                NotificationService notificationService,
                                 EntityManager entityManager) {
         this.stockMovementRepository = stockMovementRepository;
         this.productRepository = productRepository;
         this.productService = productService;
         this.userService = userService;
+        this.notificationService = notificationService;
         this.entityManager = entityManager;
     }
 
@@ -77,6 +82,9 @@ public class StockMovementService {
      * (voir ProductRepository.addToStock) : la ligne du produit reste ensuite verrouillée jusqu'à la fin
      * de la transaction, ce qui empêche deux mouvements simultanés de se marcher dessus.
      *
+     * Une sortie qui fait passer le stock au seuil minimum (ou en dessous) crée une notification, dans
+     * la même transaction : si le mouvement est annulé, la notification l'est aussi.
+     *
      * @param quantity quantité toujours positive : c'est le type qui donne le sens du mouvement
      * @param reason   motif facultatif (vide ou blanc → null)
      * @param username utilisateur connecté, auteur du mouvement
@@ -95,6 +103,10 @@ public class StockMovementService {
         if (!stockUpdated) {
             throw new BusinessRuleException("Stock insuffisant : " + product.getCurrentStock() + " disponible(s)");
         }
+        // Stock avant = stock relu − variation : valeur exacte, car la ligne du produit est verrouillée par
+        // l'UPDATE jusqu'à la fin de la transaction (aucun autre mouvement n'a pu s'intercaler entre les deux)
+        int stockBefore = product.getCurrentStock() - delta;
+        notificationService.notifyIfThresholdReached(product, stockBefore);
 
         StockMovement movement = new StockMovement(
                 product,

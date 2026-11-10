@@ -1,5 +1,6 @@
 package be.makerhub.order;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
@@ -46,6 +47,22 @@ public interface PurchaseOrderRepository extends JpaRepository<PurchaseOrder, Lo
             order by o.createdAt desc, o.id desc
             """)
     List<PurchaseOrder> findDraftsNewestFirst();
+
+    /**
+     * Bons dont la livraison est attendue (statuts donnés par l'appelant : PurchaseOrderStatus.AWAITING_DELIVERY),
+     * de la livraison prévue la plus proche (ou la plus dépassée) à la plus lointaine.
+     * Les lignes sont chargées pour le nombre de lignes et le montant de chaque bon.
+     */
+    @EntityGraph(attributePaths = {"supplier", "lines"})
+    @Query("""
+            select o from PurchaseOrder o
+            where o.status in :statuses
+            order by o.expectedDeliveryDate asc, o.id asc
+            """)
+    List<PurchaseOrder> findByStatusesByExpectedDelivery(Collection<PurchaseOrderStatus> statuses);
+
+    /** Nombre de bons dans un statut (ex. brouillons du tableau de bord), sans les charger. */
+    long countByStatus(PurchaseOrderStatus status);
 
     /**
      * Relit un bon en VERROUILLANT sa ligne (SELECT ... FOR UPDATE) jusqu'à la fin de la transaction.

@@ -8,7 +8,7 @@ import { MatTableModule } from '@angular/material/table';
 import { ConfirmDialog, ConfirmDialogData } from '../../shared/components/confirm-dialog/confirm-dialog';
 import { getErrorMessage } from '../../shared/models/api-error';
 import { Supplier } from '../../shared/models/supplier';
-import { NotificationService } from '../../shared/services/notification.service';
+import { ToastService } from '../../shared/services/toast.service';
 import { SupplierFormDialog, SupplierFormDialogData } from './supplier-form-dialog/supplier-form-dialog';
 import { SupplierService } from './supplier.service';
 
@@ -25,7 +25,7 @@ import { SupplierService } from './supplier.service';
 export class Suppliers {
   private readonly supplierService = inject(SupplierService);
   private readonly dialog = inject(MatDialog);
-  private readonly notification = inject(NotificationService);
+  private readonly toast = inject(ToastService);
 
   /** Ordre des colonnes affichées par mat-table. */
   readonly columns = ['name', 'email', 'phone', 'leadTimeDays', 'actions'];
@@ -87,7 +87,7 @@ export class Suppliers {
       .subscribe((saved) => {
         // Le dialogue se ferme avec `true` uniquement après un enregistrement réussi.
         if (saved) {
-          this.notification.success(successMessage);
+          this.toast.success(successMessage);
           this.loadSuppliers();
         }
       });
@@ -95,13 +95,13 @@ export class Suppliers {
 
   private deleteSupplier(supplier: Supplier): void {
     // Un fournisseur encore lié à des produits est refusé par le backend (409) :
-    // son message explicatif est affiché tel quel par la notification d'erreur.
+    // son message explicatif est affiché tel quel par le message d'erreur.
     this.supplierService.delete(supplier.id).subscribe({
       next: () => {
-        this.notification.success('Fournisseur supprimé.');
+        this.toast.success('Fournisseur supprimé.');
         this.loadSuppliers();
       },
-      error: (error: unknown) => this.notification.error(error),
+      error: (error: unknown) => this.toast.error(error),
     });
   }
 }

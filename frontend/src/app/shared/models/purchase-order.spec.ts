@@ -2,6 +2,8 @@ import { Product } from './product';
 import {
   buildReceptionRequest,
   completesOrder,
+  daysLate,
+  daysLateLabel,
   hasReception,
   isExportable,
   isPackMultiple,
@@ -107,5 +109,30 @@ describe('Réception des bons de commande', () => {
     expect(completesOrder(order, everything)).toBe(true);
     expect(completesOrder(order, partOfIt)).toBe(false);
     expect(completesOrder(order, oneLineOnly)).toBe(false);
+  });
+});
+
+/** Retard de livraison affiché sur le tableau de bord : jours du calendrier, quelle que soit l'heure. */
+describe('Retard de livraison', () => {
+  it('compte les jours du calendrier écoulés depuis la date prévue', () => {
+    expect(daysLate('2026-11-07', new Date(2026, 10, 10, 8, 30))).toBe(3);
+    // Tard le soir comme tôt le matin : c'est le jour qui compte, pas l'heure.
+    expect(daysLate('2026-11-09', new Date(2026, 10, 10, 23, 59))).toBe(1);
+    expect(daysLate('2026-11-09', new Date(2026, 10, 10, 0, 1))).toBe(1);
+  });
+
+  it('ne compte aucun retard tant que la date prévue n’est pas dépassée', () => {
+    expect(daysLate('2026-11-10', new Date(2026, 10, 10, 18, 0))).toBe(0);
+    expect(daysLate('2026-11-15', new Date(2026, 10, 10))).toBe(0);
+  });
+
+  it('traverse un changement de mois et d’heure (fin octobre)', () => {
+    expect(daysLate('2026-10-24', new Date(2026, 10, 2))).toBe(9);
+  });
+
+  it('formule le retard en toutes lettres', () => {
+    expect(daysLateLabel(1)).toBe('1 jour de retard');
+    expect(daysLateLabel(4)).toBe('4 jours de retard');
+    expect(daysLateLabel(0)).toBe('En retard');
   });
 });
