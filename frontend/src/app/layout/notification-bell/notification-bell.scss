@@ -1,0 +1,39 @@
+/* Styles globaux (encapsulation désactivée, voir le composant) : tout est préfixé par .notification-menu. */
+
+/* Deux classes pour l'emporter sur la largeur maximale par défaut du menu (280 px), trop étroite pour un message. */
+.notification-menu.mat-mdc-menu-panel {
+  width: 24rem;
+  max-width: calc(100vw - 2rem);
+}
+
+.notification-menu {
+  .notification-menu-title {
+    padding: 0.5rem 1rem;
+    font: var(--mat-sys-title-small);
+  }
+
+  .notification-menu-message {
+    margin: 0;
+    padding: 0.5rem 1rem 0.75rem;
+    color: var(--mat-sys-on-surface-variant);
+  }
+
+  .notification-menu-error {
+    color: var(--mat-sys-error);
+  }
+
+  /* Un message peut tenir sur plusieurs lignes : l'icône reste alignée en haut */
+  .notification-menu-item {
+    align-items: flex-start;
+    padding-top: 0.5rem;
+    padding-bottom: 0.5rem;
+
+    .mat-icon {
+      color: var(--mat-sys-primary);
+    }
+  }
+
+  .notification-menu-text .detail {
+    display: block;
+  }
+}

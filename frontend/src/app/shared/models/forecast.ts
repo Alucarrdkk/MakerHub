@@ -15,6 +15,18 @@ export const FORECAST_STATUS_LABELS: Record<ForecastStatus, string> = {
   OK: 'OK',
 };
 
+/**
+ * Variante de pastille (styles.scss) de chaque statut : du rouge plein pour la rupture au neutre pour OK,
+ * pour que l'urgence se lise d'un coup d'œil tout en restant distinguable sans la couleur (libellé).
+ * Partagée par la page « Prévisions » et le tableau de bord.
+ */
+export const FORECAST_STATUS_BADGES: Record<ForecastStatus, string> = {
+  OUT_OF_STOCK: 'badge--error-strong',
+  CRITICAL: 'badge--error',
+  TO_ORDER: 'badge--warning',
+  OK: '',
+};
+
 export interface Forecast {
   productId: number;
   sku: string;

@@ -9,7 +9,7 @@ import { AuthService } from '../../core/auth/auth.service';
 import { ConfirmDialog, ConfirmDialogData } from '../../shared/components/confirm-dialog/confirm-dialog';
 import { getErrorMessage } from '../../shared/models/api-error';
 import { Role, ROLE_LABELS, User } from '../../shared/models/user';
-import { NotificationService } from '../../shared/services/notification.service';
+import { ToastService } from '../../shared/services/toast.service';
 import { UserFormDialog, UserFormDialogData } from './user-form-dialog/user-form-dialog';
 import { UserService } from './user.service';
 
@@ -27,7 +27,7 @@ import { UserService } from './user.service';
 export class Users {
   private readonly userService = inject(UserService);
   private readonly dialog = inject(MatDialog);
-  private readonly notification = inject(NotificationService);
+  private readonly toast = inject(ToastService);
 
   readonly currentUser = inject(AuthService).currentUser;
   /** Ordre des colonnes affichées par mat-table. */
@@ -78,7 +78,7 @@ export class Users {
       .subscribe((saved) => {
         // Le dialogue se ferme avec `true` uniquement après un enregistrement réussi.
         if (saved) {
-          this.notification.success(successMessage);
+          this.toast.success(successMessage);
           this.loadUsers();
         }
       });
@@ -103,10 +103,10 @@ export class Users {
   private deleteUser(user: User): void {
     this.userService.delete(user.id).subscribe({
       next: () => {
-        this.notification.success('Utilisateur supprimé.');
+        this.toast.success('Utilisateur supprimé.');
         this.loadUsers();
       },
-      error: (error: unknown) => this.notification.error(error),
+      error: (error: unknown) => this.toast.error(error),
     });
   }
 }

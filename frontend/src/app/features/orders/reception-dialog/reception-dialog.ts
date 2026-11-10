@@ -19,7 +19,7 @@ import {
   PurchaseOrderDetail,
   receivedUnits,
 } from '../../../shared/models/purchase-order';
-import { NotificationService } from '../../../shared/services/notification.service';
+import { ToastService } from '../../../shared/services/toast.service';
 import { integer } from '../../../shared/validators/number-validators';
 import { PurchaseOrderService } from '../purchase-order.service';
 
@@ -45,7 +45,7 @@ export function openReceptionDialog(
  * Comme les autres dialogues, il enregistre lui-même et se ferme avec le bon à jour.
  * Erreur de saisie (400) : il reste ouvert et affiche le message. Conflit (409, ex. livraison déjà
  * saisie depuis un autre poste) : les restes affichés sont périmés, il se ferme donc sans résultat
- * (la page recharge le bon) et le message s'affiche en notification.
+ * (la page recharge le bon) et l'erreur s'affiche dans un message éphémère en bas de l'écran.
  */
 @Component({
   selector: 'app-reception-dialog',
@@ -68,7 +68,7 @@ export function openReceptionDialog(
 export class ReceptionDialog {
   private readonly orderService = inject(PurchaseOrderService);
   private readonly dialogRef = inject<MatDialogRef<ReceptionDialog, PurchaseOrderDetail>>(MatDialogRef);
-  private readonly notification = inject(NotificationService);
+  private readonly toast = inject(ToastService);
 
   readonly order = inject<PurchaseOrderDetail>(MAT_DIALOG_DATA);
 
@@ -143,7 +143,7 @@ export class ReceptionDialog {
         if (error instanceof HttpErrorResponse && error.status === 409) {
           // Fermer sans résultat fait recharger le bon par la page : rouvrir le dialogue repartira
           // des restes à jour au lieu de quantités préremplies devenues fausses.
-          this.notification.error(error);
+          this.toast.error(error);
           this.dialogRef.close();
         } else {
           this.saveError.set(getErrorMessage(error));

@@ -53,6 +53,23 @@ public class PurchaseOrderService {
                 .toList();
     }
 
+    /**
+     * Bons dont la livraison est attendue (validés ou partiellement reçus), de la livraison prévue la plus
+     * ancienne à la plus lointaine : les retards éventuels sont donc en tête. Le champ late de chaque résumé
+     * dit si le bon est en retard. Utilisé par le tableau de bord et la vérification des retards.
+     */
+    public List<PurchaseOrderSummary> findAwaitingDelivery() {
+        LocalDate today = today();
+        return purchaseOrderRepository.findByStatusesByExpectedDelivery(PurchaseOrderStatus.AWAITING_DELIVERY).stream()
+                .map(order -> PurchaseOrderMapper.toSummary(order, today))
+                .toList();
+    }
+
+    /** Nombre de bons en brouillon (compteur du tableau de bord), sans les charger. */
+    public long countDrafts() {
+        return purchaseOrderRepository.countByStatus(PurchaseOrderStatus.DRAFT);
+    }
+
     public PurchaseOrderDetail findById(Long id) {
         return toDetail(getOrder(id));
     }

@@ -1,0 +1,54 @@
+<button
+  mat-icon-button
+  type="button"
+  [matMenuTriggerFor]="menu"
+  (menuOpened)="loadLatest()"
+  [matBadge]="badgeText()"
+  [matBadgeHidden]="unreadCount() === 0"
+  [attr.aria-label]="buttonLabel()"
+>
+  <mat-icon>{{ unreadCount() > 0 ? 'notifications' : 'notifications_none' }}</mat-icon>
+</button>
+
+<mat-menu #menu="matMenu" class="notification-menu" xPosition="before">
+  <div class="notification-menu-title">Notifications non lues</div>
+
+  @if (loading()) {
+    <p class="notification-menu-message">Chargement…</p>
+  } @else if (loadFailed()) {
+    <p class="notification-menu-message notification-menu-error">
+      Impossible de charger les notifications.
+    </p>
+  } @else {
+    @for (notification of latest(); track notification.id) {
+      <button
+        mat-menu-item
+        type="button"
+        class="notification-menu-item"
+        (click)="open(notification)"
+      >
+        <mat-icon role="img" [attr.aria-label]="typeLabel(notification)">{{
+          typeIcon(notification)
+        }}</mat-icon>
+        <span class="notification-menu-text">
+          {{ notification.message }}
+          <span class="detail">{{ notification.createdAt | date: 'dd/MM HH:mm' }}</span>
+        </span>
+      </button>
+    } @empty {
+      <p class="notification-menu-message">Aucune notification non lue.</p>
+    }
+  }
+
+  <mat-divider />
+  @if (unreadCount() > 0) {
+    <button mat-menu-item type="button" (click)="markAllAsRead()">
+      <mat-icon>done_all</mat-icon>
+      Tout marquer comme lu
+    </button>
+  }
+  <a mat-menu-item routerLink="/notifications">
+    <mat-icon>list</mat-icon>
+    Voir toutes les notifications
+  </a>
+</mat-menu>

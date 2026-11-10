@@ -92,7 +92,7 @@ export class SupplierFormDialog {
 
   /**
    * Pendant l'enregistrement, Échap et le clic à l'extérieur ne ferment plus le dialogue :
-   * sinon l'élément serait enregistré sans notification ni rafraîchissement de la liste.
+   * sinon l'élément serait enregistré sans message de confirmation ni rafraîchissement de la liste.
    */
   private setSaving(saving: boolean): void {
     this.saving.set(saving);

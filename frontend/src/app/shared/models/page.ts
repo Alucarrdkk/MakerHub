@@ -1,6 +1,6 @@
 /**
  * Page de résultats renvoyée par les listes paginées côté serveur (ex. GET /api/stock-movements).
- * Générique : la même forme servira aux autres historiques (bons de commande, notifications…).
+ * Générique : la même forme servira aux autres historiques (ex. les notifications).
  */
 export interface Page<T> {
   content: T[];

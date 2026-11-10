@@ -86,11 +86,6 @@
   color: var(--mat-sys-primary);
 }
 
-/* Seconde ligne d'une cellule (ex. « Hors conditionnement ») */
-.detail {
-  font: var(--mat-sys-body-small);
-}
-
 /* Édition de la quantité dans la cellule : champ compact suivi des boutons Enregistrer / Annuler */
 .quantity-form {
   display: inline-flex;

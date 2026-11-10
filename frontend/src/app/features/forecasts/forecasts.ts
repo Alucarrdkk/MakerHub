@@ -1,4 +1,4 @@
-import { DatePipe, DecimalPipe } from '@angular/common';
+import { DecimalPipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatButtonToggleModule } from '@angular/material/button-toggle';
@@ -9,28 +9,18 @@ import { MatTableModule } from '@angular/material/table';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { RouterLink } from '@angular/router';
 
+import { StockoutEstimate } from '../../shared/components/stockout-estimate/stockout-estimate';
 import { getErrorMessage } from '../../shared/models/api-error';
 import {
   countForecasts,
   filterForecasts,
   Forecast,
+  FORECAST_STATUS_BADGES,
   FORECAST_STATUS_LABELS,
   ForecastScope,
   ForecastStatus,
-  stockoutDelayLabel,
 } from '../../shared/models/forecast';
 import { ForecastService } from './forecast.service';
-
-/**
- * Variante de pastille (styles.scss) de chaque statut : du rouge plein pour la rupture au neutre pour OK,
- * pour que l'urgence se lise d'un coup d'œil tout en restant distinguable sans la couleur (libellé).
- */
-const STATUS_BADGE_CLASSES: Record<ForecastStatus, string> = {
-  OUT_OF_STOCK: 'badge--error-strong',
-  CRITICAL: 'badge--error',
-  TO_ORDER: 'badge--warning',
-  OK: '',
-};
 
 /**
  * Page « Prévisions de rupture » (deux rôles), en lecture seule : compteurs de synthèse,
@@ -40,7 +30,6 @@ const STATUS_BADGE_CLASSES: Record<ForecastStatus, string> = {
 @Component({
   selector: 'app-forecasts',
   imports: [
-    DatePipe,
     DecimalPipe,
     MatButtonModule,
     MatButtonToggleModule,
@@ -50,6 +39,7 @@ const STATUS_BADGE_CLASSES: Record<ForecastStatus, string> = {
     MatTableModule,
     MatTooltipModule,
     RouterLink,
+    StockoutEstimate,
   ],
   templateUrl: './forecasts.html',
   styleUrl: './forecasts.scss',
@@ -98,10 +88,6 @@ export class Forecasts {
   }
 
   statusBadgeClass(status: ForecastStatus): string {
-    return STATUS_BADGE_CLASSES[status];
-  }
-
-  stockoutDelay(forecast: Forecast): string {
-    return stockoutDelayLabel(forecast);
+    return FORECAST_STATUS_BADGES[status];
   }
 }

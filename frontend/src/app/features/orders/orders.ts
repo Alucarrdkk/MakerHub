@@ -18,7 +18,7 @@ import {
   PurchaseOrderStatus,
   PurchaseOrderSummary,
 } from '../../shared/models/purchase-order';
-import { NotificationService } from '../../shared/services/notification.service';
+import { ToastService } from '../../shared/services/toast.service';
 import { openNewOrderDialog } from './new-order-dialog/new-order-dialog';
 import { PurchaseOrderService } from './purchase-order.service';
 
@@ -60,7 +60,7 @@ const STATUS_FILTERS: { value: StatusFilter; label: string }[] = [
 export class Orders {
   private readonly orderService = inject(PurchaseOrderService);
   private readonly dialog = inject(MatDialog);
-  private readonly notification = inject(NotificationService);
+  private readonly toast = inject(ToastService);
   private readonly router = inject(Router);
 
   /** Ordre des colonnes affichées par mat-table. */
@@ -132,7 +132,7 @@ export class Orders {
     this.orderService.generateProposals().subscribe({
       next: (result) => {
         this.generating.set(false);
-        this.notification.success(proposalResultMessage(result));
+        this.toast.success(proposalResultMessage(result));
         // Les propositions sont des brouillons : on les affiche directement s'il y en a.
         if (result.createdLineCount > 0) {
           this.filterByStatus('DRAFT');
@@ -142,7 +142,7 @@ export class Orders {
       },
       error: (error: unknown) => {
         this.generating.set(false);
-        this.notification.error(error);
+        this.toast.error(error);
       },
     });
   }
@@ -151,7 +151,7 @@ export class Orders {
   openCreate(): void {
     openNewOrderDialog(this.dialog).subscribe((order) => {
       if (order) {
-        this.notification.success(`Bon ${order.reference} créé en brouillon.`);
+        this.toast.success(`Bon ${order.reference} créé en brouillon.`);
         this.openOrder(order);
       }
     });
