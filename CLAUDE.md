@@ -77,7 +77,13 @@ Swagger : http://localhost:8080/swagger-ui.html
 
 - Le stock (`Product.currentStock`) n'est modifié **que** par la création d'un `StockMovement`.
 - Consommation moyenne/jour = sorties des 30 derniers jours ÷ 30.
-- Date de rupture estimée = aujourd'hui + stock actuel ÷ consommation moyenne.
+- Date de rupture estimée = aujourd'hui + stock actuel ÷ consommation moyenne (jours arrondis à l'entier
+  inférieur ; pas de date si la consommation est nulle et le stock positif).
+- Statut d'un produit (`ForecastStatus`, premier qui correspond) : `OUT_OF_STOCK` (stock = 0) ;
+  `CRITICAL` (jours avant rupture < délai fournisseur) ; `TO_ORDER` (stock ≤ seuil minimum, ou jours avant
+  rupture ≤ délai fournisseur + 7 j de marge) ; `OK` sinon. Formules et constantes : `ForecastCalculator`.
+- Les comparaisons se font sur les valeurs exactes ; l'arrondi ne sert qu'à l'affichage. Pour les calculs
+  des étapes suivantes, utiliser `ForecastService.calculateAll()` / `calculateFor()` (valeurs non arrondies).
 - Quantité proposée = consommation moyenne × (délai fournisseur + 14 j de couverture) + seuil minimum
   − stock actuel − quantités déjà en commande, arrondie au conditionnement supérieur.
 - Situation inhabituelle : consommation des 7 derniers jours > 1,5 × la moyenne sur 30 jours.
@@ -110,7 +116,7 @@ Chaque étape est vérifiée (build, tests, navigateur) avant la suivante.
 | 1 | Authentification JWT, rôles, connexion | fait |
 | 2 | Produits et fournisseurs | fait |
 | 3 | Mouvements de stock | fait |
-| 4 | Prévision des ruptures | à faire |
+| 4 | Prévision des ruptures | fait |
 | 5 | Bons de commande + PDF | à faire |
 | 6 | Réception des livraisons | à faire |
 | 7 | Notifications et tableau de bord | à faire |

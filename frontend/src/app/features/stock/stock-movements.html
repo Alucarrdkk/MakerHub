@@ -43,7 +43,12 @@
     <ng-container matColumnDef="type">
       <th mat-header-cell *matHeaderCellDef>Type</th>
       <td mat-cell *matCellDef="let movement">
-        <span class="type-badge" [class.type-badge--in]="movement.type === 'IN'">
+        <!-- Couleur principale pour une entrée, tertiaire pour une sortie -->
+        <span
+          class="badge"
+          [class.badge--primary]="movement.type === 'IN'"
+          [class.badge--tertiary]="movement.type === 'OUT'"
+        >
           {{ typeLabel(movement.type) }}
         </span>
       </td>

@@ -25,7 +25,7 @@
   <table mat-table [dataSource]="products()">
     <ng-container matColumnDef="sku">
       <th mat-header-cell *matHeaderCellDef>Référence</th>
-      <td mat-cell *matCellDef="let product" class="sku-cell">{{ product.sku }}</td>
+      <td mat-cell *matCellDef="let product" class="sku">{{ product.sku }}</td>
     </ng-container>
 
     <ng-container matColumnDef="name">
@@ -45,7 +45,7 @@
           {{ product.currentStock | number }} {{ product.unit }}
         </span>
         @if (product.belowThreshold) {
-          <span class="low-stock-badge">Stock bas</span>
+          <span class="badge badge--error low-stock-badge">Stock bas</span>
         }
       </td>
     </ng-container>

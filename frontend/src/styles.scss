@@ -25,6 +25,11 @@ html {
       density: 0,
     )
   );
+
+  /* Material 3 n'a pas de rôle de couleur « avertissement » : on le définit une seule fois ici
+     (teintes ambre lisibles sur le thème clair), à côté des jetons --mat-sys-… */
+  --app-warning-container: #ffdea8;
+  --app-on-warning-container: #5b4300;
 }
 
 html,
@@ -147,4 +152,56 @@ body {
   align-items: center;
   gap: 1rem;
   color: var(--mat-sys-error);
+}
+
+/* Cellule courte (date, quantité et unité) qu'il ne faut pas couper sur deux lignes */
+.nowrap {
+  white-space: nowrap;
+}
+
+/* Référence produit : police à chasse fixe pour distinguer facilement les codes proches.
+   La marge la sépare du nom quand les deux partagent une cellule (sans effet sur une cellule entière). */
+.sku {
+  margin-right: 0.5rem;
+  white-space: nowrap;
+  font-family: ui-monospace, 'Cascadia Mono', Consolas, monospace;
+}
+
+/* --- Pastilles (rôle, type de mouvement, stock bas, statut de prévision) ---
+   Une seule forme pour toute l'application ; seule la variante de couleur change.
+   Sans variante, la pastille est neutre. */
+.badge {
+  display: inline-block;
+  padding: 0.125rem 0.625rem;
+  border-radius: var(--mat-sys-corner-full);
+  font: var(--mat-sys-label-medium);
+  white-space: nowrap;
+  background: var(--mat-sys-surface-container-highest);
+  color: var(--mat-sys-on-surface-variant);
+}
+
+.badge--primary {
+  background: var(--mat-sys-primary-container);
+  color: var(--mat-sys-on-primary-container);
+}
+
+.badge--tertiary {
+  background: var(--mat-sys-tertiary-container);
+  color: var(--mat-sys-on-tertiary-container);
+}
+
+.badge--warning {
+  background: var(--app-warning-container);
+  color: var(--app-on-warning-container);
+}
+
+.badge--error {
+  background: var(--mat-sys-error-container);
+  color: var(--mat-sys-on-error-container);
+}
+
+/* Variante la plus forte (rouge plein), réservée à ce qui est déjà en défaut, ex. un produit en rupture */
+.badge--error-strong {
+  background: var(--mat-sys-error);
+  color: var(--mat-sys-on-error);
 }

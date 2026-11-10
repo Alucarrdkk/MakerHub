@@ -28,6 +28,7 @@ const MENU: MenuEntry[] = [
   { label: 'Tableau de bord', icon: 'dashboard', route: '/' },
   { label: 'Produits', icon: 'category', route: '/products' },
   { label: 'Mouvements de stock', icon: 'swap_vert', route: '/stock' },
+  { label: 'Prévisions', icon: 'trending_down', route: '/forecasts' },
   { label: 'Fournisseurs', icon: 'local_shipping', route: '/suppliers' },
   { label: 'Utilisateurs', icon: 'group', route: '/users', roles: ['RESPONSABLE'] },
 ];

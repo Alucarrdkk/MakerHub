@@ -1,0 +1,95 @@
+/* La carte du tableau, les colonnes communes et les pastilles de statut sont définies dans styles.scss. */
+
+/* Compteurs de synthèse : quatre tuiles sur une ligne, qui passent à la ligne sur un écran étroit */
+.counters {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
+  gap: 1rem;
+  margin: 0 0 1rem;
+  padding: 0;
+  list-style: none;
+}
+
+/* Le liseré à gauche reprend la couleur du statut compté ; neutre par défaut */
+.counter {
+  display: flex;
+  flex-direction: column;
+  padding: 0.75rem 1rem;
+  background: var(--mat-sys-surface);
+  border: 1px solid var(--mat-sys-outline-variant);
+  border-left: 4px solid var(--mat-sys-outline);
+  border-radius: var(--mat-sys-corner-medium);
+}
+
+.counter--error-strong {
+  border-left-color: var(--mat-sys-error);
+}
+
+.counter--error {
+  border-left-color: var(--mat-sys-error-container);
+}
+
+.counter--warning {
+  border-left-color: var(--app-warning-container);
+}
+
+.counter-value {
+  font: var(--mat-sys-headline-small);
+}
+
+.counter-label {
+  font: var(--mat-sys-label-large);
+  color: var(--mat-sys-on-surface-variant);
+}
+
+.help-panel {
+  margin-bottom: 1rem;
+}
+
+.help-icon {
+  margin-right: 0.5rem;
+  color: var(--mat-sys-primary);
+}
+
+/* Formules lisibles : intitulé en gras, explication juste en dessous */
+.help-list {
+  margin: 0;
+
+  dt {
+    font-weight: 500;
+  }
+
+  dd {
+    margin: 0 0 0.75rem;
+  }
+
+  ul {
+    margin: 0.25rem 0 0;
+    padding-left: 1.25rem;
+  }
+}
+
+.filters {
+  margin-bottom: 1rem;
+}
+
+/* Seconde ligne d'une cellule (délai, seuil, « dans X jours ») : plus petite et plus discrète */
+.detail {
+  font: var(--mat-sys-body-small);
+  color: var(--mat-sys-on-surface-variant);
+}
+
+/* Icône de tendance alignée sur le texte, dans la couleur d'avertissement */
+.trend-icon {
+  margin-right: 0.25rem;
+  vertical-align: middle;
+  font-size: 1.25rem;
+  width: 1.25rem;
+  height: 1.25rem;
+  color: var(--app-on-warning-container);
+  cursor: help;
+}
+
+.stockout-now {
+  color: var(--mat-sys-error);
+}
