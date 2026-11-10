@@ -1,0 +1,53 @@
+# Lance toute l'application : docker compose up --build
+#   - Interface : http://localhost:4200
+#   - API       : http://localhost:8080 (Swagger : http://localhost:8080/swagger-ui.html)
+# Les variables ${...} viennent du fichier .env (voir .env.example) ; chacune a une valeur par défaut.
+
+services:
+
+  # Base de données PostgreSQL
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: makerhub
+      POSTGRES_USER: makerhub
+      POSTGRES_PASSWORD: makerhub
+    ports:
+      - "5432:5432"
+    volumes:
+      - makerhub-db:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U makerhub -d makerhub"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  # API REST Spring Boot
+  backend:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    environment:
+      DB_URL: jdbc:postgresql://db:5432/makerhub
+      DB_USER: makerhub
+      DB_PASSWORD: makerhub
+      JWT_SECRET: ${JWT_SECRET:-change-me-this-is-a-development-secret-key}
+      AI_PROVIDER: ${AI_PROVIDER:-anthropic}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-not-set}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-not-set}
+    ports:
+      - "8080:8080"
+    depends_on:
+      db:
+        condition: service_healthy
+
+  # Interface Angular servie par nginx (qui redirige /api vers le backend)
+  frontend:
+    build: ./frontend
+    ports:
+      - "4200:80"
+    depends_on:
+      - backend
+
+volumes:
+  makerhub-db:
