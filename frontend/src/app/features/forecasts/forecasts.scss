@@ -1,44 +1,61 @@
 /* La carte du tableau, les colonnes communes, les pastilles de statut et les compteurs de synthèse
    sont définis dans styles.scss (partagés avec le tableau de bord). */
+@use 'icons';
 
 .help-panel {
-  margin-bottom: 1rem;
+  margin-bottom: var(--app-space-6);
 }
 
 .help-icon {
-  margin-right: 0.5rem;
-  color: var(--mat-sys-primary);
+  margin-right: var(--app-space-2);
+  color: var(--app-primary);
 }
 
-/* Formules lisibles : intitulé en gras, explication juste en dessous */
+/* Formules lisibles : sur deux colonnes (intitulé, explication) quand la place le permet. */
 .help-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(18rem, 1fr));
+  gap: var(--app-space-4) var(--app-space-6);
   margin: 0;
+  font-size: var(--app-text-sm);
+  color: var(--app-text-secondary);
 
   dt {
-    font-weight: 500;
+    margin-bottom: var(--app-space-1);
+    font-weight: var(--app-weight-semibold);
+    color: var(--app-text);
   }
 
   dd {
-    margin: 0 0 0.75rem;
+    margin: 0;
+  }
+
+  /* Les statuts (une liste) prennent toute la largeur, en deux colonnes si la place le permet. */
+  > div:last-child {
+    grid-column: 1 / -1;
   }
 
   ul {
-    margin: 0.25rem 0 0;
-    padding-left: 1.25rem;
+    columns: 2 20rem;
+    column-gap: var(--app-space-6);
+    margin: 0;
+    padding-left: var(--app-space-5);
   }
-}
 
-.filters {
-  margin-bottom: 1rem;
+  li {
+    break-inside: avoid;
+  }
+
+  strong {
+    color: var(--app-text);
+  }
 }
 
 /* Icône de tendance alignée sur le texte, dans la couleur d'avertissement */
 .trend-icon {
-  margin-right: 0.25rem;
-  vertical-align: middle;
-  font-size: 1.25rem;
-  width: 1.25rem;
-  height: 1.25rem;
-  color: var(--app-on-warning-container);
+  margin-right: var(--app-space-1);
+  vertical-align: text-bottom;
+  @include icons.size(var(--app-icon-sm));
+  color: var(--app-warning);
   cursor: help;
 }

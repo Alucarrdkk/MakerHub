@@ -27,14 +27,15 @@ export const PURCHASE_ORDER_STATUS_LABELS: Record<PurchaseOrderStatus, string> =
 
 /**
  * Variante de pastille (styles.scss) de chaque statut : neutre tant que rien n'est engagé (brouillon),
- * couleur principale pour un bon en cours, avertissement pour une réception incomplète, rouge pour l'annulation.
+ * couleur principale pour un bon en cours, avertissement pour une réception incomplète, vert pour un bon
+ * entièrement reçu, rouge pour l'annulation.
  * Un bon soldé est neutre lui aussi : il est terminé, il n'appelle plus aucune action.
  */
 export const PURCHASE_ORDER_STATUS_BADGES: Record<PurchaseOrderStatus, string> = {
   DRAFT: '',
   VALIDATED: 'badge--primary',
   PARTIALLY_RECEIVED: 'badge--warning',
-  RECEIVED: 'badge--tertiary',
+  RECEIVED: 'badge--success',
   CLOSED: '',
   CANCELLED: 'badge--error',
 };

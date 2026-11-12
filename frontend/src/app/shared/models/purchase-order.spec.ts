@@ -9,6 +9,7 @@ import {
   isPackMultiple,
   isReceivable,
   linesToReceive,
+  PURCHASE_ORDER_STATUS_BADGES,
   ProposalResult,
   productsAvailableForOrder,
   proposalResultMessage,
@@ -134,5 +135,10 @@ describe('Retard de livraison', () => {
     expect(daysLateLabel(1)).toBe('1 jour de retard');
     expect(daysLateLabel(4)).toBe('4 jours de retard');
     expect(daysLateLabel(0)).toBe('En retard');
+  });
+
+  it('affiche un bon reçu en vert et un bon annulé en rouge', () => {
+    expect(PURCHASE_ORDER_STATUS_BADGES.RECEIVED).toBe('badge--success');
+    expect(PURCHASE_ORDER_STATUS_BADGES.CANCELLED).toBe('badge--error');
   });
 });

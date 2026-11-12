@@ -1,0 +1,95 @@
+/* Jetons de conception (design tokens) de MakerHub : la seule source des couleurs, de la typographie,
+   des espacements, des rayons et des tailles d'icône. Les pages et les composants utilisent ces variables
+   CSS (ou les classes partagées qui les utilisent) au lieu de répéter des valeurs ; restent locales
+   quelques dimensions propres à un seul composant (largeur d'un champ, hauteur de ligne d'un texte…).
+   Le thème Angular Material (_theme.scss) est lui aussi branché sur ces variables. */
+
+:root {
+  /* --- Marque --- */
+  /* Bleu acier : actions principales, liens, élément actif. */
+  --app-primary: #1f4e79;
+  /* Teinte plus sombre du primaire, pour le survol d'un lien ou d'un bouton plein. */
+  --app-primary-strong: #173b5c;
+  /* Fond « information » : pastilles et surfaces teintées de la couleur principale. */
+  --app-primary-soft: #e8f0f8;
+  /* Orange « atelier » : uniquement décoratif (logo, liseré du menu actif), jamais pour du texte courant. */
+  --app-accent: #e07a1f;
+
+  /* --- Barre latérale (bleu nuit) --- */
+  --app-sidebar-bg: #14263a;
+  --app-sidebar-text: #c5cfdb;
+  /* Intitulés de section du menu : discrets mais lisibles (contraste 4,96:1 sur le bleu nuit). */
+  --app-sidebar-muted: #8494a8;
+  --app-sidebar-hover: rgb(255 255 255 / 6%);
+  --app-sidebar-active: rgb(255 255 255 / 10%);
+  --app-sidebar-border: rgb(255 255 255 / 8%);
+
+  /* --- Neutres --- */
+  --app-bg: #f4f6f9;
+  --app-surface: #ffffff;
+  /* Surface légèrement grisée : en-têtes de tableau, encarts, survol d'une ligne. */
+  --app-surface-muted: #f8fafc;
+  --app-surface-hover: #f1f4f8;
+  --app-border: #e2e7ee;
+  /* Bordure un cran plus marquée que les filets : survol d'une carte, contour des boutons secondaires. */
+  --app-border-strong: #b4bdc9;
+  /* Contour des champs de formulaire et des boutons à bascule : la limite d'un contrôle doit contraster
+     à 3:1 au moins avec le fond (WCAG 1.4.11) ; #8494a8 donne 3,1:1 sur blanc. */
+  --app-field-border: #8494a8;
+  --app-text: #17212e;
+  --app-text-secondary: #5b6676;
+
+  /* --- Couleurs sémantiques (texte sur fond clair : contraste AA ≥ 4,5:1) --- */
+  --app-success: #1f7a4d;
+  --app-success-soft: #e6f4ec;
+  /* Avertissement : #9a5b00 plutôt que #b26a00, trop clair sur son fond (3,9:1 au lieu de 5:1). */
+  --app-warning: #9a5b00;
+  --app-warning-soft: #fff4de;
+  --app-error: #b3261e;
+  --app-error-soft: #fdecea;
+  --app-info: var(--app-primary);
+  --app-info-soft: var(--app-primary-soft);
+
+  /* --- Typographie --- */
+  --app-font: 'Inter Variable', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --app-font-mono: ui-monospace, 'Cascadia Mono', Consolas, 'SF Mono', monospace;
+  --app-text-xs: 0.75rem; /* 12 px : légendes, en-têtes de tableau, pastilles */
+  --app-text-sm: 0.8125rem; /* 13 px : détails, textes d'aide */
+  --app-text-md: 0.875rem; /* 14 px : corps de texte */
+  --app-text-lg: 1rem; /* 16 px : titres de section */
+  --app-text-xl: 1.375rem; /* 22 px : titres de page */
+  --app-text-2xl: 1.75rem; /* 28 px : valeurs des indicateurs */
+  --app-weight-regular: 400;
+  --app-weight-medium: 500;
+  --app-weight-semibold: 600;
+
+  /* --- Tailles d'icône (à appliquer avec la mixin icons.size) --- */
+  --app-icon-xs: 1rem; /* 16 px : icône dans un texte fin (justification) */
+  --app-icon-sm: 1.125rem; /* 18 px : icône à côté d'un libellé */
+  --app-icon-md: 1.25rem; /* 20 px : menu, pastilles d'indicateur, messages */
+  --app-icon-lg: 2rem; /* 32 px : illustration d'un état vide ou d'une erreur */
+
+  /* --- Espacements (grille de 4 px) --- */
+  --app-space-1: 0.25rem; /* 4 px */
+  --app-space-2: 0.5rem; /* 8 px */
+  --app-space-3: 0.75rem; /* 12 px */
+  --app-space-4: 1rem; /* 16 px */
+  --app-space-5: 1.25rem; /* 20 px */
+  --app-space-6: 1.5rem; /* 24 px */
+  --app-space-8: 2rem; /* 32 px */
+
+  /* --- Formes --- */
+  --app-radius-sm: 6px; /* champs, boutons, pastilles */
+  --app-radius-md: 8px; /* cartes */
+  --app-radius-lg: 12px; /* dialogues */
+  --app-shadow-sm: 0 1px 2px rgb(23 33 46 / 6%);
+  --app-shadow-md: 0 4px 16px rgb(23 33 46 / 10%);
+  --app-focus-ring: 0 0 0 3px rgb(31 78 121 / 30%);
+
+  /* --- Mise en page --- */
+  --app-sidebar-width: 15.5rem;
+  --app-topbar-height: 3.5rem;
+  /* Largeur maximale du contenu : au-delà, les tableaux deviennent difficiles à lire d'une ligne à l'autre. */
+  --app-content-max-width: 88rem;
+  --app-transition: 150ms ease;
+}

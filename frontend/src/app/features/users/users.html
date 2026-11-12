@@ -1,71 +1,91 @@
-<div class="page-header">
-  <h1 class="page-title">Utilisateurs</h1>
+<app-page-header heading="Utilisateurs" subtitle="Comptes ayant accès à MakerHub et leur rôle.">
   <button mat-flat-button type="button" (click)="openCreate()">
     <mat-icon>person_add</mat-icon>
     Nouvel utilisateur
   </button>
-</div>
+</app-page-header>
 
 <div class="table-card">
-  @if (loading()) {
-    <mat-progress-bar mode="indeterminate" aria-label="Chargement des utilisateurs" />
+  <!-- Tableau vide : c'est la ligne « Chargement… » qui l'annonce ; la barre ne sert qu'à un rechargement. -->
+  @if (loading() && users().length > 0) {
+    <mat-progress-bar
+      class="table-progress"
+      mode="indeterminate"
+      aria-label="Chargement des utilisateurs"
+    />
   }
 
-  <table mat-table [dataSource]="users()">
-    <ng-container matColumnDef="username">
-      <th mat-header-cell *matHeaderCellDef>Identifiant</th>
-      <td mat-cell *matCellDef="let user">{{ user.username }}</td>
-    </ng-container>
+  <div class="table-scroll">
+    <table mat-table [dataSource]="users()">
+      <ng-container matColumnDef="username">
+        <th mat-header-cell *matHeaderCellDef>Identifiant</th>
+        <td mat-cell *matCellDef="let user" class="col-fit">
+          <span class="sku">{{ user.username }}</span>
+        </td>
+      </ng-container>
 
-    <ng-container matColumnDef="fullName">
-      <th mat-header-cell *matHeaderCellDef>Nom complet</th>
-      <td mat-cell *matCellDef="let user">{{ user.fullName }}</td>
-    </ng-container>
+      <ng-container matColumnDef="fullName">
+        <th mat-header-cell *matHeaderCellDef class="col-grow">Nom complet</th>
+        <td mat-cell *matCellDef="let user" class="col-grow">
+          <span class="cell-title">{{ user.fullName }}</span>
+          @if (user.id === currentUser()?.id) {
+            <span class="detail">Votre compte</span>
+          }
+        </td>
+      </ng-container>
 
-    <ng-container matColumnDef="role">
-      <th mat-header-cell *matHeaderCellDef>Rôle</th>
-      <td mat-cell *matCellDef="let user">
-        <!-- Pastille neutre pour le magasinier, couleur principale pour le responsable -->
-        <span class="badge" [class.badge--primary]="user.role === 'RESPONSABLE'">
-          {{ roleLabel(user.role) }}
-        </span>
-      </td>
-    </ng-container>
+      <ng-container matColumnDef="role">
+        <th mat-header-cell *matHeaderCellDef>Rôle</th>
+        <td mat-cell *matCellDef="let user">
+          <!-- Pastille neutre pour le magasinier, couleur principale pour le responsable -->
+          <span class="badge" [class.badge--primary]="user.role === 'RESPONSABLE'">
+            {{ roleLabel(user.role) }}
+          </span>
+        </td>
+      </ng-container>
 
-    <ng-container matColumnDef="actions">
-      <th mat-header-cell *matHeaderCellDef class="actions-column">Actions</th>
-      <td mat-cell *matCellDef="let user" class="actions-column">
-        <button mat-icon-button type="button" [attr.aria-label]="'Modifier ' + user.username" (click)="openEdit(user)">
-          <mat-icon>edit</mat-icon>
-        </button>
-        <!-- Le backend refuse la suppression de son propre compte : on ne la propose donc pas. -->
-        <button
-          mat-icon-button
-          type="button"
-          [attr.aria-label]="'Supprimer ' + user.username"
-          [disabled]="user.id === currentUser()?.id"
-          (click)="confirmDelete(user)"
-        >
-          <mat-icon>delete</mat-icon>
-        </button>
-      </td>
-    </ng-container>
+      <ng-container matColumnDef="actions">
+        <th mat-header-cell *matHeaderCellDef class="actions-column">
+          <span class="visually-hidden">Actions</span>
+        </th>
+        <td mat-cell *matCellDef="let user" class="actions-column">
+          <button
+            mat-icon-button
+            type="button"
+            [attr.aria-label]="'Modifier ' + user.username"
+            matTooltip="Modifier"
+            (click)="openEdit(user)"
+          >
+            <mat-icon>edit</mat-icon>
+          </button>
+          <!-- Le backend refuse la suppression de son propre compte : on ne la propose donc pas. -->
+          <button
+            mat-icon-button
+            type="button"
+            class="danger-icon-button"
+            [attr.aria-label]="'Supprimer ' + user.username"
+            [matTooltip]="user.id === currentUser()?.id ? '' : 'Supprimer'"
+            [disabled]="user.id === currentUser()?.id"
+            (click)="confirmDelete(user)"
+          >
+            <mat-icon>delete</mat-icon>
+          </button>
+        </td>
+      </ng-container>
 
-    <tr mat-header-row *matHeaderRowDef="columns"></tr>
-    <tr mat-row *matRowDef="let row; columns: columns"></tr>
-    <tr class="mat-mdc-row" *matNoDataRow>
-      <td class="mat-mdc-cell empty-row" [attr.colspan]="columns.length">
-        @if (loading()) {
-          Chargement…
-        } @else if (loadError(); as message) {
-          <div class="load-error" role="alert">
-            <span>{{ message }}</span>
-            <button mat-button type="button" (click)="loadUsers()">Réessayer</button>
-          </div>
-        } @else {
-          Aucun utilisateur.
-        }
-      </td>
-    </tr>
-  </table>
+      <tr mat-header-row *matHeaderRowDef="columns"></tr>
+      <tr mat-row *matRowDef="let row; columns: columns"></tr>
+      <tr class="mat-mdc-row no-data-row" *matNoDataRow>
+        <td class="mat-mdc-cell empty-row" [attr.colspan]="columns.length">
+          @if (loading()) {
+            <app-loading-state label="Chargement des utilisateurs…" />
+          } @else if (loadError(); as message) {
+            <app-error-state [message]="message" (retry)="loadUsers()" />
+          } @else {
+            <app-empty-state icon="group" message="Aucun utilisateur." />
+          }
+        </td>
+      </tr>
+    </table>
+  </div>
 </div>

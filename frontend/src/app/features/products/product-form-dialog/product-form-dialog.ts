@@ -60,7 +60,15 @@ export class ProductFormDialog {
   /** Produit modifié ; null en création. */
   readonly editedProduct = inject<ProductFormDialogData>(MAT_DIALOG_DATA).product;
   readonly isEditMode = this.editedProduct !== null;
-  readonly limits = { SKU_MAX, NAME_MAX, UNIT_MAX, MIN_THRESHOLD_MIN, PACK_SIZE_MIN, PRICE_MIN, PRICE_DECIMALS };
+  readonly limits = {
+    SKU_MAX,
+    NAME_MAX,
+    UNIT_MAX,
+    MIN_THRESHOLD_MIN,
+    PACK_SIZE_MIN,
+    PRICE_MIN,
+    PRICE_DECIMALS,
+  };
 
   readonly suppliers = signal<Supplier[]>([]);
   readonly suppliersLoaded = signal(false);
@@ -69,9 +77,19 @@ export class ProductFormDialog {
 
   private readonly formBuilder = inject(NonNullableFormBuilder);
   readonly form = this.formBuilder.group({
-    sku: [this.editedProduct?.sku ?? '', [notBlank, Validators.maxLength(SKU_MAX)]],
-    name: [this.editedProduct?.name ?? '', [notBlank, Validators.maxLength(NAME_MAX)]],
-    unit: [this.editedProduct?.unit ?? '', [notBlank, Validators.maxLength(UNIT_MAX)]],
+    // Validators.required en plus de notBlank : il affiche l'astérisque « obligatoire » (voir notBlank).
+    sku: [
+      this.editedProduct?.sku ?? '',
+      [Validators.required, notBlank, Validators.maxLength(SKU_MAX)],
+    ],
+    name: [
+      this.editedProduct?.name ?? '',
+      [Validators.required, notBlank, Validators.maxLength(NAME_MAX)],
+    ],
+    unit: [
+      this.editedProduct?.unit ?? '',
+      [Validators.required, notBlank, Validators.maxLength(UNIT_MAX)],
+    ],
     // Valeurs par défaut d'un nouveau produit : pas de seuil d'alerte, vendu à l'unité.
     minThreshold: this.formBuilder.control<number | null>(this.editedProduct?.minThreshold ?? 0, [
       Validators.required,
@@ -143,7 +161,8 @@ export class ProductFormDialog {
    * sans tenir compte de la casse) ; le faire ici envoie simplement les valeurs telles qu'elles seront enregistrées.
    */
   private buildRequest(): ProductRequest {
-    const { sku, name, unit, minThreshold, packSize, unitPrice, supplierId } = this.form.getRawValue();
+    const { sku, name, unit, minThreshold, packSize, unitPrice, supplierId } =
+      this.form.getRawValue();
     // Les « ! » sont sûrs : Validators.required a été vérifié par save().
     return {
       sku: sku.trim(),

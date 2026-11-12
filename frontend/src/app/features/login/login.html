@@ -1,60 +1,103 @@
 <main class="login-page">
-  <section class="login-card">
-    <header class="login-header">
-      <mat-icon class="login-logo" aria-hidden="true">inventory_2</mat-icon>
-      <h1>MakerHub</h1>
-      <p>Connectez-vous pour gérer vos stocks</p>
-    </header>
+  <!-- Volet d'identité (grand écran uniquement) : ce que l'application apporte, en trois points. -->
+  <section class="brand-panel" aria-label="Présentation de MakerHub">
+    <app-logo [size]="36" />
 
-    <form [formGroup]="form" (ngSubmit)="submit()" class="form-column" novalidate>
-      @if (errorMessage(); as message) {
-        <div class="error-banner" role="alert">
-          <mat-icon aria-hidden="true">error</mat-icon>
-          <span>{{ message }}</span>
-        </div>
-      }
-
-      <mat-form-field>
-        <mat-label>Nom d'utilisateur</mat-label>
-        <input matInput formControlName="username" autocomplete="username" />
-        <mat-error>Le nom d'utilisateur est obligatoire.</mat-error>
-      </mat-form-field>
-
-      <mat-form-field>
-        <mat-label>Mot de passe</mat-label>
-        <input
-          matInput
-          formControlName="password"
-          autocomplete="current-password"
-          [type]="passwordVisible() ? 'text' : 'password'"
-        />
-        <button
-          mat-icon-button
-          matSuffix
-          type="button"
-          [attr.aria-label]="passwordVisible() ? 'Masquer le mot de passe' : 'Afficher le mot de passe'"
-          (click)="togglePasswordVisibility()"
-        >
-          <mat-icon>{{ passwordVisible() ? 'visibility_off' : 'visibility' }}</mat-icon>
-        </button>
-        <mat-error>Le mot de passe est obligatoire.</mat-error>
-      </mat-form-field>
-
-      <button mat-flat-button type="submit" class="submit-button" [disabled]="loading()">
-        @if (loading()) {
-          <mat-progress-spinner mode="indeterminate" diameter="20" aria-label="Connexion en cours" />
-        } @else {
-          Se connecter
+    <div class="brand-pitch">
+      <p class="brand-tagline">La gestion de stock pensée pour l'atelier.</p>
+      <ul class="brand-points">
+        @for (point of keyPoints; track point.icon) {
+          <li>
+            <div class="point-icon" aria-hidden="true">
+              <mat-icon>{{ point.icon }}</mat-icon>
+            </div>
+            <span>
+              <strong>{{ point.title }}</strong>
+              <span class="point-text">{{ point.text }}</span>
+            </span>
+          </li>
         }
-      </button>
-    </form>
-
-    <aside class="demo-accounts" aria-label="Comptes de démonstration">
-      <h2>Comptes de démonstration</h2>
-      <ul>
-        <li><strong>magasinier</strong> / magasinier123</li>
-        <li><strong>responsable</strong> / responsable123</li>
       </ul>
-    </aside>
+    </div>
+
+    <p class="brand-footer">Stocks, prévisions et commandes fournisseurs au même endroit.</p>
+  </section>
+
+  <section class="form-panel">
+    <div class="form-card">
+      <!-- Logo répété ici pour le petit écran, où le volet d'identité est masqué. -->
+      <app-logo class="compact-logo" />
+
+      <header class="form-header">
+        <h1 class="page-title">Connexion</h1>
+        <p class="page-subtitle">Connectez-vous pour gérer vos stocks et vos commandes.</p>
+      </header>
+
+      <form [formGroup]="form" (ngSubmit)="submit()" class="form-column" novalidate>
+        @if (errorMessage(); as message) {
+          <div class="error-banner" role="alert">
+            <mat-icon aria-hidden="true">error_outline</mat-icon>
+            <span>{{ message }}</span>
+          </div>
+        }
+
+        <mat-form-field>
+          <mat-label>Nom d'utilisateur</mat-label>
+          <input matInput formControlName="username" autocomplete="username" />
+          <mat-error>Le nom d'utilisateur est obligatoire.</mat-error>
+        </mat-form-field>
+
+        <mat-form-field>
+          <mat-label>Mot de passe</mat-label>
+          <input
+            matInput
+            formControlName="password"
+            autocomplete="current-password"
+            [type]="passwordVisible() ? 'text' : 'password'"
+          />
+          <button
+            mat-icon-button
+            matSuffix
+            type="button"
+            [attr.aria-label]="
+              passwordVisible() ? 'Masquer le mot de passe' : 'Afficher le mot de passe'
+            "
+            (click)="togglePasswordVisibility()"
+          >
+            <mat-icon>{{ passwordVisible() ? 'visibility_off' : 'visibility' }}</mat-icon>
+          </button>
+          <mat-error>Le mot de passe est obligatoire.</mat-error>
+        </mat-form-field>
+
+        <button mat-flat-button type="submit" class="submit-button" [disabled]="loading()">
+          @if (loading()) {
+            <mat-progress-spinner
+              mode="indeterminate"
+              diameter="20"
+              aria-label="Connexion en cours"
+            />
+          } @else {
+            Se connecter
+          }
+        </button>
+      </form>
+
+      <aside class="demo-accounts" aria-label="Comptes de démonstration">
+        <p class="demo-title">
+          <mat-icon aria-hidden="true">info_outline</mat-icon>
+          Comptes de démonstration
+        </p>
+        <dl>
+          <div>
+            <dt>Magasinier</dt>
+            <dd><code>magasinier</code> / <code>magasinier123</code></dd>
+          </div>
+          <div>
+            <dt>Responsable</dt>
+            <dd><code>responsable</code> / <code>responsable123</code></dd>
+          </div>
+        </dl>
+      </aside>
+    </div>
   </section>
 </main>

@@ -1,0 +1,152 @@
+/* Cartes : surface blanche bordée (blocs du tableau de bord, informations d'un bon, aide)
+   et indicateurs chiffrés (tableau de bord, prévisions). */
+@use 'breakpoints' as bp;
+@use 'icons';
+
+.card {
+  background: var(--app-surface);
+  border: 1px solid var(--app-border);
+  border-radius: var(--app-radius-md);
+  box-shadow: var(--app-shadow-sm);
+}
+
+.card-body {
+  padding: var(--app-space-4);
+}
+
+/* --- Indicateurs chiffrés ---
+   Tuiles sur une ligne, qui passent à la ligne sur un écran étroit. L'icône est posée dans une pastille
+   colorée selon l'urgence (variantes ci-dessous) ; sans variante (valeur à 0), tout reste neutre. */
+.counters {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(10.5rem, 1fr));
+  gap: var(--app-space-4);
+  margin: 0 0 var(--app-space-6);
+  padding: 0;
+  list-style: none;
+}
+
+/* Les six indicateurs du tableau de bord : sur une ligne si la place le permet, sinon deux lignes
+   de trois (une grille « auto-fit » laisserait une tuile seule sur la dernière ligne). */
+.counters--six {
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+}
+
+@include bp.below(bp.$six-counters) {
+  .counters--six {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@include bp.below(bp.$phone) {
+  .counters--six {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* Alignés en haut : les valeurs restent sur la même ligne même quand un libellé passe sur deux lignes. */
+.counter {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--app-space-2);
+  height: 100%;
+  padding: var(--app-space-4) var(--app-space-3) var(--app-space-4) var(--app-space-4);
+  box-sizing: border-box;
+  background: var(--app-surface);
+  border: 1px solid var(--app-border);
+  border-radius: var(--app-radius-md);
+  box-shadow: var(--app-shadow-sm);
+  color: inherit;
+  transition:
+    border-color var(--app-transition),
+    box-shadow var(--app-transition);
+}
+
+/* Indicateur cliquable : toute la tuile mène à l'écran où traiter ce qu'elle compte. */
+a.counter:hover {
+  border-color: var(--app-border-strong);
+  box-shadow: var(--app-shadow-md);
+  text-decoration: none;
+}
+
+.counter-icon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  border-radius: var(--app-radius-md);
+  background: var(--app-surface-hover);
+  color: var(--app-text-secondary);
+
+  .mat-icon {
+    @include icons.size(var(--app-icon-md));
+  }
+}
+
+.counter-body {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.counter-value {
+  font-size: var(--app-text-2xl);
+  font-weight: var(--app-weight-semibold);
+  line-height: 1.15;
+  font-variant-numeric: tabular-nums;
+  color: var(--app-text);
+}
+
+.counter-label {
+  font-size: var(--app-text-sm);
+  line-height: 1.3;
+  color: var(--app-text-secondary);
+}
+
+.counter--error-strong {
+  .counter-icon {
+    background: var(--app-error);
+    color: var(--app-surface);
+  }
+
+  .counter-value {
+    color: var(--app-error);
+  }
+}
+
+.counter--error .counter-icon {
+  background: var(--app-error-soft);
+  color: var(--app-error);
+}
+
+.counter--warning .counter-icon {
+  background: var(--app-warning-soft);
+  color: var(--app-warning);
+}
+
+.counter--primary .counter-icon {
+  background: var(--app-info-soft);
+  color: var(--app-info);
+}
+
+/* --- Liste « intitulé : valeur » sur plusieurs colonnes (informations d'un bon) --- */
+.info-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
+  gap: var(--app-space-4) var(--app-space-6);
+  margin: 0;
+  padding: var(--app-space-4) var(--app-space-5);
+
+  dt {
+    margin-bottom: var(--app-space-1);
+    font-size: var(--app-text-xs);
+    font-weight: var(--app-weight-semibold);
+    letter-spacing: 0.02em;
+    color: var(--app-text-secondary);
+  }
+
+  dd {
+    margin: 0;
+  }
+}

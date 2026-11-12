@@ -1,35 +1,50 @@
-<div class="page-header">
-  <h1 class="page-title">Prévisions de rupture</h1>
+<app-page-header
+  heading="Prévisions de rupture"
+  subtitle="Date de rupture estimée de chaque produit, d'après la consommation des 30 derniers jours."
+>
   <!-- Suite logique d'une prévision : la page des bons génère les propositions à partir de ces mêmes calculs. -->
   <a mat-stroked-button routerLink="/orders">
     <mat-icon>receipt_long</mat-icon>
     Préparer les bons de commande
   </a>
-</div>
+</app-page-header>
 
 <!-- Synthèse calculée sur tous les produits, quel que soit le filtre du tableau.
-     Masquée tant que les données ne sont pas là : des zéros laisseraient croire que tout va bien. -->
-@if (!loading() && !loadError()) {
-  @let total = counters();
-  <ul class="counters" aria-label="Synthèse des prévisions">
-    <li class="counter counter--error-strong">
-      <span class="counter-value">{{ total.outOfStock }}</span>
+     Tant que les données ne sont pas là, les valeurs sont remplacées par « — » : des zéros laisseraient
+     croire que tout va bien, et garder les tuiles évite que la page saute à l'arrivée des données.
+     Un compteur n'est coloré que s'il compte quelque chose, comme sur le tableau de bord. -->
+@let ready = !loading() && !loadError();
+@let total = counters();
+<ul class="counters" aria-label="Synthèse des prévisions">
+  <li class="counter" [class.counter--error-strong]="ready && total.outOfStock > 0">
+    <div class="counter-icon" aria-hidden="true"><mat-icon>block</mat-icon></div>
+    <span class="counter-body">
+      <span class="counter-value">{{ ready ? total.outOfStock : '—' }}</span>
       <span class="counter-label">En rupture</span>
-    </li>
-    <li class="counter counter--error">
-      <span class="counter-value">{{ total.critical }}</span>
+    </span>
+  </li>
+  <li class="counter" [class.counter--error]="ready && total.critical > 0">
+    <div class="counter-icon" aria-hidden="true"><mat-icon>warning</mat-icon></div>
+    <span class="counter-body">
+      <span class="counter-value">{{ ready ? total.critical : '—' }}</span>
       <span class="counter-label">Critiques</span>
-    </li>
-    <li class="counter counter--warning">
-      <span class="counter-value">{{ total.toOrder }}</span>
+    </span>
+  </li>
+  <li class="counter" [class.counter--warning]="ready && total.toOrder > 0">
+    <div class="counter-icon" aria-hidden="true"><mat-icon>add_shopping_cart</mat-icon></div>
+    <span class="counter-body">
+      <span class="counter-value">{{ ready ? total.toOrder : '—' }}</span>
       <span class="counter-label">À commander</span>
-    </li>
-    <li class="counter">
-      <span class="counter-value">{{ total.unusual }}</span>
+    </span>
+  </li>
+  <li class="counter" [class.counter--warning]="ready && total.unusual > 0">
+    <div class="counter-icon" aria-hidden="true"><mat-icon>trending_up</mat-icon></div>
+    <span class="counter-body">
+      <span class="counter-value">{{ ready ? total.unusual : '—' }}</span>
       <span class="counter-label">Hausses inhabituelles</span>
-    </li>
-  </ul>
-}
+    </span>
+  </li>
+</ul>
 
 <mat-expansion-panel class="help-panel">
   <mat-expansion-panel-header>
@@ -40,139 +55,159 @@
   </mat-expansion-panel-header>
 
   <dl class="help-list">
-    <dt>Consommation moyenne par jour</dt>
-    <dd>Sorties de stock des 30 derniers jours ÷ 30.</dd>
-    <dt>Rupture estimée</dt>
-    <dd>
-      Aujourd'hui + stock actuel ÷ consommation moyenne, ce nombre de jours étant arrondi au jour
-      inférieur pour obtenir la date. Un produit en stock qui n'est pas sorti du stock depuis 30
-      jours n'a pas de date de rupture.
-    </dd>
-    <dt>Hausse inhabituelle</dt>
-    <dd>
-      Consommation par jour des 7 derniers jours (sorties ÷ 7) supérieure à 1,5 × la consommation
-      moyenne par jour.
-    </dd>
-    <dt>Statuts</dt>
-    <dd>
-      <ul>
-        <li><strong>En rupture</strong> : le stock est à 0.</li>
-        <li>
-          <strong>Critique</strong> : la rupture arrivera avant la livraison la plus rapide possible
-          (moins de jours que le délai du fournisseur).
-        </li>
-        <li>
-          <strong>À commander</strong> : le stock est au seuil minimum ou en dessous, ou la rupture
-          est prévue au plus tard dans délai du fournisseur + 7 jours.
-        </li>
-        <li><strong>OK</strong> : aucune action nécessaire pour le moment.</li>
-      </ul>
-    </dd>
+    <div>
+      <dt>Consommation moyenne par jour</dt>
+      <dd>Sorties de stock des 30 derniers jours ÷ 30.</dd>
+    </div>
+    <div>
+      <dt>Rupture estimée</dt>
+      <dd>
+        Aujourd'hui + stock actuel ÷ consommation moyenne, ce nombre de jours étant arrondi au jour
+        inférieur pour obtenir la date. Un produit en stock qui n'est pas sorti du stock depuis 30
+        jours n'a pas de date de rupture.
+      </dd>
+    </div>
+    <div>
+      <dt>Hausse inhabituelle</dt>
+      <dd>
+        Consommation par jour des 7 derniers jours (sorties ÷ 7) supérieure à 1,5 × la consommation
+        moyenne par jour.
+      </dd>
+    </div>
+    <div>
+      <dt>Statuts</dt>
+      <dd>
+        <ul>
+          <li><strong>En rupture</strong> : le stock est à 0.</li>
+          <li>
+            <strong>Critique</strong> : la rupture arrivera avant la livraison la plus rapide
+            possible (moins de jours que le délai du fournisseur).
+          </li>
+          <li>
+            <strong>À commander</strong> : le stock est au seuil minimum ou en dessous, ou la
+            rupture est prévue au plus tard dans délai du fournisseur + 7 jours.
+          </li>
+          <li><strong>OK</strong> : aucune action nécessaire pour le moment.</li>
+        </ul>
+      </dd>
+    </div>
   </dl>
 </mat-expansion-panel>
 
-<div class="filters">
-  <mat-button-toggle-group
-    [value]="scope()"
-    (change)="scope.set($event.value)"
-    aria-label="Produits affichés"
-    hideSingleSelectionIndicator
-  >
-    <mat-button-toggle value="TO_PROCESS">À traiter</mat-button-toggle>
-    <mat-button-toggle value="ALL">Tous</mat-button-toggle>
-  </mat-button-toggle-group>
-</div>
-
 <div class="table-card">
-  @if (loading()) {
-    <mat-progress-bar mode="indeterminate" aria-label="Chargement des prévisions" />
+  <!-- Tableau vide : c'est la ligne « Chargement… » qui l'annonce ; la barre ne sert qu'à un rechargement. -->
+  @if (loading() && visibleForecasts().length > 0) {
+    <mat-progress-bar
+      class="table-progress"
+      mode="indeterminate"
+      aria-label="Chargement des prévisions"
+    />
   }
 
-  <table mat-table [dataSource]="visibleForecasts()">
-    <ng-container matColumnDef="product">
-      <th mat-header-cell *matHeaderCellDef>Produit</th>
-      <td mat-cell *matCellDef="let forecast">
-        <span class="sku">{{ forecast.sku }}</span>
-        {{ forecast.name }}
-      </td>
-    </ng-container>
+  <div class="table-toolbar">
+    <mat-button-toggle-group
+      [value]="scope()"
+      (change)="scope.set($event.value)"
+      aria-label="Produits affichés"
+      hideSingleSelectionIndicator
+    >
+      <mat-button-toggle value="TO_PROCESS">À traiter</mat-button-toggle>
+      <mat-button-toggle value="ALL">Tous les produits</mat-button-toggle>
+    </mat-button-toggle-group>
+    @if (ready) {
+      <span class="toolbar-count">{{ visibleForecasts().length }} produit(s)</span>
+    }
+  </div>
 
-    <ng-container matColumnDef="supplier">
-      <th mat-header-cell *matHeaderCellDef>Fournisseur</th>
-      <td mat-cell *matCellDef="let forecast">
-        {{ forecast.supplierName }}
-        <div class="detail">Délai : {{ forecast.leadTimeDays }} j</div>
-      </td>
-    </ng-container>
+  <div class="table-scroll">
+    <table mat-table [dataSource]="visibleForecasts()">
+      <ng-container matColumnDef="product">
+        <th mat-header-cell *matHeaderCellDef class="col-grow">Produit</th>
+        <td mat-cell *matCellDef="let forecast" class="col-grow product-cell">
+          <span class="cell-title">{{ forecast.name }}</span>
+          <span class="sku">{{ forecast.sku }}</span>
+        </td>
+      </ng-container>
 
-    <ng-container matColumnDef="stock">
-      <th mat-header-cell *matHeaderCellDef class="number-column">Stock actuel</th>
-      <td mat-cell *matCellDef="let forecast" class="number-column nowrap">
-        {{ forecast.currentStock | number }} {{ forecast.unit }}
-        <div class="detail">Seuil : {{ forecast.minThreshold | number }}</div>
-      </td>
-    </ng-container>
+      <ng-container matColumnDef="supplier">
+        <th mat-header-cell *matHeaderCellDef>Fournisseur</th>
+        <td mat-cell *matCellDef="let forecast" class="col-fit">
+          {{ forecast.supplierName }}
+          <div class="detail">Délai : {{ forecast.leadTimeDays }} j</div>
+        </td>
+      </ng-container>
 
-    <ng-container matColumnDef="consumption">
-      <th mat-header-cell *matHeaderCellDef class="number-column">Consommation / jour</th>
-      <td mat-cell *matCellDef="let forecast" class="number-column nowrap">
-        @if (forecast.unusualConsumption) {
-          <!-- Focusable pour que l'infobulle soit aussi accessible au clavier -->
-          @let unusualHint =
-            'Hausse inhabituelle : ' +
-            (forecast.recentDailyConsumption | number: '1.0-2') +
-            ' ' +
-            forecast.unit +
-            ' par jour sur les 7 derniers jours, contre ' +
-            (forecast.averageDailyConsumption | number: '1.0-2') +
-            ' en moyenne sur 30 jours';
-          <mat-icon
-            class="trend-icon"
-            role="img"
-            tabindex="0"
-            [attr.aria-label]="unusualHint"
-            [matTooltip]="unusualHint"
-          >
-            trending_up
-          </mat-icon>
-        }
-        {{ forecast.averageDailyConsumption | number: '1.0-2' }} {{ forecast.unit }}
-      </td>
-    </ng-container>
+      <ng-container matColumnDef="stock">
+        <th mat-header-cell *matHeaderCellDef class="number-column">Stock actuel</th>
+        <td mat-cell *matCellDef="let forecast" class="number-column">
+          {{ forecast.currentStock | number }} <span class="unit">{{ forecast.unit }}</span>
+          <div class="detail">Seuil : {{ forecast.minThreshold | number }}</div>
+        </td>
+      </ng-container>
 
-    <ng-container matColumnDef="stockout">
-      <th mat-header-cell *matHeaderCellDef>Rupture estimée</th>
-      <td mat-cell *matCellDef="let forecast" class="nowrap">
-        <app-stockout-estimate [forecast]="forecast" />
-      </td>
-    </ng-container>
+      <ng-container matColumnDef="consumption">
+        <th mat-header-cell *matHeaderCellDef class="number-column">Consommation / jour</th>
+        <td mat-cell *matCellDef="let forecast" class="number-column">
+          @if (forecast.unusualConsumption) {
+            <!-- Focusable pour que l'infobulle soit aussi accessible au clavier -->
+            @let unusualHint =
+              'Hausse inhabituelle : ' +
+              (forecast.recentDailyConsumption | number: '1.0-2') +
+              ' ' +
+              forecast.unit +
+              ' par jour sur les 7 derniers jours, contre ' +
+              (forecast.averageDailyConsumption | number: '1.0-2') +
+              ' en moyenne sur 30 jours';
+            <mat-icon
+              class="trend-icon"
+              role="img"
+              tabindex="0"
+              [attr.aria-label]="unusualHint"
+              [matTooltip]="unusualHint"
+            >
+              trending_up
+            </mat-icon>
+          }
+          {{ forecast.averageDailyConsumption | number: '1.0-2' }}
+          <span class="unit">{{ forecast.unit }}</span>
+        </td>
+      </ng-container>
 
-    <ng-container matColumnDef="status">
-      <th mat-header-cell *matHeaderCellDef>Statut</th>
-      <td mat-cell *matCellDef="let forecast">
-        <span [class]="'badge ' + statusBadgeClass(forecast.status)">
-          {{ statusLabel(forecast.status) }}
-        </span>
-      </td>
-    </ng-container>
+      <ng-container matColumnDef="stockout">
+        <th mat-header-cell *matHeaderCellDef>Rupture estimée</th>
+        <td mat-cell *matCellDef="let forecast" class="nowrap">
+          <app-stockout-estimate [forecast]="forecast" />
+        </td>
+      </ng-container>
 
-    <tr mat-header-row *matHeaderRowDef="columns"></tr>
-    <tr mat-row *matRowDef="let row; columns: columns"></tr>
-    <tr class="mat-mdc-row" *matNoDataRow>
-      <td class="mat-mdc-cell empty-row" [attr.colspan]="columns.length">
-        @if (loading()) {
-          Chargement…
-        } @else if (loadError(); as message) {
-          <div class="load-error" role="alert">
-            <span>{{ message }}</span>
-            <button mat-button type="button" (click)="loadForecasts()">Réessayer</button>
-          </div>
-        } @else if (scope() === 'TO_PROCESS') {
-          Aucun produit à traiter : tous les stocks sont suffisants.
-        } @else {
-          Aucun produit pour le moment.
-        }
-      </td>
-    </tr>
-  </table>
+      <ng-container matColumnDef="status">
+        <th mat-header-cell *matHeaderCellDef>Statut</th>
+        <td mat-cell *matCellDef="let forecast">
+          <span [class]="'badge ' + statusBadgeClass(forecast.status)">
+            {{ statusLabel(forecast.status) }}
+          </span>
+        </td>
+      </ng-container>
+
+      <tr mat-header-row *matHeaderRowDef="columns"></tr>
+      <tr mat-row *matRowDef="let row; columns: columns"></tr>
+      <tr class="mat-mdc-row no-data-row" *matNoDataRow>
+        <td class="mat-mdc-cell empty-row" [attr.colspan]="columns.length">
+          @if (loading()) {
+            <app-loading-state label="Calcul des prévisions…" />
+          } @else if (loadError(); as message) {
+            <app-error-state [message]="message" (retry)="loadForecasts()" />
+          } @else if (scope() === 'TO_PROCESS') {
+            <app-empty-state
+              icon="check_circle"
+              tone="success"
+              message="Aucun produit à traiter : tous les stocks sont suffisants."
+            />
+          } @else {
+            <app-empty-state icon="category" message="Aucun produit pour le moment." />
+          }
+        </td>
+      </tr>
+    </table>
+  </div>
 </div>

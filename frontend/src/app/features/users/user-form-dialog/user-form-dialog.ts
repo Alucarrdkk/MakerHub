@@ -68,12 +68,24 @@ export class UserFormDialog {
   readonly form = inject(NonNullableFormBuilder).group({
     username: [
       { value: this.editedUser?.username ?? '', disabled: this.isEditMode },
-      [notBlank, Validators.minLength(USERNAME_MIN), Validators.maxLength(USERNAME_MAX)],
+      [
+        Validators.required,
+        notBlank,
+        Validators.minLength(USERNAME_MIN),
+        Validators.maxLength(USERNAME_MAX),
+      ],
     ],
     // En création le mot de passe est obligatoire ; en modification, vide signifie « inchangé ».
     password: ['', this.passwordValidators()],
-    fullName: [this.editedUser?.fullName ?? '', [notBlank, Validators.maxLength(FULL_NAME_MAX)]],
-    role: [{ value: this.editedUser?.role ?? ('MAGASINIER' as Role), disabled: this.isOwnAccount }],
+    fullName: [
+      this.editedUser?.fullName ?? '',
+      [Validators.required, notBlank, Validators.maxLength(FULL_NAME_MAX)],
+    ],
+    // Toujours renseigné (valeur par défaut) ; Validators.required le signale comme obligatoire.
+    role: [
+      { value: this.editedUser?.role ?? ('MAGASINIER' as Role), disabled: this.isOwnAccount },
+      Validators.required,
+    ],
   });
 
   save(): void {
@@ -115,6 +127,7 @@ export class UserFormDialog {
 
   private passwordValidators() {
     const lengthRules = [Validators.minLength(PASSWORD_MIN), Validators.maxLength(PASSWORD_MAX)];
-    return this.isEditMode ? lengthRules : [notBlank, ...lengthRules];
+    // Validators.required en plus de notBlank : il affiche l'astérisque « obligatoire » (voir notBlank).
+    return this.isEditMode ? lengthRules : [Validators.required, notBlank, ...lengthRules];
   }
 }

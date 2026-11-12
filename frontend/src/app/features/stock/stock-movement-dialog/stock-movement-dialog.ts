@@ -14,7 +14,12 @@ import {
 import { MatButtonModule } from '@angular/material/button';
 import { MatButtonToggleModule } from '@angular/material/button-toggle';
 import { ErrorStateMatcher } from '@angular/material/core';
-import { MAT_DIALOG_DATA, MatDialog, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
+import {
+  MAT_DIALOG_DATA,
+  MatDialog,
+  MatDialogModule,
+  MatDialogRef,
+} from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
@@ -62,7 +67,9 @@ export function stockAvailable(form: AbstractControl): ValidationErrors | null {
   if (!product || type !== 'OUT' || typeof quantity !== 'number') {
     return null;
   }
-  return quantity > product.currentStock ? { insufficientStock: { available: product.currentStock } } : null;
+  return quantity > product.currentStock
+    ? { insufficientStock: { available: product.currentStock } }
+    : null;
 }
 
 /**
@@ -129,7 +136,8 @@ export function stockMovementSavedMessage(movement: StockMovement): string {
 export class StockMovementDialog {
   private readonly stockMovementService = inject(StockMovementService);
   private readonly productService = inject(ProductService);
-  private readonly dialogRef = inject<MatDialogRef<StockMovementDialog, StockMovement>>(MatDialogRef);
+  private readonly dialogRef =
+    inject<MatDialogRef<StockMovementDialog, StockMovement>>(MatDialogRef);
   private readonly data = inject<StockMovementDialogData>(MAT_DIALOG_DATA);
 
   readonly limits = { QUANTITY_MIN, QUANTITY_MAX, REASON_MAX };
@@ -142,7 +150,11 @@ export class StockMovementDialog {
   private readonly formBuilder = inject(NonNullableFormBuilder);
   readonly form = this.formBuilder.group(
     {
-      product: this.formBuilder.control<ProductPickerValue>(this.data.product ?? null, productSelected),
+      // Validators.required affiche l'astérisque ; productSelected exige en plus un produit de la liste.
+      product: this.formBuilder.control<ProductPickerValue>(this.data.product ?? null, [
+        Validators.required,
+        productSelected,
+      ]),
       // Sortie par défaut : les entrées viendront surtout des réceptions de commandes.
       type: this.formBuilder.control<StockMovementType>(this.data.type ?? 'OUT'),
       quantity: this.formBuilder.control<number | null>(null, [
@@ -157,7 +169,9 @@ export class StockMovementDialog {
   );
 
   /** Valeur du formulaire sous forme de signal, pour calculer l'aperçu sans abonnement manuel. */
-  private readonly formValue = toSignal(this.form.valueChanges, { initialValue: this.form.getRawValue() });
+  private readonly formValue = toSignal(this.form.valueChanges, {
+    initialValue: this.form.getRawValue(),
+  });
 
   readonly selectedProduct = computed(() => asProduct(this.formValue().product ?? null));
 

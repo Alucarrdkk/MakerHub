@@ -1,42 +1,28 @@
-<div class="page-header">
-  <div>
-    <h1 class="page-title">Bonjour {{ user()?.fullName }}</h1>
-    <p class="subtitle muted">
-      {{ today | date: 'fullDate' }} — l'essentiel de vos stocks et de vos commandes.
-    </p>
-  </div>
+<app-page-header
+  [heading]="'Bonjour ' + (user()?.fullName ?? '')"
+  [subtitle]="(today | date: 'fullDate') + ' — l\'essentiel de vos stocks et de vos commandes.'"
+>
   <button mat-stroked-button type="button" [disabled]="loading()" (click)="load()">
     <mat-icon>refresh</mat-icon>
-    Actualiser
+    {{ loading() && overview() ? 'Actualisation…' : 'Actualiser' }}
   </button>
-</div>
-
-@if (loading()) {
-  <mat-progress-bar
-    class="loading-bar"
-    mode="indeterminate"
-    aria-label="Chargement du tableau de bord"
-  />
-}
+</app-page-header>
 
 @if (loadError(); as message) {
-  <div class="load-error panel" role="alert">
-    <span>{{ message }}</span>
-    <button mat-button type="button" (click)="load()">Réessayer</button>
-  </div>
-}
-
-<!-- Rien n'est affiché avant la réponse : des compteurs à zéro laisseraient croire que tout va bien. -->
-@if (overview(); as data) {
-  <ul class="counters" aria-label="Indicateurs du jour">
+  <app-error-state class="card" [message]="message" (retry)="load()" />
+} @else if (overview(); as data) {
+  <!-- Rien n'est affiché avant la réponse : des compteurs à zéro laisseraient croire que tout va bien. -->
+  <ul class="counters counters--six" aria-label="Indicateurs du jour">
     @for (card of counterCards; track card.key) {
       @let value = data.counters[card.key];
       <li>
-        <a [class]="'counter counter-link ' + counterClass(card, value)" [routerLink]="card.route">
-          <span class="counter-value">{{ value }}</span>
-          <span class="counter-label">
-            <mat-icon class="counter-icon" aria-hidden="true">{{ card.icon }}</mat-icon>
-            {{ card.label }}
+        <a [class]="'counter ' + counterClass(card, value)" [routerLink]="card.route">
+          <div class="counter-icon" aria-hidden="true">
+            <mat-icon>{{ card.icon }}</mat-icon>
+          </div>
+          <span class="counter-body">
+            <span class="counter-value">{{ value }}</span>
+            <span class="counter-label">{{ card.label }}</span>
           </span>
         </a>
       </li>
@@ -44,71 +30,84 @@
   </ul>
 
   <div class="panels">
-    <section class="panel" aria-labelledby="to-process-title">
-      <div class="panel-header">
-        <h2 id="to-process-title" class="panel-title">Produits à traiter</h2>
-        <a mat-button routerLink="/forecasts">Voir toutes les prévisions</a>
+    <section class="card" aria-labelledby="to-process-title">
+      <div class="card-header">
+        <h2 id="to-process-title" class="card-title">Produits à traiter</h2>
+        <!-- Libellé court pour tenir dans l'en-tête de la carte ; le complément masqué visuellement
+             donne la destination au lecteur d'écran, sans contredire le texte visible. -->
+        <a mat-button routerLink="/forecasts">
+          Tout voir<span class="visually-hidden"> les prévisions</span>
+          <mat-icon iconPositionEnd>arrow_forward</mat-icon>
+        </a>
       </div>
       @if (data.criticalProducts.length === 0) {
-        <p class="panel-empty">
-          <mat-icon class="ok-icon" aria-hidden="true">check_circle</mat-icon>
-          Aucun produit à traiter : tous les stocks sont suffisants.
-        </p>
+        <app-empty-state
+          icon="check_circle"
+          tone="success"
+          message="Aucun produit à traiter : tous les stocks sont suffisants."
+        />
       } @else {
-        <table class="panel-table">
-          <thead>
-            <tr>
-              <th>Produit</th>
-              <th class="number-column">Stock / seuil</th>
-              <th>Rupture estimée</th>
-              <th>Statut</th>
-            </tr>
-          </thead>
-          <tbody>
-            @for (forecast of data.criticalProducts; track forecast.productId) {
+        <div class="table-scroll">
+          <table class="simple-table">
+            <thead>
               <tr>
-                <td>
-                  <span class="sku">{{ forecast.sku }}</span>
-                  {{ forecast.name }}
-                </td>
-                <td class="number-column nowrap">
-                  {{ forecast.currentStock | number }} / {{ forecast.minThreshold | number }}
-                  {{ forecast.unit }}
-                </td>
-                <td class="nowrap"><app-stockout-estimate [forecast]="forecast" /></td>
-                <td>
-                  <span [class]="'badge ' + forecastStatusBadge(forecast.status)">
-                    {{ forecastStatusLabel(forecast.status) }}
-                  </span>
-                </td>
+                <th scope="col">Produit</th>
+                <th scope="col" class="number-column">Stock / seuil</th>
+                <th scope="col">Rupture estimée</th>
+                <th scope="col">Statut</th>
               </tr>
-            }
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              @for (forecast of data.criticalProducts; track forecast.productId) {
+                <tr>
+                  <td class="product-cell">
+                    <span class="cell-title">{{ forecast.name }}</span>
+                    <span class="sku">{{ forecast.sku }}</span>
+                  </td>
+                  <td class="number-column">
+                    {{ forecast.currentStock | number }} / {{ forecast.minThreshold | number }}
+                    <span class="muted">{{ forecast.unit }}</span>
+                  </td>
+                  <td class="nowrap"><app-stockout-estimate [forecast]="forecast" /></td>
+                  <td>
+                    <span [class]="'badge ' + forecastStatusBadge(forecast.status)">
+                      {{ forecastStatusLabel(forecast.status) }}
+                    </span>
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
       }
     </section>
 
     <div class="side-column">
       <!-- Mis en évidence seulement s'il y a des retards ; sinon, un message rassurant suffit. -->
       <section
-        class="panel"
-        [class.panel--alert]="data.lateDeliveries.length > 0"
+        class="card"
+        [class.card--alert]="data.lateDeliveries.length > 0"
         aria-labelledby="late-title"
       >
-        <div class="panel-header">
-          <h2 id="late-title" class="panel-title">Livraisons en retard</h2>
+        <div class="card-header">
+          <h2 id="late-title" class="card-title">Livraisons en retard</h2>
         </div>
         @if (data.lateDeliveries.length === 0) {
-          <p class="panel-empty">
-            <mat-icon class="ok-icon" aria-hidden="true">check_circle</mat-icon>
-            Aucune livraison en retard.
-          </p>
+          <app-empty-state
+            class="card-body"
+            icon="check_circle"
+            tone="success"
+            [compact]="true"
+            message="Aucune livraison en retard."
+          />
         } @else {
           <ul class="order-list">
             @for (order of data.lateDeliveries; track order.id) {
               <li>
                 <div class="order-main">
-                  <a class="sku" [routerLink]="['/orders', order.id]">{{ order.reference }}</a>
+                  <a class="order-reference" [routerLink]="['/orders', order.id]">{{
+                    order.reference
+                  }}</a>
                   <span class="badge badge--error-strong">{{ lateLabel(order) }}</span>
                 </div>
                 <div class="detail">
@@ -121,19 +120,29 @@
         }
       </section>
 
-      <section class="panel" aria-labelledby="orders-title">
-        <div class="panel-header">
-          <h2 id="orders-title" class="panel-title">Commandes en cours</h2>
-          <a mat-button routerLink="/orders">Voir tous les bons</a>
+      <section class="card" aria-labelledby="orders-title">
+        <div class="card-header">
+          <h2 id="orders-title" class="card-title">Commandes en cours</h2>
+          <a mat-button routerLink="/orders">
+            Tout voir<span class="visually-hidden"> les bons de commande</span>
+            <mat-icon iconPositionEnd>arrow_forward</mat-icon>
+          </a>
         </div>
         @if (visibleOrders().length === 0) {
-          <p class="panel-empty muted">Aucune commande en attente de livraison.</p>
+          <app-empty-state
+            class="card-body"
+            icon="local_shipping"
+            [compact]="true"
+            message="Aucune commande en attente de livraison."
+          />
         } @else {
           <ul class="order-list">
             @for (order of visibleOrders(); track order.id) {
               <li>
                 <div class="order-main">
-                  <a class="sku" [routerLink]="['/orders', order.id]">{{ order.reference }}</a>
+                  <a class="order-reference" [routerLink]="['/orders', order.id]">{{
+                    order.reference
+                  }}</a>
                   <span [class]="'badge ' + orderStatusBadge(order.status)">{{
                     orderStatusLabel(order.status)
                   }}</span>
@@ -149,10 +158,12 @@
             }
           </ul>
           @if (hiddenOrderCount() > 0) {
-            <p class="more muted">Et {{ hiddenOrderCount() }} autre(s) bon(s) en cours.</p>
+            <p class="more detail">Et {{ hiddenOrderCount() }} autre(s) bon(s) en cours.</p>
           }
         }
       </section>
     </div>
   </div>
+} @else if (loading()) {
+  <app-loading-state class="card" label="Chargement du tableau de bord…" />
 }

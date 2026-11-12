@@ -9,6 +9,7 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { MatTableModule } from '@angular/material/table';
+import { MatTooltipModule } from '@angular/material/tooltip';
 import {
   catchError,
   combineLatest,
@@ -22,12 +23,23 @@ import {
   tap,
 } from 'rxjs';
 
-import { ConfirmDialog, ConfirmDialogData } from '../../shared/components/confirm-dialog/confirm-dialog';
+import {
+  ConfirmDialog,
+  ConfirmDialogData,
+} from '../../shared/components/confirm-dialog/confirm-dialog';
+import { PageHeader } from '../../shared/components/page-header/page-header';
+import { EmptyState, ErrorState, LoadingState } from '../../shared/components/states/states';
 import { getErrorMessage } from '../../shared/models/api-error';
 import { Product } from '../../shared/models/product';
 import { ToastService } from '../../shared/services/toast.service';
-import { openStockMovementDialog, stockMovementSavedMessage } from '../stock/stock-movement-dialog/stock-movement-dialog';
-import { ProductFormDialog, ProductFormDialogData } from './product-form-dialog/product-form-dialog';
+import {
+  openStockMovementDialog,
+  stockMovementSavedMessage,
+} from '../stock/stock-movement-dialog/stock-movement-dialog';
+import {
+  ProductFormDialog,
+  ProductFormDialogData,
+} from './product-form-dialog/product-form-dialog';
 import { ProductService } from './product.service';
 
 /** Délai d'attente après la dernière frappe avant d'interroger le serveur. */
@@ -50,6 +62,11 @@ const SEARCH_DEBOUNCE_MS = 300;
     MatInputModule,
     MatProgressBarModule,
     MatTableModule,
+    MatTooltipModule,
+    EmptyState,
+    ErrorState,
+    LoadingState,
+    PageHeader,
   ],
   templateUrl: './products.html',
   styleUrl: './products.scss',
@@ -60,9 +77,8 @@ export class Products {
   private readonly dialog = inject(MatDialog);
   private readonly toast = inject(ToastService);
 
-  /** Ordre des colonnes affichées par mat-table. */
+  /** Ordre des colonnes affichées par mat-table (la référence est affichée sous le nom, dans la colonne « name »). */
   readonly columns = [
-    'sku',
     'name',
     'supplierName',
     'currentStock',

@@ -25,7 +25,8 @@ import { Forecast, stockoutDelayLabel } from '../../models/forecast';
   `,
   styles: `
     .stockout-now {
-      color: var(--mat-sys-error);
+      font-weight: var(--app-weight-semibold);
+      color: var(--app-error);
     }
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,

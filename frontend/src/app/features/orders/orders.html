@@ -1,110 +1,129 @@
-<div class="page-header">
-  <h1 class="page-title">Bons de commande</h1>
-  <div class="header-actions">
-    <button mat-stroked-button type="button" (click)="openCreate()">
-      <mat-icon>add</mat-icon>
-      Nouveau bon
-    </button>
-    <button mat-flat-button type="button" [disabled]="generating()" (click)="generateProposals()">
-      <mat-icon>auto_awesome</mat-icon>
-      {{ generating() ? 'Génération…' : 'Générer les propositions' }}
-    </button>
-  </div>
-</div>
-
-<div class="filters">
-  <mat-button-toggle-group
-    [value]="query().status"
-    (change)="filterByStatus($event.value)"
-    aria-label="Filtrer par statut"
-    hideSingleSelectionIndicator
-  >
-    @for (filter of statusFilters; track filter.value) {
-      <mat-button-toggle [value]="filter.value">{{ filter.label }}</mat-button-toggle>
-    }
-  </mat-button-toggle-group>
-</div>
+<app-page-header
+  heading="Bons de commande"
+  subtitle="Du brouillon à la réception : les commandes passées à vos fournisseurs."
+>
+  <button mat-stroked-button type="button" (click)="openCreate()">
+    <mat-icon>add</mat-icon>
+    Nouveau bon
+  </button>
+  <button mat-flat-button type="button" [disabled]="generating()" (click)="generateProposals()">
+    <mat-icon>auto_awesome</mat-icon>
+    {{ generating() ? 'Génération…' : 'Générer les propositions' }}
+  </button>
+</app-page-header>
 
 <div class="table-card">
-  @if (loading()) {
-    <mat-progress-bar mode="indeterminate" aria-label="Chargement des bons de commande" />
+  <!-- Tableau vide : c'est la ligne « Chargement… » qui l'annonce ; la barre ne sert qu'à un rechargement. -->
+  @if (loading() && orders().length > 0) {
+    <mat-progress-bar
+      class="table-progress"
+      mode="indeterminate"
+      aria-label="Chargement des bons de commande"
+    />
   }
 
-  <table mat-table [dataSource]="orders()">
-    <ng-container matColumnDef="reference">
-      <th mat-header-cell *matHeaderCellDef>Référence</th>
-      <!-- Un vrai lien, en plus du clic sur la ligne : accessible au clavier et ouvrable dans un onglet. -->
-      <td mat-cell *matCellDef="let order" class="nowrap">
-        <a class="sku" [routerLink]="['/orders', order.id]" (click)="$event.stopPropagation()">{{
-          order.reference
-        }}</a>
-      </td>
-    </ng-container>
+  <div class="table-toolbar">
+    <mat-button-toggle-group
+      [value]="query().status"
+      (change)="filterByStatus($event.value)"
+      aria-label="Filtrer par statut"
+      hideSingleSelectionIndicator
+    >
+      @for (filter of statusFilters; track filter.value) {
+        <mat-button-toggle [value]="filter.value">{{ filter.label }}</mat-button-toggle>
+      }
+    </mat-button-toggle-group>
+  </div>
 
-    <ng-container matColumnDef="supplierName">
-      <th mat-header-cell *matHeaderCellDef>Fournisseur</th>
-      <td mat-cell *matCellDef="let order">{{ order.supplierName }}</td>
-    </ng-container>
+  <div class="table-scroll">
+    <table mat-table [dataSource]="orders()">
+      <ng-container matColumnDef="reference">
+        <th mat-header-cell *matHeaderCellDef>Référence</th>
+        <!-- Un vrai lien, en plus du clic sur la ligne : accessible au clavier et ouvrable dans un onglet. -->
+        <td mat-cell *matCellDef="let order" class="nowrap">
+          <a
+            class="order-reference"
+            [routerLink]="['/orders', order.id]"
+            (click)="$event.stopPropagation()"
+            >{{ order.reference }}</a
+          >
+        </td>
+      </ng-container>
 
-    <ng-container matColumnDef="status">
-      <th mat-header-cell *matHeaderCellDef>Statut</th>
-      <td mat-cell *matCellDef="let order">
-        <span [class]="'badge ' + statusBadgeClass(order.status)">{{ statusLabel(order.status) }}</span>
-      </td>
-    </ng-container>
+      <ng-container matColumnDef="supplierName">
+        <th mat-header-cell *matHeaderCellDef class="col-grow">Fournisseur</th>
+        <td mat-cell *matCellDef="let order" class="col-grow">{{ order.supplierName }}</td>
+      </ng-container>
 
-    <ng-container matColumnDef="createdAt">
-      <th mat-header-cell *matHeaderCellDef>Créé le</th>
-      <td mat-cell *matCellDef="let order" class="nowrap">{{ order.createdAt | date: 'dd/MM/yyyy' }}</td>
-    </ng-container>
+      <ng-container matColumnDef="status">
+        <th mat-header-cell *matHeaderCellDef>Statut</th>
+        <td mat-cell *matCellDef="let order" class="nowrap">
+          <span [class]="'badge ' + statusBadgeClass(order.status)">{{
+            statusLabel(order.status)
+          }}</span>
+        </td>
+      </ng-container>
 
-    <ng-container matColumnDef="expectedDeliveryDate">
-      <th mat-header-cell *matHeaderCellDef>Livraison prévue</th>
-      <td mat-cell *matCellDef="let order" class="nowrap">
-        @if (order.expectedDeliveryDate; as date) {
-          {{ date | date: 'dd/MM/yyyy' }}
-        } @else {
-          <span class="muted">—</span>
-        }
-        @if (order.late) {
-          <span class="badge badge--error-strong late-badge">En retard</span>
-        }
-      </td>
-    </ng-container>
+      <ng-container matColumnDef="createdAt">
+        <th mat-header-cell *matHeaderCellDef>Créé le</th>
+        <td mat-cell *matCellDef="let order" class="nowrap muted">
+          {{ order.createdAt | date: 'dd/MM/yyyy' }}
+        </td>
+      </ng-container>
 
-    <ng-container matColumnDef="lineCount">
-      <th mat-header-cell *matHeaderCellDef class="number-column">Lignes</th>
-      <td mat-cell *matCellDef="let order" class="number-column">{{ order.lineCount }}</td>
-    </ng-container>
+      <ng-container matColumnDef="expectedDeliveryDate">
+        <th mat-header-cell *matHeaderCellDef>Livraison prévue</th>
+        <td mat-cell *matCellDef="let order" class="nowrap">
+          @if (order.expectedDeliveryDate; as date) {
+            <span [class.late-date]="order.late">{{ date | date: 'dd/MM/yyyy' }}</span>
+          } @else {
+            <span class="muted">—</span>
+          }
+          @if (order.late) {
+            <span class="badge badge--error-strong late-badge">En retard</span>
+          }
+        </td>
+      </ng-container>
 
-    <ng-container matColumnDef="totalAmount">
-      <th mat-header-cell *matHeaderCellDef class="number-column">Montant total</th>
-      <td mat-cell *matCellDef="let order" class="number-column nowrap">{{ order.totalAmount | currency }}</td>
-    </ng-container>
+      <ng-container matColumnDef="lineCount">
+        <th mat-header-cell *matHeaderCellDef class="number-column">Lignes</th>
+        <td mat-cell *matCellDef="let order" class="number-column">{{ order.lineCount }}</td>
+      </ng-container>
 
-    <tr mat-header-row *matHeaderRowDef="columns"></tr>
-    <tr
-      mat-row
-      *matRowDef="let row; columns: columns"
-      class="clickable-row"
-      [class.row--late]="row.late"
-      (click)="openOrder(row)"
-    ></tr>
-    <tr class="mat-mdc-row" *matNoDataRow>
-      <td class="mat-mdc-cell empty-row" [attr.colspan]="columns.length">
-        @if (loading()) {
-          Chargement…
-        } @else if (loadError(); as message) {
-          <div class="load-error" role="alert">
-            <span>{{ message }}</span>
-            <button mat-button type="button" (click)="reload()">Réessayer</button>
-          </div>
-        } @else if (query().status !== 'ALL') {
-          Aucun bon de commande avec ce statut.
-        } @else {
-          Aucun bon de commande pour le moment. Utilisez « Générer les propositions » ou « Nouveau bon ».
-        }
-      </td>
-    </tr>
-  </table>
+      <ng-container matColumnDef="totalAmount">
+        <th mat-header-cell *matHeaderCellDef class="number-column">Montant total</th>
+        <td mat-cell *matCellDef="let order" class="number-column amount">
+          {{ order.totalAmount | currency }}
+        </td>
+      </ng-container>
+
+      <tr mat-header-row *matHeaderRowDef="columns"></tr>
+      <tr
+        mat-row
+        *matRowDef="let row; columns: columns"
+        class="row--clickable"
+        [class.row--alert]="row.late"
+        (click)="openOrder(row)"
+      ></tr>
+      <tr class="mat-mdc-row no-data-row" *matNoDataRow>
+        <td class="mat-mdc-cell empty-row" [attr.colspan]="columns.length">
+          @if (loading()) {
+            <app-loading-state label="Chargement des bons de commande…" />
+          } @else if (loadError(); as message) {
+            <app-error-state [message]="message" (retry)="reload()" />
+          } @else if (query().status !== 'ALL') {
+            <app-empty-state
+              icon="filter_alt_off"
+              message="Aucun bon de commande avec ce statut."
+            />
+          } @else {
+            <app-empty-state
+              icon="receipt_long"
+              message="Aucun bon de commande pour le moment. Utilisez « Générer les propositions » ou « Nouveau bon »."
+            />
+          }
+        </td>
+      </tr>
+    </table>
+  </div>
 </div>

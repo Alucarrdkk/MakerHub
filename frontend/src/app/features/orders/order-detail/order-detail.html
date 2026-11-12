@@ -1,93 +1,104 @@
-<a mat-button routerLink="/orders" class="back-link">
-  <mat-icon>arrow_back</mat-icon>
+<a routerLink="/orders" class="back-link">
+  <mat-icon aria-hidden="true">arrow_back</mat-icon>
   Bons de commande
 </a>
 
 @if (notFound()) {
-  <div class="message-card" role="alert">
-    <mat-icon aria-hidden="true">search_off</mat-icon>
-    <span>Ce bon de commande est introuvable : il a peut-être été supprimé.</span>
-  </div>
+  <app-empty-state
+    class="card"
+    role="alert"
+    icon="search_off"
+    message="Ce bon de commande est introuvable : il a peut-être été supprimé."
+  />
 } @else if (loadError(); as message) {
-  <div class="message-card load-error" role="alert">
-    <span>{{ message }}</span>
-    <button mat-button type="button" (click)="loadOrder()">Réessayer</button>
-  </div>
+  <app-error-state class="card" [message]="message" (retry)="loadOrder()" />
 } @else if (order(); as order) {
-  <div class="page-header">
-    <div class="title-group">
-      <h1 class="page-title">Bon {{ order.reference }}</h1>
+  <app-page-header [heading]="'Bon ' + order.reference" [subtitle]="order.supplierName">
+    <span pageHeaderBadges class="badge-group">
       <span [class]="'badge ' + statusBadgeClass(order)">{{ statusLabel(order) }}</span>
       @if (order.late) {
         <span class="badge badge--error-strong">En retard</span>
       }
-    </div>
+    </span>
 
-    <div class="header-actions">
-      @if (isDraft()) {
-        <button mat-stroked-button type="button" [disabled]="busy()" (click)="confirmDeleteDraft(order)">
-          <mat-icon>delete</mat-icon>
-          Supprimer le brouillon
-        </button>
-        <button
-          mat-flat-button
-          type="button"
-          [disabled]="busy() || order.lines.length === 0"
-          (click)="confirmValidate(order)"
-        >
-          <mat-icon>check</mat-icon>
-          Valider le bon
-        </button>
-      }
-      @if (canCancel()) {
-        <button mat-stroked-button type="button" [disabled]="busy()" (click)="confirmCancel(order)">
-          <mat-icon>block</mat-icon>
-          Annuler le bon
-        </button>
-      }
-      @if (canClose()) {
-        <button mat-stroked-button type="button" [disabled]="busy()" (click)="confirmClose(order)">
-          <mat-icon>done_all</mat-icon>
-          Solder le bon
-        </button>
-      }
-      @if (canExportPdf()) {
-        <!-- Bouton plein seulement s'il est l'action principale : sinon, c'est la réception. -->
-        <button
-          [matButton]="canReceive() ? 'outlined' : 'filled'"
-          type="button"
-          [disabled]="busy()"
-          (click)="exportPdf(order)"
-        >
-          <mat-icon>picture_as_pdf</mat-icon>
-          Exporter en PDF
-        </button>
-      }
-      @if (canReceive()) {
-        <button mat-flat-button type="button" [disabled]="busy()" (click)="openReception(order)">
-          <mat-icon>move_to_inbox</mat-icon>
-          Réceptionner la livraison
-        </button>
-      }
-    </div>
-  </div>
+    <!-- Actions destructrices en rouge, à gauche ; l'action principale du statut en bouton plein, à droite. -->
+    @if (isDraft()) {
+      <button
+        mat-stroked-button
+        type="button"
+        class="danger-button"
+        [disabled]="busy()"
+        (click)="confirmDeleteDraft(order)"
+      >
+        <mat-icon>delete</mat-icon>
+        Supprimer le brouillon
+      </button>
+      <button
+        mat-flat-button
+        type="button"
+        [disabled]="busy() || order.lines.length === 0"
+        (click)="confirmValidate(order)"
+      >
+        <mat-icon>check</mat-icon>
+        Valider le bon
+      </button>
+    }
+    @if (canCancel()) {
+      <button
+        mat-stroked-button
+        type="button"
+        class="danger-button"
+        [disabled]="busy()"
+        (click)="confirmCancel(order)"
+      >
+        <mat-icon>block</mat-icon>
+        Annuler le bon
+      </button>
+    }
+    @if (canClose()) {
+      <button mat-stroked-button type="button" [disabled]="busy()" (click)="confirmClose(order)">
+        <mat-icon>done_all</mat-icon>
+        Solder le bon
+      </button>
+    }
+    @if (canExportPdf()) {
+      <!-- Bouton plein seulement s'il est l'action principale : sinon, c'est la réception. -->
+      <button
+        [matButton]="canReceive() ? 'outlined' : 'filled'"
+        type="button"
+        [disabled]="busy()"
+        (click)="exportPdf(order)"
+      >
+        <mat-icon>picture_as_pdf</mat-icon>
+        Exporter en PDF
+      </button>
+    }
+    @if (canReceive()) {
+      <button mat-flat-button type="button" [disabled]="busy()" (click)="openReception(order)">
+        <mat-icon>move_to_inbox</mat-icon>
+        Réceptionner la livraison
+      </button>
+    }
+  </app-page-header>
 
-  <dl class="info-card">
+  <dl class="card info-grid">
     <div>
       <dt>Fournisseur</dt>
       <dd>
         {{ order.supplierName }}
         @if (order.supplierEmail; as email) {
-          <div><a [href]="'mailto:' + email">{{ email }}</a></div>
+          <div>
+            <a [href]="'mailto:' + email">{{ email }}</a>
+          </div>
         }
-        <div class="muted">Délai de livraison : {{ order.supplierLeadTimeDays }} jour(s)</div>
+        <div class="detail">Délai de livraison : {{ order.supplierLeadTimeDays }} jour(s)</div>
       </dd>
     </div>
     <div>
       <dt>Créé</dt>
       <dd>
         le {{ order.createdAt | date: "dd/MM/yyyy 'à' HH:mm" }}
-        <div class="muted">par {{ order.createdByName ?? 'un compte supprimé' }}</div>
+        <div class="detail">par {{ order.createdByName ?? 'un compte supprimé' }}</div>
       </dd>
     </div>
     <div>
@@ -106,7 +117,7 @@
         @if (order.expectedDeliveryDate; as date) {
           <span [class.late-date]="order.late">{{ date | date: 'dd/MM/yyyy' }}</span>
           @if (order.late) {
-            <div class="late-date">Date dépassée : relancez le fournisseur.</div>
+            <div class="detail late-hint">Date dépassée : relancez le fournisseur.</div>
           }
         } @else {
           <span class="muted">Fixée à la validation</span>
@@ -115,185 +126,227 @@
     </div>
   </dl>
 
-  <div class="section-header">
-    <h2 class="section-title">Lignes</h2>
-    @if (isDraft()) {
-      <button mat-stroked-button type="button" [disabled]="busy()" (click)="openAddLine(order)">
-        <mat-icon>add</mat-icon>
-        Ajouter une ligne
-      </button>
-    }
-  </div>
-
-  <div class="table-card">
+  <section class="table-card" aria-labelledby="lines-title">
     @if (loading() || busy()) {
-      <mat-progress-bar mode="indeterminate" aria-label="Mise à jour du bon" />
+      <mat-progress-bar
+        class="table-progress"
+        mode="indeterminate"
+        aria-label="Mise à jour du bon"
+      />
     }
 
-    <table mat-table [dataSource]="order.lines">
-      <ng-container matColumnDef="product">
-        <th mat-header-cell *matHeaderCellDef>Produit</th>
-        <td mat-cell *matCellDef="let line">
-          <span class="sku">{{ line.sku }}</span>
-          {{ line.name }}
-          <!-- Point central du cahier des charges : chaque quantité proposée est expliquée. -->
-          @if (line.justification) {
-            <div class="justification">
-              <mat-icon
-                class="justification-icon"
-                role="img"
-                aria-label="Proposition automatique"
-                matTooltip="Proposition automatique"
-              >
-                auto_awesome
-              </mat-icon>
-              <span>{{ line.justification }}</span>
-            </div>
-          }
-        </td>
-        <td mat-footer-cell *matFooterCellDef class="total-label">Total</td>
-      </ng-container>
+    <div class="card-header">
+      <h2 id="lines-title" class="card-title">
+        Lignes <span class="line-count">{{ order.lines.length }}</span>
+      </h2>
+      @if (isDraft()) {
+        <button mat-stroked-button type="button" [disabled]="busy()" (click)="openAddLine(order)">
+          <mat-icon>add</mat-icon>
+          Ajouter une ligne
+        </button>
+      }
+    </div>
 
-      <ng-container matColumnDef="quantity">
-        <th mat-header-cell *matHeaderCellDef class="number-column">
-          {{ showReceived() ? 'Commandé' : 'Quantité' }}
-        </th>
-        <td mat-cell *matCellDef="let line" class="number-column nowrap">
-          @if (editingLineId() === line.id) {
-            <!-- Entrée enregistre, Échap annule : modification rapide sans quitter le clavier. -->
-            <form
-              class="quantity-form"
-              [formGroup]="quantityForm"
-              (ngSubmit)="saveEdit(order, line)"
-              (keydown.escape)="cancelEdit()"
-              novalidate
-            >
-              <mat-form-field class="quantity-field" subscriptSizing="dynamic">
-                <input
-                  #quantityInput
-                  matInput
-                  type="number"
-                  formControlName="quantity"
-                  [attr.aria-label]="'Quantité de ' + line.name"
-                  [min]="limits.ORDER_QUANTITY_MIN"
-                  [max]="limits.ORDER_QUANTITY_MAX"
-                  step="1"
-                />
-                <span matTextSuffix>{{ line.unit }}</span>
-                @if (editedQuantityOffPack(line)) {
-                  <mat-hint class="warning-text">Pas un multiple de {{ line.packSize | number }}</mat-hint>
-                }
-                <mat-error>Entier de {{ limits.ORDER_QUANTITY_MIN }} à {{ limits.ORDER_QUANTITY_MAX | number }}</mat-error>
-              </mat-form-field>
-              <button mat-icon-button type="submit" aria-label="Enregistrer la quantité" [disabled]="busy()">
-                <mat-icon>check</mat-icon>
-              </button>
-              <button mat-icon-button type="button" aria-label="Annuler la modification" (click)="cancelEdit()">
-                <mat-icon>close</mat-icon>
-              </button>
-            </form>
-          } @else {
-            {{ line.quantityOrdered | number }} {{ line.unit }}
-            @if (!isPackMultiple(line.quantityOrdered, line.packSize)) {
-              <div class="detail warning-text">Pas un multiple de {{ line.packSize | number }}</div>
+    <div class="table-scroll">
+      <table mat-table [dataSource]="order.lines">
+        <ng-container matColumnDef="product">
+          <th mat-header-cell *matHeaderCellDef class="col-grow">Produit</th>
+          <td mat-cell *matCellDef="let line" class="col-grow product-cell">
+            <span class="cell-title">{{ line.name }}</span>
+            <span class="sku">{{ line.sku }}</span>
+            <!-- Point central du cahier des charges : chaque quantité proposée est expliquée. -->
+            @if (line.justification) {
+              <div class="justification">
+                <mat-icon
+                  class="justification-icon"
+                  role="img"
+                  aria-label="Proposition automatique"
+                  matTooltip="Proposition automatique"
+                >
+                  auto_awesome
+                </mat-icon>
+                <span>{{ line.justification }}</span>
+              </div>
             }
-          }
-        </td>
-        <td mat-footer-cell *matFooterCellDef></td>
-      </ng-container>
+          </td>
+          <td mat-footer-cell *matFooterCellDef>Total</td>
+        </ng-container>
 
-      <ng-container matColumnDef="quantityReceived">
-        <th mat-header-cell *matHeaderCellDef class="number-column">Reçu</th>
-        <td mat-cell *matCellDef="let line" class="number-column nowrap">
-          {{ line.quantityReceived | number }} {{ line.unit }}
-        </td>
-        <td mat-footer-cell *matFooterCellDef></td>
-      </ng-container>
+        <ng-container matColumnDef="quantity">
+          <th mat-header-cell *matHeaderCellDef class="number-column">
+            {{ showReceived() ? 'Commandé' : 'Quantité' }}
+          </th>
+          <td mat-cell *matCellDef="let line" class="number-column nowrap">
+            @if (editingLineId() === line.id) {
+              <!-- Entrée enregistre, Échap annule : modification rapide sans quitter le clavier. -->
+              <form
+                class="quantity-form"
+                [formGroup]="quantityForm"
+                (ngSubmit)="saveEdit(order, line)"
+                (keydown.escape)="cancelEdit()"
+                novalidate
+              >
+                <mat-form-field class="quantity-field" subscriptSizing="dynamic">
+                  <input
+                    #quantityInput
+                    matInput
+                    type="number"
+                    formControlName="quantity"
+                    [attr.aria-label]="'Quantité de ' + line.name"
+                    [min]="limits.ORDER_QUANTITY_MIN"
+                    [max]="limits.ORDER_QUANTITY_MAX"
+                    step="1"
+                  />
+                  <span matTextSuffix>{{ line.unit }}</span>
+                  @if (editedQuantityOffPack(line)) {
+                    <mat-hint class="warning-text"
+                      >Pas un multiple de {{ line.packSize | number }}</mat-hint
+                    >
+                  }
+                  <mat-error
+                    >Entier de {{ limits.ORDER_QUANTITY_MIN }} à
+                    {{ limits.ORDER_QUANTITY_MAX | number }}</mat-error
+                  >
+                </mat-form-field>
+                <button
+                  mat-icon-button
+                  type="submit"
+                  aria-label="Enregistrer la quantité"
+                  [disabled]="busy()"
+                >
+                  <mat-icon>check</mat-icon>
+                </button>
+                <button
+                  mat-icon-button
+                  type="button"
+                  aria-label="Annuler la modification"
+                  (click)="cancelEdit()"
+                >
+                  <mat-icon>close</mat-icon>
+                </button>
+              </form>
+            } @else {
+              {{ line.quantityOrdered | number }} <span class="unit">{{ line.unit }}</span>
+              @if (!isPackMultiple(line.quantityOrdered, line.packSize)) {
+                <div class="detail warning-text">
+                  Pas un multiple de {{ line.packSize | number }}
+                </div>
+              }
+            }
+          </td>
+          <td mat-footer-cell *matFooterCellDef></td>
+        </ng-container>
 
-      <ng-container matColumnDef="remaining">
-        <!-- Sur un bon soldé, le reste ne viendra plus : on le nomme pour ce qu'il est. -->
-        <th mat-header-cell *matHeaderCellDef class="number-column">
-          {{ order.status === 'CLOSED' ? 'Non livré' : 'Reste' }}
-        </th>
-        <td mat-cell *matCellDef="let line" class="number-column nowrap">
-          @if (line.remainingQuantity === 0) {
-            <mat-icon class="received-icon" role="img" aria-label="Entièrement reçu" matTooltip="Entièrement reçu">
-              check_circle
-            </mat-icon>
-          } @else {
-            {{ line.remainingQuantity | number }} {{ line.unit }}
-          }
-        </td>
-        <td mat-footer-cell *matFooterCellDef></td>
-      </ng-container>
+        <ng-container matColumnDef="quantityReceived">
+          <th mat-header-cell *matHeaderCellDef class="number-column">Reçu</th>
+          <td mat-cell *matCellDef="let line" class="number-column nowrap">
+            {{ line.quantityReceived | number }} <span class="unit">{{ line.unit }}</span>
+          </td>
+          <td mat-footer-cell *matFooterCellDef></td>
+        </ng-container>
 
-      <ng-container matColumnDef="packSize">
-        <th mat-header-cell *matHeaderCellDef class="number-column">Conditionnement</th>
-        <td mat-cell *matCellDef="let line" class="number-column nowrap">
-          <span title="Quantité par colis">{{ line.packSize | number }}</span>
-        </td>
-        <td mat-footer-cell *matFooterCellDef></td>
-      </ng-container>
+        <ng-container matColumnDef="remaining">
+          <!-- Sur un bon soldé, le reste ne viendra plus : on le nomme pour ce qu'il est. -->
+          <th mat-header-cell *matHeaderCellDef class="number-column">
+            {{ order.status === 'CLOSED' ? 'Non livré' : 'Reste' }}
+          </th>
+          <td mat-cell *matCellDef="let line" class="number-column nowrap">
+            @if (line.remainingQuantity === 0) {
+              <mat-icon
+                class="received-icon"
+                role="img"
+                aria-label="Entièrement reçu"
+                matTooltip="Entièrement reçu"
+              >
+                check_circle
+              </mat-icon>
+            } @else {
+              {{ line.remainingQuantity | number }} <span class="unit">{{ line.unit }}</span>
+            }
+          </td>
+          <td mat-footer-cell *matFooterCellDef></td>
+        </ng-container>
 
-      <ng-container matColumnDef="unitPrice">
-        <th mat-header-cell *matHeaderCellDef class="number-column">Prix unitaire</th>
-        <td mat-cell *matCellDef="let line" class="number-column nowrap">{{ line.unitPrice | currency }}</td>
-        <td mat-footer-cell *matFooterCellDef></td>
-      </ng-container>
+        <ng-container matColumnDef="packSize">
+          <th mat-header-cell *matHeaderCellDef class="number-column">Conditionnement</th>
+          <td mat-cell *matCellDef="let line" class="number-column">
+            {{ line.packSize | number }}
+          </td>
+          <td mat-footer-cell *matFooterCellDef></td>
+        </ng-container>
 
-      <ng-container matColumnDef="lineTotal">
-        <th mat-header-cell *matHeaderCellDef class="number-column">Total</th>
-        <td mat-cell *matCellDef="let line" class="number-column nowrap">{{ line.lineTotal | currency }}</td>
-        <td mat-footer-cell *matFooterCellDef class="number-column nowrap total-amount">
-          {{ order.totalAmount | currency }}
-        </td>
-      </ng-container>
+        <ng-container matColumnDef="unitPrice">
+          <th mat-header-cell *matHeaderCellDef class="number-column">Prix unitaire</th>
+          <td mat-cell *matCellDef="let line" class="number-column nowrap">
+            {{ line.unitPrice | currency }}
+          </td>
+          <td mat-footer-cell *matFooterCellDef></td>
+        </ng-container>
 
-      <ng-container matColumnDef="actions">
-        <th mat-header-cell *matHeaderCellDef class="actions-column">Actions</th>
-        <td mat-cell *matCellDef="let line" class="actions-column">
-          @if (editingLineId() !== line.id) {
-            <button
-              mat-icon-button
-              type="button"
-              [attr.aria-label]="'Modifier la quantité de ' + line.name"
-              [disabled]="busy()"
-              (click)="startEdit(line)"
-            >
-              <mat-icon>edit</mat-icon>
-            </button>
-            <button
-              mat-icon-button
-              type="button"
-              [attr.aria-label]="'Retirer ' + line.name + ' du bon'"
-              [disabled]="busy()"
-              (click)="confirmDeleteLine(order, line)"
-            >
-              <mat-icon>delete</mat-icon>
-            </button>
-          }
-        </td>
-        <td mat-footer-cell *matFooterCellDef></td>
-      </ng-container>
+        <ng-container matColumnDef="lineTotal">
+          <th mat-header-cell *matHeaderCellDef class="number-column">Total</th>
+          <td mat-cell *matCellDef="let line" class="number-column nowrap">
+            {{ line.lineTotal | currency }}
+          </td>
+          <td mat-footer-cell *matFooterCellDef class="number-column">
+            {{ order.totalAmount | currency }}
+          </td>
+        </ng-container>
 
-      <tr mat-header-row *matHeaderRowDef="columns()"></tr>
-      <tr
-        mat-row
-        *matRowDef="let row; columns: columns()"
-        [class.line--received]="showReceived() && row.remainingQuantity === 0"
-      ></tr>
-      <tr mat-footer-row *matFooterRowDef="columns()"></tr>
-      <tr class="mat-mdc-row" *matNoDataRow>
-        <td class="mat-mdc-cell empty-row" [attr.colspan]="columns().length">
-          @if (isDraft()) {
-            Ce brouillon est vide. Ajoutez au moins une ligne pour pouvoir le valider.
-          } @else {
-            Ce bon ne contient aucune ligne.
-          }
-        </td>
-      </tr>
-    </table>
-  </div>
+        <ng-container matColumnDef="actions">
+          <th mat-header-cell *matHeaderCellDef class="actions-column">
+            <span class="visually-hidden">Actions</span>
+          </th>
+          <td mat-cell *matCellDef="let line" class="actions-column">
+            @if (editingLineId() !== line.id) {
+              <button
+                mat-icon-button
+                type="button"
+                [attr.aria-label]="'Modifier la quantité de ' + line.name"
+                matTooltip="Modifier la quantité"
+                [disabled]="busy()"
+                (click)="startEdit(line)"
+              >
+                <mat-icon>edit</mat-icon>
+              </button>
+              <button
+                mat-icon-button
+                type="button"
+                class="danger-icon-button"
+                [attr.aria-label]="'Retirer ' + line.name + ' du bon'"
+                matTooltip="Retirer du bon"
+                [disabled]="busy()"
+                (click)="confirmDeleteLine(order, line)"
+              >
+                <mat-icon>delete</mat-icon>
+              </button>
+            }
+          </td>
+          <td mat-footer-cell *matFooterCellDef></td>
+        </ng-container>
+
+        <tr mat-header-row *matHeaderRowDef="columns()"></tr>
+        <tr
+          mat-row
+          *matRowDef="let row; columns: columns()"
+          [class.line--received]="showReceived() && row.remainingQuantity === 0"
+        ></tr>
+        <tr mat-footer-row *matFooterRowDef="columns()"></tr>
+        <tr class="mat-mdc-row no-data-row" *matNoDataRow>
+          <td class="mat-mdc-cell empty-row" [attr.colspan]="columns().length">
+            @if (isDraft()) {
+              <app-empty-state
+                icon="playlist_add"
+                message="Ce brouillon est vide. Ajoutez au moins une ligne pour pouvoir le valider."
+              />
+            } @else {
+              <app-empty-state icon="inbox" message="Ce bon ne contient aucune ligne." />
+            }
+          </td>
+        </tr>
+      </table>
+    </div>
+  </section>
 } @else if (loading()) {
-  <mat-progress-bar mode="indeterminate" aria-label="Chargement du bon de commande" />
+  <app-loading-state class="card" label="Chargement du bon de commande…" />
 }

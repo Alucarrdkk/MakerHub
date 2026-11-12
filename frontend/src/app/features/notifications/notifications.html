@@ -1,115 +1,128 @@
-<div class="page-header">
-  <h1 class="page-title">Notifications</h1>
-  <div class="header-actions">
-    <button
-      mat-stroked-button
-      type="button"
-      [disabled]="unreadCount() === 0"
-      (click)="markAllAsRead()"
-    >
-      <mat-icon>done_all</mat-icon>
-      Tout marquer comme lu
-    </button>
-    <button mat-flat-button type="button" [disabled]="checking()" (click)="check()">
-      <mat-icon>refresh</mat-icon>
-      {{ checking() ? 'Vérification…' : 'Vérifier maintenant' }}
-    </button>
-  </div>
-</div>
-
-<div class="filters">
-  <mat-button-toggle-group
-    [value]="query().unreadOnly"
-    (change)="filterUnread($event.value)"
-    aria-label="Notifications affichées"
-    hideSingleSelectionIndicator
+<app-page-header
+  heading="Notifications"
+  subtitle="Alertes de seuil, ruptures prévues et livraisons en retard."
+>
+  <button
+    mat-stroked-button
+    type="button"
+    [disabled]="unreadCount() === 0"
+    (click)="markAllAsRead()"
   >
-    <mat-button-toggle [value]="true">Non lues ({{ unreadCount() }})</mat-button-toggle>
-    <mat-button-toggle [value]="false">Toutes</mat-button-toggle>
-  </mat-button-toggle-group>
-</div>
+    <mat-icon>done_all</mat-icon>
+    Tout marquer comme lu
+  </button>
+  <button mat-flat-button type="button" [disabled]="checking()" (click)="check()">
+    <mat-icon>sync</mat-icon>
+    {{ checking() ? 'Vérification…' : 'Vérifier maintenant' }}
+  </button>
+</app-page-header>
 
 <div class="table-card">
-  @if (loading()) {
-    <mat-progress-bar mode="indeterminate" aria-label="Chargement des notifications" />
+  <!-- Tableau vide : c'est la ligne « Chargement… » qui l'annonce ; la barre ne sert qu'à un rechargement. -->
+  @if (loading() && notifications().length > 0) {
+    <mat-progress-bar
+      class="table-progress"
+      mode="indeterminate"
+      aria-label="Chargement des notifications"
+    />
   }
 
-  <table mat-table [dataSource]="notifications()">
-    <ng-container matColumnDef="type">
-      <th mat-header-cell *matHeaderCellDef class="type-column">Type</th>
-      <td mat-cell *matCellDef="let notification" class="type-column">
-        <mat-icon
-          class="type-icon"
-          role="img"
-          tabindex="0"
-          [attr.aria-label]="typeLabel(notification)"
-          [matTooltip]="typeLabel(notification)"
-        >
-          {{ typeIcon(notification) }}
-        </mat-icon>
-      </td>
-    </ng-container>
+  <div class="table-toolbar">
+    <mat-button-toggle-group
+      [value]="query().unreadOnly"
+      (change)="filterUnread($event.value)"
+      aria-label="Notifications affichées"
+      hideSingleSelectionIndicator
+    >
+      <mat-button-toggle [value]="false">Toutes</mat-button-toggle>
+      <mat-button-toggle [value]="true">Non lues ({{ unreadCount() }})</mat-button-toggle>
+    </mat-button-toggle-group>
+  </div>
 
-    <ng-container matColumnDef="message">
-      <th mat-header-cell *matHeaderCellDef>Message</th>
-      <td mat-cell *matCellDef="let notification">
-        @if (!notification.read) {
-          <span class="badge badge--primary unread-badge">Non lue</span>
-        }
-        {{ notification.message }}
-      </td>
-    </ng-container>
+  <div class="table-scroll">
+    <table mat-table [dataSource]="notifications()">
+      <ng-container matColumnDef="type">
+        <th mat-header-cell *matHeaderCellDef class="type-column">Type</th>
+        <td mat-cell *matCellDef="let notification" class="type-column">
+          <span
+            class="type-icon"
+            role="img"
+            tabindex="0"
+            [attr.aria-label]="typeLabel(notification)"
+            [matTooltip]="typeLabel(notification)"
+          >
+            <mat-icon aria-hidden="true">{{ typeIcon(notification) }}</mat-icon>
+          </span>
+        </td>
+      </ng-container>
 
-    <ng-container matColumnDef="createdAt">
-      <th mat-header-cell *matHeaderCellDef>Date</th>
-      <td mat-cell *matCellDef="let notification" class="nowrap">
-        {{ notification.createdAt | date: 'dd/MM/yyyy HH:mm' }}
-      </td>
-    </ng-container>
+      <ng-container matColumnDef="message">
+        <th mat-header-cell *matHeaderCellDef class="col-grow">Message</th>
+        <td mat-cell *matCellDef="let notification" class="col-grow">
+          <span class="message">{{ notification.message }}</span>
+          @if (!notification.read) {
+            <span class="badge badge--primary unread-badge">Non lue</span>
+          }
+        </td>
+      </ng-container>
 
-    <ng-container matColumnDef="actions">
-      <th mat-header-cell *matHeaderCellDef class="actions-column">Actions</th>
-      <td mat-cell *matCellDef="let notification" class="actions-column">
-        <!-- Suivre le lien vaut lecture : l'alerte est en cours de traitement. -->
-        @if (link(notification); as target) {
-          <a mat-button [routerLink]="target" (click)="markAsRead(notification)">{{
-            linkLabel(notification)
-          }}</a>
-        }
-        @if (!notification.read) {
+      <ng-container matColumnDef="createdAt">
+        <th mat-header-cell *matHeaderCellDef>Date</th>
+        <td mat-cell *matCellDef="let notification" class="nowrap muted">
+          {{ notification.createdAt | date: 'dd/MM/yyyy HH:mm' }}
+        </td>
+      </ng-container>
+
+      <ng-container matColumnDef="actions">
+        <th mat-header-cell *matHeaderCellDef class="actions-column">
+          <span class="visually-hidden">Actions</span>
+        </th>
+        <td mat-cell *matCellDef="let notification" class="actions-column">
+          <!-- Suivre le lien vaut lecture : l'alerte est en cours de traitement. -->
+          @if (link(notification); as target) {
+            <a mat-button [routerLink]="target" (click)="markAsRead(notification)">
+              {{ linkLabel(notification) }}
+            </a>
+          }
+          <!-- Toujours la même place, même pour une notification lue : les liens restent alignés. -->
           <button
             mat-icon-button
             type="button"
             aria-label="Marquer comme lue"
             matTooltip="Marquer comme lue"
+            [class.invisible]="notification.read"
+            [disabled]="notification.read"
             (click)="markAsRead(notification)"
           >
             <mat-icon>done</mat-icon>
           </button>
-        }
-      </td>
-    </ng-container>
+        </td>
+      </ng-container>
 
-    <tr mat-header-row *matHeaderRowDef="columns"></tr>
-    <tr mat-row *matRowDef="let row; columns: columns" [class.row--unread]="!row.read"></tr>
-    <tr class="mat-mdc-row" *matNoDataRow>
-      <td class="mat-mdc-cell empty-row" [attr.colspan]="columns.length">
-        @if (loading()) {
-          Chargement…
-        } @else if (loadError(); as message) {
-          <div class="load-error" role="alert">
-            <span>{{ message }}</span>
-            <button mat-button type="button" (click)="reload()">Réessayer</button>
-          </div>
-        } @else if (query().unreadOnly) {
-          Aucune notification non lue : tout est à jour.
-        } @else {
-          Aucune notification pour le moment. Une alerte apparaît ici quand un seuil est atteint,
-          qu'une rupture est prévue ou qu'une livraison est en retard.
-        }
-      </td>
-    </tr>
-  </table>
+      <tr mat-header-row *matHeaderRowDef="columns"></tr>
+      <tr mat-row *matRowDef="let row; columns: columns" [class.row--unread]="!row.read"></tr>
+      <tr class="mat-mdc-row no-data-row" *matNoDataRow>
+        <td class="mat-mdc-cell empty-row" [attr.colspan]="columns.length">
+          @if (loading()) {
+            <app-loading-state label="Chargement des notifications…" />
+          } @else if (loadError(); as message) {
+            <app-error-state [message]="message" (retry)="reload()" />
+          } @else if (query().unreadOnly) {
+            <app-empty-state
+              icon="done_all"
+              tone="success"
+              message="Aucune notification non lue : tout est à jour."
+            />
+          } @else {
+            <app-empty-state
+              icon="notifications_none"
+              message="Aucune notification pour le moment. Une alerte apparaît ici quand un seuil est atteint, qu'une rupture est prévue ou qu'une livraison est en retard."
+            />
+          }
+        </td>
+      </tr>
+    </table>
+  </div>
 
   <mat-paginator
     [length]="totalElements()"

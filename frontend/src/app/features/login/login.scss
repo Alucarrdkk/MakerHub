@@ -1,43 +1,107 @@
-/* Carte de connexion centrée sur l'écran */
+@use 'breakpoints' as bp;
+@use 'icons';
+
+/* Deux volets sur grand écran (identité à gauche, formulaire à droite), un seul sur petit écran. */
 .login-page {
+  display: grid;
+  grid-template-columns: minmax(22rem, 5fr) 7fr;
   min-height: 100vh;
+}
+
+/* --- Volet d'identité (bleu nuit) --- */
+
+.brand-panel {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: var(--app-space-8);
+  padding: var(--app-space-8) var(--app-space-8) var(--app-space-6);
+  background: var(--app-sidebar-bg);
+  color: var(--app-surface);
+}
+
+.brand-pitch {
+  max-width: 26rem;
+}
+
+.brand-tagline {
+  margin: 0 0 var(--app-space-6);
+  font-size: var(--app-text-2xl);
+  font-weight: var(--app-weight-semibold);
+  line-height: 1.25;
+  letter-spacing: -0.015em;
+}
+
+.brand-points {
+  display: flex;
+  flex-direction: column;
+  gap: var(--app-space-5);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  li {
+    display: flex;
+    gap: var(--app-space-3);
+  }
+
+  strong {
+    display: block;
+    font-weight: var(--app-weight-semibold);
+  }
+}
+
+.point-icon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  border-radius: var(--app-radius-md);
+  background: var(--app-sidebar-active);
+  color: var(--app-accent);
+
+  .mat-icon {
+    @include icons.size(var(--app-icon-md));
+  }
+}
+
+.point-text {
+  display: block;
+  margin-top: 2px;
+  font-size: var(--app-text-sm);
+  color: var(--app-sidebar-text);
+}
+
+.brand-footer {
+  margin: 0;
+  font-size: var(--app-text-xs);
+  color: var(--app-sidebar-muted);
+}
+
+/* --- Volet du formulaire --- */
+
+.form-panel {
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 1rem;
-  box-sizing: border-box;
+  padding: var(--app-space-8) var(--app-space-4);
+  background: var(--app-surface);
 }
 
-.login-card {
+.form-card {
   width: 100%;
   max-width: 24rem;
-  padding: 2rem;
-  background: var(--mat-sys-surface);
-  border: 1px solid var(--mat-sys-outline-variant);
-  border-radius: var(--mat-sys-corner-large);
-  box-shadow: var(--mat-sys-level1);
 }
 
-.login-header {
-  text-align: center;
-  margin-bottom: 1.5rem;
-
-  h1 {
-    margin: 0.5rem 0 0.25rem;
-    font: var(--mat-sys-headline-small);
-  }
-
-  p {
-    margin: 0;
-    color: var(--mat-sys-on-surface-variant);
-  }
+/* Visible seulement sur petit écran (voir la règle bp.below plus bas). */
+.compact-logo {
+  display: none;
+  margin-bottom: var(--app-space-6);
 }
 
-.login-logo {
-  width: 40px;
-  height: 40px;
-  font-size: 40px;
-  color: var(--mat-sys-primary);
+.form-header {
+  margin-bottom: var(--app-space-6);
 }
 
 .submit-button {
@@ -48,21 +112,65 @@
   }
 }
 
+/* Encart discret : utile pour la démo, sans concurrencer le formulaire. */
 .demo-accounts {
-  margin-top: 1.5rem;
-  padding: 0.75rem 1rem;
-  background: var(--mat-sys-surface-container);
-  border-radius: var(--mat-sys-corner-small);
-  color: var(--mat-sys-on-surface-variant);
+  margin-top: var(--app-space-8);
+  padding: var(--app-space-3) var(--app-space-4);
+  border: 1px dashed var(--app-border-strong);
+  border-radius: var(--app-radius-md);
+  font-size: var(--app-text-sm);
+  color: var(--app-text-secondary);
 
-  h2 {
-    margin: 0 0 0.25rem;
-    font: var(--mat-sys-title-small);
-    color: var(--mat-sys-on-surface);
+  dl {
+    display: flex;
+    flex-direction: column;
+    gap: var(--app-space-1);
+    margin: 0;
+
+    div {
+      display: flex;
+      gap: var(--app-space-2);
+    }
   }
 
-  ul {
+  dt {
+    min-width: 6.5rem;
+  }
+
+  dd {
     margin: 0;
-    padding-left: 1.25rem;
+  }
+
+  code {
+    font-family: var(--app-font-mono);
+    color: var(--app-text);
+  }
+}
+
+.demo-title {
+  display: flex;
+  align-items: center;
+  gap: var(--app-space-2);
+  margin: 0 0 var(--app-space-2);
+  font-weight: var(--app-weight-semibold);
+  color: var(--app-text);
+
+  .mat-icon {
+    @include icons.size(var(--app-icon-sm));
+    color: var(--app-text-secondary);
+  }
+}
+
+@include bp.below(bp.$login-split) {
+  .login-page {
+    grid-template-columns: 1fr;
+  }
+
+  .brand-panel {
+    display: none;
+  }
+
+  .compact-logo {
+    display: inline-flex;
   }
 }

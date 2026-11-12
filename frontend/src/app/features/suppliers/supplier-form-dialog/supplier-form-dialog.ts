@@ -56,17 +56,19 @@ export class SupplierFormDialog {
 
   private readonly formBuilder = inject(NonNullableFormBuilder);
   readonly form = this.formBuilder.group({
-    name: [this.editedSupplier?.name ?? '', [notBlank, Validators.maxLength(NAME_MAX)]],
+    // Validators.required en plus de notBlank : il affiche l'astérisque « obligatoire » (voir notBlank).
+    name: [
+      this.editedSupplier?.name ?? '',
+      [Validators.required, notBlank, Validators.maxLength(NAME_MAX)],
+    ],
     // E-mail et téléphone sont facultatifs : seules la longueur et le format sont contrôlés.
     email: [this.editedSupplier?.email ?? '', [Validators.email, Validators.maxLength(EMAIL_MAX)]],
     phone: [this.editedSupplier?.phone ?? '', [Validators.maxLength(PHONE_MAX)]],
     // number | null : le champ est vide tant que l'utilisateur n'a rien saisi en création.
-    leadTimeDays: this.formBuilder.control<number | null>(this.editedSupplier?.leadTimeDays ?? null, [
-      Validators.required,
-      integer,
-      Validators.min(LEAD_TIME_MIN),
-      Validators.max(LEAD_TIME_MAX),
-    ]),
+    leadTimeDays: this.formBuilder.control<number | null>(
+      this.editedSupplier?.leadTimeDays ?? null,
+      [Validators.required, integer, Validators.min(LEAD_TIME_MIN), Validators.max(LEAD_TIME_MAX)],
+    ),
   });
 
   save(): void {

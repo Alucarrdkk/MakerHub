@@ -9,9 +9,16 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatPaginatorModule, PageEvent } from '@angular/material/paginator';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { MatTableModule } from '@angular/material/table';
+import { MatTooltipModule } from '@angular/material/tooltip';
 import { catchError, distinctUntilChanged, filter, map, of, switchMap, tap } from 'rxjs';
 
-import { asProduct, ProductPicker, ProductPickerValue } from '../../shared/components/product-picker/product-picker';
+import { PageHeader } from '../../shared/components/page-header/page-header';
+import {
+  asProduct,
+  ProductPicker,
+  ProductPickerValue,
+} from '../../shared/components/product-picker/product-picker';
+import { EmptyState, ErrorState, LoadingState } from '../../shared/components/states/states';
 import { getErrorMessage } from '../../shared/models/api-error';
 import { Page } from '../../shared/models/page';
 import { Product } from '../../shared/models/product';
@@ -23,7 +30,10 @@ import {
 } from '../../shared/models/stock-movement';
 import { ToastService } from '../../shared/services/toast.service';
 import { ProductService } from '../products/product.service';
-import { openStockMovementDialog, stockMovementSavedMessage } from './stock-movement-dialog/stock-movement-dialog';
+import {
+  openStockMovementDialog,
+  stockMovementSavedMessage,
+} from './stock-movement-dialog/stock-movement-dialog';
 import { StockMovementService } from './stock-movement.service';
 
 const DEFAULT_PAGE_SIZE = 20;
@@ -32,7 +42,13 @@ const DEFAULT_PAGE_SIZE = 20;
 type TypeFilter = StockMovementType | 'ALL';
 
 /** Page affichée quand le chargement a échoué : le tableau se vide et le message d'erreur prend sa place. */
-const EMPTY_PAGE: Page<StockMovement> = { content: [], page: 0, size: DEFAULT_PAGE_SIZE, totalElements: 0, totalPages: 0 };
+const EMPTY_PAGE: Page<StockMovement> = {
+  content: [],
+  page: 0,
+  size: DEFAULT_PAGE_SIZE,
+  totalElements: 0,
+  totalPages: 0,
+};
 
 /**
  * Page « Mouvements de stock » (deux rôles) : historique paginé par le serveur, filtrable par produit
@@ -51,6 +67,11 @@ const EMPTY_PAGE: Page<StockMovement> = { content: [], page: 0, size: DEFAULT_PA
     MatPaginatorModule,
     MatProgressBarModule,
     MatTableModule,
+    MatTooltipModule,
+    EmptyState,
+    ErrorState,
+    LoadingState,
+    PageHeader,
     ProductPicker,
   ],
   templateUrl: './stock-movements.html',
@@ -64,7 +85,15 @@ export class StockMovements {
   private readonly toast = inject(ToastService);
 
   /** Ordre des colonnes affichées par mat-table. */
-  readonly columns = ['createdAt', 'product', 'type', 'quantity', 'stockAfter', 'reason', 'createdByName'];
+  readonly columns = [
+    'createdAt',
+    'product',
+    'type',
+    'quantity',
+    'stockAfter',
+    'reason',
+    'createdByName',
+  ];
   readonly pageSizeOptions = [10, 20, 50];
 
   readonly productFilter = new FormControl<ProductPickerValue>(null);
@@ -73,8 +102,15 @@ export class StockMovements {
   readonly products = signal<Product[]>([]);
 
   /** Critères de la requête en cours : tout changement relance le chargement (voir le constructeur). */
-  readonly query = signal<StockMovementFilter>({ productId: null, type: null, page: 0, size: DEFAULT_PAGE_SIZE });
-  readonly hasActiveFilter = computed(() => this.query().productId !== null || this.query().type !== null);
+  readonly query = signal<StockMovementFilter>({
+    productId: null,
+    type: null,
+    page: 0,
+    size: DEFAULT_PAGE_SIZE,
+  });
+  readonly hasActiveFilter = computed(
+    () => this.query().productId !== null || this.query().type !== null,
+  );
 
   readonly movements = signal<StockMovement[]>([]);
   readonly totalElements = signal(0);
@@ -125,15 +161,16 @@ export class StockMovements {
   /** Le produit et le type filtrés sont présélectionnés : on saisit souvent pour ce qu'on est en train de consulter. */
   openCreate(): void {
     const type = this.query().type ?? undefined;
-    openStockMovementDialog(this.dialog, { product: asProduct(this.productFilter.value), type }).subscribe(
-      (movement) => {
-        if (movement) {
-          this.toast.success(stockMovementSavedMessage(movement));
-          // Retour à la première page, où apparaît le mouvement le plus récent.
-          this.query.update((query) => ({ ...query, page: 0 }));
-        }
-      },
-    );
+    openStockMovementDialog(this.dialog, {
+      product: asProduct(this.productFilter.value),
+      type,
+    }).subscribe((movement) => {
+      if (movement) {
+        this.toast.success(stockMovementSavedMessage(movement));
+        // Retour à la première page, où apparaît le mouvement le plus récent.
+        this.query.update((query) => ({ ...query, page: 0 }));
+      }
+    });
   }
 
   private watchFilters(): void {

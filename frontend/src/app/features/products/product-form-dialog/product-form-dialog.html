@@ -4,7 +4,7 @@
   <mat-dialog-content class="form-column">
     @if (saveError(); as message) {
       <div class="error-banner" role="alert">
-        <mat-icon aria-hidden="true">error</mat-icon>
+        <mat-icon aria-hidden="true">error_outline</mat-icon>
         <span>{{ message }}</span>
       </div>
     }
@@ -65,7 +65,7 @@
       <mat-form-field>
         <mat-label>Seuil minimum</mat-label>
         <input matInput type="number" formControlName="minThreshold" min="0" step="1" />
-        <mat-hint>« Stock bas » au seuil ou en dessous</mat-hint>
+        <mat-hint>« Stock bas » si stock ≤ seuil</mat-hint>
         <mat-error>
           @if (form.controls.minThreshold.hasError('required')) {
             Le seuil minimum est obligatoire.
@@ -112,7 +112,9 @@
         <mat-hint>Lecture seule : le stock évolue uniquement par les mouvements de stock.</mat-hint>
       </mat-form-field>
     } @else {
-      <p class="muted">Un nouveau produit démarre avec un stock de 0 ; il évoluera par les mouvements de stock.</p>
+      <p class="form-note">
+        Un nouveau produit démarre avec un stock de 0 ; il évoluera par les mouvements de stock.
+      </p>
     }
   </mat-dialog-content>
 

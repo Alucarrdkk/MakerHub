@@ -1,40 +1,43 @@
 /* La carte du tableau, les colonnes communes et les pastilles sont définies dans styles.scss. */
-
-.header-actions {
-  display: flex;
-  gap: 0.75rem;
-}
-
-.filters {
-  margin-bottom: 1rem;
-}
+@use 'icons';
 
 .type-column {
-  width: 3rem;
+  width: 1%;
 }
 
+/* Icône du type d'alerte dans une petite pastille, comme les indicateurs du tableau de bord. */
 .type-icon {
-  vertical-align: middle;
-  color: var(--mat-sys-on-surface-variant);
-}
+  display: grid;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  border-radius: var(--app-radius-md);
+  background: var(--app-surface-hover);
+  color: var(--app-text-secondary);
+  cursor: help;
 
-/* Le lien et le bouton de lecture tiennent sur une ligne */
-.actions-column {
-  width: 12rem;
-}
-
-/* Notification non lue : liseré bleu, fond teinté et texte appuyé ; la pastille « Non lue »
-   la signale aussi sans dépendre de la couleur. */
-.row--unread {
-  box-shadow: inset 3px 0 0 var(--mat-sys-primary);
-  background: var(--mat-sys-surface-container-low);
-  font-weight: 500;
-
-  .type-icon {
-    color: var(--mat-sys-primary);
+  .mat-icon {
+    @include icons.size(var(--app-icon-sm));
   }
 }
 
 .unread-badge {
-  margin-right: 0.5rem;
+  margin-left: var(--app-space-2);
+}
+
+/* Notification non lue : liseré bleu (sur la première cellule, comme .row--alert), icône teintée
+   et message appuyé ; la pastille « Non lue » la signale aussi sans dépendre de la couleur. */
+.row--unread {
+  > :first-child {
+    box-shadow: inset 3px 0 0 var(--app-primary);
+  }
+
+  .message {
+    font-weight: var(--app-weight-medium);
+  }
+
+  .type-icon {
+    background: var(--app-info-soft);
+    color: var(--app-info);
+  }
 }

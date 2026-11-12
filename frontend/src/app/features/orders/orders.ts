@@ -10,6 +10,8 @@ import { MatTableModule } from '@angular/material/table';
 import { Router, RouterLink } from '@angular/router';
 import { catchError, of, switchMap, tap } from 'rxjs';
 
+import { PageHeader } from '../../shared/components/page-header/page-header';
+import { EmptyState, ErrorState, LoadingState } from '../../shared/components/states/states';
 import { getErrorMessage } from '../../shared/models/api-error';
 import {
   PURCHASE_ORDER_STATUS_BADGES,
@@ -52,6 +54,10 @@ const STATUS_FILTERS: { value: StatusFilter; label: string }[] = [
     MatIconModule,
     MatProgressBarModule,
     MatTableModule,
+    EmptyState,
+    ErrorState,
+    LoadingState,
+    PageHeader,
   ],
   templateUrl: './orders.html',
   styleUrl: './orders.scss',

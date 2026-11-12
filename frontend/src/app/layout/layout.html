@@ -1,42 +1,99 @@
 <mat-sidenav-container class="shell">
-  <mat-sidenav mode="side" opened class="sidebar">
-    <div class="brand">
-      <mat-icon aria-hidden="true">inventory_2</mat-icon>
-      <span>MakerHub</span>
+  <!-- Menu fixe sur grand écran ; tiroir par-dessus le contenu sur un écran étroit. -->
+  <!-- Sur grand écran, le menu ne peut pas être fermé (Échap le ferait sans moyen de le rouvrir). -->
+  <mat-sidenav
+    id="app-sidebar"
+    class="sidebar"
+    [mode]="compact() ? 'over' : 'side'"
+    [opened]="!compact() || drawerOpen()"
+    [disableClose]="!compact()"
+    (openedChange)="drawerOpen.set($event)"
+  >
+    <div class="sidebar-brand">
+      <app-logo />
     </div>
-    <mat-nav-list aria-label="Menu principal">
-      @for (entry of menu(); track entry.route) {
-        <!-- exact: true sinon « / » serait considéré actif sur toutes les pages -->
-        <a
-          mat-list-item
-          [routerLink]="entry.route"
-          routerLinkActive
-          #link="routerLinkActive"
-          [routerLinkActiveOptions]="{ exact: entry.route === '/' }"
-          [activated]="link.isActive"
-        >
-          <mat-icon matListItemIcon aria-hidden="true">{{ entry.icon }}</mat-icon>
-          <span matListItemTitle>{{ entry.label }}</span>
-        </a>
+
+    <nav class="sidebar-nav" aria-label="Menu principal">
+      @for (group of menuSections(); track group.section) {
+        <div class="nav-section">
+          <p class="nav-section-title" [id]="'nav-section-' + $index">{{ group.section }}</p>
+          <ul class="nav-list" [attr.aria-labelledby]="'nav-section-' + $index">
+            @for (entry of group.entries; track entry.route) {
+              <li>
+                <!-- exact: true sinon « / » serait considéré actif sur toutes les pages -->
+                <a
+                  class="nav-item"
+                  [routerLink]="entry.route"
+                  routerLinkActive="nav-item--active"
+                  ariaCurrentWhenActive="page"
+                  [routerLinkActiveOptions]="{ exact: entry.route === '/' }"
+                  (click)="closeDrawer()"
+                >
+                  <mat-icon aria-hidden="true">{{ entry.icon }}</mat-icon>
+                  <span>{{ entry.label }}</span>
+                </a>
+              </li>
+            }
+          </ul>
+        </div>
       }
-    </mat-nav-list>
+    </nav>
   </mat-sidenav>
 
   <mat-sidenav-content class="main">
-    <mat-toolbar class="topbar">
-      <span class="spacer"></span>
-      <app-notification-bell />
-      @if (user(); as currentUser) {
-        <div class="user-info">
-          <span class="user-name">{{ currentUser.fullName }}</span>
-          <span class="user-role">{{ roleLabel() }}</span>
-        </div>
+    <header class="topbar">
+      @if (compact()) {
+        <button
+          mat-icon-button
+          type="button"
+          aria-label="Ouvrir le menu"
+          aria-controls="app-sidebar"
+          [attr.aria-expanded]="drawerOpen()"
+          (click)="drawerOpen.set(true)"
+        >
+          <mat-icon>menu</mat-icon>
+        </button>
       }
-      <button mat-button type="button" (click)="logout()">
-        <mat-icon>logout</mat-icon>
-        Se déconnecter
-      </button>
-    </mat-toolbar>
+
+      <!-- Fil d'Ariane : section du menu, puis page courante. -->
+      <p class="topbar-title">
+        @if (currentEntry(); as entry) {
+          <span class="crumb-section">{{ entry.section }}</span>
+          <mat-icon class="crumb-separator" aria-hidden="true">chevron_right</mat-icon>
+          <span class="crumb-page">{{ entry.label }}</span>
+        }
+      </p>
+
+      <app-notification-bell />
+
+      @if (user(); as currentUser) {
+        <button
+          type="button"
+          class="user-button"
+          [matMenuTriggerFor]="userMenu"
+          [attr.aria-label]="'Compte de ' + currentUser.fullName"
+        >
+          <span class="avatar" aria-hidden="true">{{ initials() }}</span>
+          <span class="user-text">
+            <span class="user-name">{{ currentUser.fullName }}</span>
+            <span class="user-role">{{ roleLabel() }}</span>
+          </span>
+          <mat-icon class="user-chevron" aria-hidden="true">expand_more</mat-icon>
+        </button>
+
+        <mat-menu #userMenu="matMenu" xPosition="before">
+          <div class="user-menu-header">
+            <span class="user-name">{{ currentUser.fullName }}</span>
+            <span class="user-role">{{ roleLabel() }} · {{ currentUser.username }}</span>
+          </div>
+          <mat-divider />
+          <button mat-menu-item type="button" (click)="logout()">
+            <mat-icon>logout</mat-icon>
+            Se déconnecter
+          </button>
+        </mat-menu>
+      }
+    </header>
 
     <main class="content">
       <router-outlet />

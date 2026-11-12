@@ -2,10 +2,11 @@ import { DatePipe, DecimalPipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
-import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { RouterLink } from '@angular/router';
 
 import { AuthService } from '../../core/auth/auth.service';
+import { PageHeader } from '../../shared/components/page-header/page-header';
+import { EmptyState, ErrorState, LoadingState } from '../../shared/components/states/states';
 import { StockoutEstimate } from '../../shared/components/stockout-estimate/stockout-estimate';
 import { getErrorMessage } from '../../shared/models/api-error';
 import {
@@ -45,8 +46,11 @@ const MAX_ORDERS_SHOWN = 6;
     DecimalPipe,
     MatButtonModule,
     MatIconModule,
-    MatProgressBarModule,
     RouterLink,
+    EmptyState,
+    ErrorState,
+    LoadingState,
+    PageHeader,
     StockoutEstimate,
   ],
   templateUrl: './dashboard.html',

@@ -71,6 +71,13 @@ Swagger : http://localhost:8080/swagger-ui.html
 - Injection par constructeur. Pas de Lombok (code explicite, plus simple à défendre) ; `record` pour les DTO.
 - Schéma : jamais de `ddl-auto` créateur, toujours une nouvelle migration `V<n>__description.sql`.
 - Front : composants standalone, signaux, un service HTTP par fonctionnalité, appels relatifs `/api/...`.
+- Front, apparence : tout le style passe par `frontend/src/styles/` — couleurs et tailles dans `_tokens.scss`
+  (bleu acier `#1F4E79`, barre latérale bleu nuit `#14263A`, accent orange `#E07A1F`, couleurs de statut),
+  thème Material dans `_theme.scss`, puis `_base`, `_tables`, `_cards`, `_badges`, `_forms`, `_breakpoints`,
+  `_icons`. Aucune couleur en dur dans une page, pas de `::ng-deep` ni de `!important`. Police Inter et
+  icônes embarquées (aucun CDN : la démo doit fonctionner hors ligne). Chaque page utilise les composants
+  partagés `app-page-header` et les états `shared/components/states` (chargement, vide, erreur) ; le menu
+  est décrit dans `layout/menu.ts` ; le titre d'onglet vient du `title` des routes.
 - Aucun secret dans le dépôt : clés dans `.env` (modèle : `.env.example`).
 
 ## Règles métier
@@ -141,5 +148,6 @@ Chaque étape est vérifiée (build, tests, navigateur) avant la suivante.
 | 5 | Bons de commande + PDF | fait |
 | 6 | Réception des livraisons | fait |
 | 7 | Notifications et tableau de bord | fait |
+| 7b | Refonte visuelle du frontend (identité, thème, coquille, tableaux, dialogues) | fait |
 | 8 | Assistant IA et rapport hebdomadaire | à faire |
 | 9 | Finitions et documentation de défense | à faire |
