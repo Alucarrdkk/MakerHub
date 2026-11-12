@@ -2,20 +2,23 @@
 .stock-summary {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.25rem 1.5rem;
-  margin-bottom: 1rem;
-  padding: 0.75rem 1rem;
-  border-radius: var(--mat-sys-corner-small);
-  background: var(--mat-sys-surface-container);
+  gap: var(--app-space-1) var(--app-space-6);
+  /* L'espacement avec le champ suivant vient de .form-column. */
+  padding: var(--app-space-3) var(--app-space-4);
+  border: 1px solid var(--app-border);
+  border-radius: var(--app-radius-sm);
+  background: var(--app-surface-muted);
+  font-variant-numeric: tabular-nums;
 }
 
+/* Le mouvement fait passer le produit au seuil minimum ou en dessous : à signaler, sans bloquer. */
 .below-threshold {
-  color: var(--mat-sys-error);
+  color: var(--app-warning);
 }
 
 /* Entrée / Sortie sur toute la largeur : le choix doit sauter aux yeux */
 .type-toggle {
-  margin-bottom: 1.25rem;
+  width: 100%;
 
   mat-button-toggle {
     flex: 1;

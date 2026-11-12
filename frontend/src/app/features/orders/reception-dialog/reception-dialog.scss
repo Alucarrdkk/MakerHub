@@ -1,4 +1,4 @@
-/* Classes communes (sku, number-column, error-banner, muted) : voir styles.scss. */
+/* Classes communes (simple-table, sku, number-column, error-banner, muted) : voir styles.scss. */
 
 /* Consigne à gauche, raccourcis à droite ; passent l'un sous l'autre si la place manque */
 .intro {
@@ -6,7 +6,7 @@
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 0.5rem 1rem;
+  gap: var(--app-space-2) var(--app-space-4);
 
   p {
     flex: 1 1 20rem;
@@ -16,42 +16,32 @@
 
 .shortcuts {
   display: flex;
-  gap: 0.25rem;
+  gap: var(--app-space-1);
 }
 
-/* Tableau simple (pas de mat-table) : quelques lignes saisies d'affilée avec Tab */
+/* Le tableau est encadré comme une carte : on voit d'un coup d'œil ce qui est à saisir. */
 .reception-table {
-  width: 100%;
-  margin: 0.75rem 0;
-  border-collapse: collapse;
-
-  th {
-    padding: 0.5rem;
-    font: var(--mat-sys-label-medium);
-    color: var(--mat-sys-on-surface-variant);
-    text-align: left;
-    border-bottom: 1px solid var(--mat-sys-outline-variant);
-  }
-
-  td {
-    padding: 0.25rem 0.5rem;
-    border-bottom: 1px solid var(--mat-sys-outline-variant);
-  }
-
-  /* Placé après la règle générale ci-dessus : les en-têtes de nombres restent alignés à droite */
-  th.number-column {
-    text-align: right;
-  }
+  margin: var(--app-space-4) 0;
+  border: 1px solid var(--app-border);
+  border-radius: var(--app-radius-md);
+  border-collapse: separate;
+  border-spacing: 0;
+  overflow: hidden;
 }
 
 .quantity-field {
   width: 9rem;
 }
 
+/* Résumé de ce qui va être enregistré, dans un encart neutre (rouge s'il reste une erreur de saisie). */
 .summary {
   margin: 0;
+  padding: var(--app-space-3) var(--app-space-4);
+  border-radius: var(--app-radius-sm);
+  background: var(--app-surface-muted);
 }
 
-.error-text {
-  color: var(--mat-sys-error);
+.summary--error {
+  background: var(--app-error-soft);
+  color: var(--app-error);
 }

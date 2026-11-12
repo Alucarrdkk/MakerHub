@@ -14,7 +14,7 @@
   <div class="notification-menu-title">Notifications non lues</div>
 
   @if (loading()) {
-    <p class="notification-menu-message">Chargement…</p>
+    <app-loading-state label="Chargement des notifications…" />
   } @else if (loadFailed()) {
     <p class="notification-menu-message notification-menu-error">
       Impossible de charger les notifications.
@@ -36,7 +36,7 @@
         </span>
       </button>
     } @empty {
-      <p class="notification-menu-message">Aucune notification non lue.</p>
+      <app-empty-state icon="notifications_none" message="Aucune notification non lue." />
     }
   }
 

@@ -24,7 +24,12 @@ import { MatTooltipModule } from '@angular/material/tooltip';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { filter, Observable } from 'rxjs';
 
-import { ConfirmDialog, ConfirmDialogData } from '../../../shared/components/confirm-dialog/confirm-dialog';
+import {
+  ConfirmDialog,
+  ConfirmDialogData,
+} from '../../../shared/components/confirm-dialog/confirm-dialog';
+import { PageHeader } from '../../../shared/components/page-header/page-header';
+import { EmptyState, ErrorState, LoadingState } from '../../../shared/components/states/states';
 import { getErrorMessage } from '../../../shared/models/api-error';
 import {
   hasReception,
@@ -72,6 +77,10 @@ import { openReceptionDialog } from '../reception-dialog/reception-dialog';
     MatProgressBarModule,
     MatTableModule,
     MatTooltipModule,
+    EmptyState,
+    ErrorState,
+    LoadingState,
+    PageHeader,
   ],
   templateUrl: './order-detail.html',
   styleUrl: './order-detail.scss',
@@ -193,7 +202,9 @@ export class OrderDetail {
     this.quantityForm.reset({ quantity: line.quantityOrdered });
     this.editingLineId.set(line.id);
     // Le champ n'existe qu'après le prochain affichage : on y place alors le curseur, texte sélectionné.
-    afterNextRender(() => this.quantityInput()?.nativeElement.select(), { injector: this.injector });
+    afterNextRender(() => this.quantityInput()?.nativeElement.select(), {
+      injector: this.injector,
+    });
   }
 
   cancelEdit(): void {
@@ -223,12 +234,17 @@ export class OrderDetail {
       message: `Retirer « ${line.name} » (${line.sku}) du bon ${order.reference} ?`,
       confirmLabel: 'Retirer',
     }).subscribe(() =>
-      this.runAction(this.orderService.deleteLine(order.id, line.id), `« ${line.name} » retiré du bon.`),
+      this.runAction(
+        this.orderService.deleteLine(order.id, line.id),
+        `« ${line.name} » retiré du bon.`,
+      ),
     );
   }
 
   openAddLine(order: PurchaseOrderDetail): void {
-    openAddLineDialog(this.dialog, order).subscribe((updated) => this.applyDialogResult(updated, 'Ligne ajoutée.'));
+    openAddLineDialog(this.dialog, order).subscribe((updated) =>
+      this.applyDialogResult(updated, 'Ligne ajoutée.'),
+    );
   }
 
   // --- Actions sur le bon ---
@@ -241,7 +257,9 @@ export class OrderDetail {
         `La livraison sera prévue dans ${order.supplierLeadTimeDays} jour(s), selon le délai du fournisseur.`,
       confirmLabel: 'Valider',
       danger: false,
-    }).subscribe(() => this.runAction(this.orderService.validate(order.id), `Bon ${order.reference} validé.`));
+    }).subscribe(() =>
+      this.runAction(this.orderService.validate(order.id), `Bon ${order.reference} validé.`),
+    );
   }
 
   confirmCancel(order: PurchaseOrderDetail): void {
@@ -250,7 +268,9 @@ export class OrderDetail {
       message: `Le bon ${order.reference} sera annulé définitivement. Prévenez le fournisseur si la commande lui a déjà été envoyée.`,
       confirmLabel: 'Annuler le bon',
       cancelLabel: 'Garder le bon',
-    }).subscribe(() => this.runAction(this.orderService.cancel(order.id), `Bon ${order.reference} annulé.`));
+    }).subscribe(() =>
+      this.runAction(this.orderService.cancel(order.id), `Bon ${order.reference} annulé.`),
+    );
   }
 
   confirmDeleteDraft(order: PurchaseOrderDetail): void {
@@ -288,7 +308,9 @@ export class OrderDetail {
         `Cette action est définitive.`,
       confirmLabel: 'Solder le bon',
       cancelLabel: 'Garder le bon',
-    }).subscribe(() => this.runAction(this.orderService.close(order.id), `Bon ${order.reference} soldé.`));
+    }).subscribe(() =>
+      this.runAction(this.orderService.close(order.id), `Bon ${order.reference} soldé.`),
+    );
   }
 
   exportPdf(order: PurchaseOrderDetail): void {
@@ -316,7 +338,10 @@ export class OrderDetail {
    * le bon a changé ailleurs (ex. validé ou réceptionné depuis un autre poste) : recharger garantit
    * d'afficher son état réel.
    */
-  private applyDialogResult(updated: PurchaseOrderDetail | undefined, successMessage: string): void {
+  private applyDialogResult(
+    updated: PurchaseOrderDetail | undefined,
+    successMessage: string,
+  ): void {
     if (updated) {
       this.order.set(updated);
       this.toast.success(successMessage);

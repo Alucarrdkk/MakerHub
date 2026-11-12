@@ -4,7 +4,7 @@
   <mat-dialog-content class="form-column">
     @if (saveError(); as message) {
       <div class="error-banner" role="alert">
-        <mat-icon aria-hidden="true">error</mat-icon>
+        <mat-icon aria-hidden="true">error_outline</mat-icon>
         <span>{{ message }}</span>
       </div>
     }
@@ -49,7 +49,8 @@
     </mat-form-field>
 
     <mat-form-field>
-      <mat-label>Mot de passe</mat-label>
+      <!-- En modification, le mot de passe est facultatif (vide = inchangé) : on le dit dans le libellé. -->
+      <mat-label>{{ isEditMode ? 'Mot de passe (facultatif)' : 'Mot de passe' }}</mat-label>
       <input matInput type="password" formControlName="password" autocomplete="new-password" />
       @if (isEditMode) {
         <mat-hint>Laisser vide pour ne pas le changer.</mat-hint>

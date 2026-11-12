@@ -1,54 +1,248 @@
-/* Disposition : menu fixe à gauche, barre du haut et contenu à droite */
+/* Coquille : menu sombre à gauche, barre du haut claire et contenu à droite. */
+@use 'breakpoints' as bp;
+@use 'icons';
+
 .shell {
   height: 100vh;
-  background: var(--mat-sys-surface-container-low);
 }
+
+/* --- Barre latérale --- */
 
 .sidebar {
-  width: 15rem;
-  border-right: 1px solid var(--mat-sys-outline-variant);
+  width: var(--app-sidebar-width);
+  border-right: 0;
+  color: var(--app-sidebar-text);
 }
 
-.brand {
+.sidebar-brand {
   display: flex;
   align-items: center;
-  gap: 0.5rem;
-  height: 64px;
-  padding: 0 1.25rem;
-  font: var(--mat-sys-title-large);
-  border-bottom: 1px solid var(--mat-sys-outline-variant);
+  height: var(--app-topbar-height);
+  padding: 0 var(--app-space-5);
+  color: var(--app-surface);
+  border-bottom: 1px solid var(--app-sidebar-border);
+}
 
-  mat-icon {
-    color: var(--mat-sys-primary);
+.sidebar-nav {
+  padding: var(--app-space-4) var(--app-space-3);
+}
+
+.nav-section + .nav-section {
+  margin-top: var(--app-space-5);
+}
+
+.nav-section-title {
+  margin: 0 0 var(--app-space-1);
+  padding: 0 var(--app-space-3);
+  font-size: 0.6875rem;
+  font-weight: var(--app-weight-semibold);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--app-sidebar-muted);
+}
+
+.nav-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.nav-item {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--app-space-3);
+  height: 2.375rem;
+  padding: 0 var(--app-space-3);
+  border-radius: var(--app-radius-sm);
+  font-weight: var(--app-weight-medium);
+  color: var(--app-sidebar-text);
+  transition:
+    background-color var(--app-transition),
+    color var(--app-transition);
+
+  .mat-icon {
+    @include icons.size(var(--app-icon-md));
+    color: var(--app-sidebar-muted);
+    transition: color var(--app-transition);
+  }
+
+  &:hover {
+    background: var(--app-sidebar-hover);
+    color: var(--app-surface);
+    text-decoration: none;
+
+    .mat-icon {
+      color: var(--app-sidebar-text);
+    }
+  }
+
+  /* Le focus bleu par défaut serait invisible sur le bleu nuit : contour clair. */
+  &:focus-visible {
+    outline-color: var(--app-sidebar-text);
+    outline-offset: -2px;
   }
 }
 
-.topbar {
-  background: var(--mat-sys-surface);
-  border-bottom: 1px solid var(--mat-sys-outline-variant);
-  gap: 1rem;
+/* Page active : fond éclairci et liseré orange à gauche. */
+.nav-item--active {
+  background: var(--app-sidebar-active);
+  color: var(--app-surface);
+
+  .mat-icon {
+    color: var(--app-surface);
+  }
+
+  &::before {
+    content: '';
+    position: absolute;
+    top: var(--app-space-2);
+    bottom: var(--app-space-2);
+    left: 0;
+    width: 3px;
+    border-radius: 0 3px 3px 0;
+    background: var(--app-accent);
+  }
 }
 
-.spacer {
-  flex: 1;
-}
+/* --- Barre du haut --- */
 
-.user-info {
+.main {
   display: flex;
   flex-direction: column;
-  align-items: flex-end;
-  line-height: 1.2;
+}
+
+/* Collée en haut de la zone qui défile : le titre et la cloche restent visibles. */
+.topbar {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--app-space-2);
+  height: var(--app-topbar-height);
+  padding: 0 var(--app-space-6);
+  box-sizing: border-box;
+  background: var(--app-surface);
+  border-bottom: 1px solid var(--app-border);
+}
+
+.topbar-title {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: var(--app-space-1);
+  min-width: 0;
+  margin: 0;
+  white-space: nowrap;
+}
+
+.crumb-section {
+  color: var(--app-text-secondary);
+}
+
+.crumb-separator {
+  @include icons.size(var(--app-icon-sm));
+  color: var(--app-border-strong);
+}
+
+.crumb-page {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-weight: var(--app-weight-semibold);
+}
+
+/* Bouton du compte : pastille d'initiales, nom et rôle ; ouvre le menu « Se déconnecter ». */
+.user-button {
+  display: flex;
+  align-items: center;
+  gap: var(--app-space-2);
+  margin-left: var(--app-space-2);
+  padding: var(--app-space-1) var(--app-space-2) var(--app-space-1) var(--app-space-1);
+  border: 0;
+  border-radius: var(--app-radius-md);
+  background: none;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color var(--app-transition);
+
+  &:hover,
+  &[aria-expanded='true'] {
+    background: var(--app-surface-hover);
+  }
+}
+
+.avatar {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  border-radius: 50%;
+  background: var(--app-primary);
+  color: var(--app-surface);
+  font-size: var(--app-text-xs);
+  font-weight: var(--app-weight-semibold);
+  letter-spacing: 0.02em;
+}
+
+.user-text,
+.user-menu-header {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.25;
 }
 
 .user-name {
-  font: var(--mat-sys-title-small);
+  font-weight: var(--app-weight-semibold);
 }
 
 .user-role {
-  font: var(--mat-sys-body-small);
-  color: var(--mat-sys-on-surface-variant);
+  font-size: var(--app-text-xs);
+  color: var(--app-text-secondary);
 }
 
+.user-chevron {
+  @include icons.size(var(--app-icon-md));
+  color: var(--app-text-secondary);
+}
+
+.user-menu-header {
+  padding: var(--app-space-2) var(--app-space-4) var(--app-space-3);
+}
+
+/* --- Contenu --- */
+
+/* Largeur maximale confortable sur grand écran, centrée ; marges régulières. */
 .content {
-  padding: 1.5rem;
+  width: 100%;
+  max-width: var(--app-content-max-width);
+  margin: 0 auto;
+  padding: var(--app-space-6) var(--app-space-8) var(--app-space-8);
+  box-sizing: border-box;
+}
+
+/* Écran étroit : marges réduites, nom de l'utilisateur masqué (les initiales suffisent). */
+@include bp.below(bp.$compact-layout) {
+  .topbar {
+    padding: 0 var(--app-space-4) 0 var(--app-space-2);
+  }
+
+  .content {
+    padding: var(--app-space-5) var(--app-space-5) var(--app-space-8);
+  }
+}
+
+@include bp.below(bp.$phone) {
+  .user-text,
+  .crumb-section,
+  .crumb-separator {
+    display: none;
+  }
 }

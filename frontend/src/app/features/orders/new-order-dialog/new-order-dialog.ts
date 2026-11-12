@@ -42,7 +42,7 @@ export function openNewOrderDialog(dialog: MatDialog): Observable<PurchaseOrderD
       <mat-dialog-content class="form-column">
         @if (saveError(); as message) {
           <div class="error-banner" role="alert">
-            <mat-icon aria-hidden="true">error</mat-icon>
+            <mat-icon aria-hidden="true">error_outline</mat-icon>
             <span>{{ message }}</span>
           </div>
         }

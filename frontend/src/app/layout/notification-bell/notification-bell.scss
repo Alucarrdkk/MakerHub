@@ -8,32 +8,41 @@
 
 .notification-menu {
   .notification-menu-title {
-    padding: 0.5rem 1rem;
-    font: var(--mat-sys-title-small);
+    padding: var(--app-space-2) var(--app-space-4) var(--app-space-3);
+    font-size: var(--app-text-md);
+    font-weight: var(--app-weight-semibold);
+    border-bottom: 1px solid var(--app-border);
   }
 
   .notification-menu-message {
     margin: 0;
-    padding: 0.5rem 1rem 0.75rem;
-    color: var(--mat-sys-on-surface-variant);
+    padding: var(--app-space-4);
+    color: var(--app-text-secondary);
   }
 
   .notification-menu-error {
-    color: var(--mat-sys-error);
+    color: var(--app-error);
   }
 
   /* Un message peut tenir sur plusieurs lignes : l'icône reste alignée en haut */
   .notification-menu-item {
     align-items: flex-start;
-    padding-top: 0.5rem;
-    padding-bottom: 0.5rem;
+    padding-top: var(--app-space-3);
+    padding-bottom: var(--app-space-3);
 
     .mat-icon {
-      color: var(--mat-sys-primary);
+      margin-top: 2px;
+      color: var(--app-primary);
     }
+  }
+
+  .notification-menu-text {
+    font-size: var(--app-text-sm);
+    line-height: 1.45;
   }
 
   .notification-menu-text .detail {
     display: block;
+    margin-top: 2px;
   }
 }

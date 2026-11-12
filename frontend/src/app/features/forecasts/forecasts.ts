@@ -9,6 +9,8 @@ import { MatTableModule } from '@angular/material/table';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { RouterLink } from '@angular/router';
 
+import { PageHeader } from '../../shared/components/page-header/page-header';
+import { EmptyState, ErrorState, LoadingState } from '../../shared/components/states/states';
 import { StockoutEstimate } from '../../shared/components/stockout-estimate/stockout-estimate';
 import { getErrorMessage } from '../../shared/models/api-error';
 import {
@@ -39,6 +41,10 @@ import { ForecastService } from './forecast.service';
     MatTableModule,
     MatTooltipModule,
     RouterLink,
+    EmptyState,
+    ErrorState,
+    LoadingState,
+    PageHeader,
     StockoutEstimate,
   ],
   templateUrl: './forecasts.html',

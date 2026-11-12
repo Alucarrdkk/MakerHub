@@ -11,11 +11,12 @@ import {
 import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import { MAT_FORM_FIELD_DEFAULT_OPTIONS } from '@angular/material/form-field';
 import { MatPaginatorIntl } from '@angular/material/paginator';
-import { provideRouter } from '@angular/router';
+import { provideRouter, TitleStrategy } from '@angular/router';
 
 import { routes } from './app.routes';
 import { authInterceptor } from './core/auth/auth.interceptor';
 import { AuthService } from './core/auth/auth.service';
+import { PageTitleStrategy } from './core/page-title.strategy';
 import { FrenchPaginatorIntl } from './shared/i18n/french-paginator-intl';
 
 // Données de format françaises (séparateurs, symbole €…) utilisées par les pipes number et currency :
@@ -31,6 +32,8 @@ export const appConfig: ApplicationConfig = {
   providers: [
     provideBrowserGlobalErrorListeners(),
     provideRouter(routes),
+    // Titre de l'onglet « Page — MakerHub », d'après la propriété `title` de chaque route.
+    { provide: TitleStrategy, useClass: PageTitleStrategy },
     provideHttpClient(withInterceptors([authInterceptor])),
     // Avant le premier affichage, on restaure la session à partir du jeton stocké :
     // un rafraîchissement de la page ne déconnecte donc pas l'utilisateur.

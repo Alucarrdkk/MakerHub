@@ -17,6 +17,7 @@ import { Router, RouterLink } from '@angular/router';
 import { catchError, EMPTY, filter, switchMap, timer } from 'rxjs';
 
 import { AuthService } from '../../core/auth/auth.service';
+import { EmptyState, LoadingState } from '../../shared/components/states/states';
 import { NotificationService } from '../../features/notifications/notification.service';
 import { NotificationStore } from '../../features/notifications/notification.store';
 import {
@@ -45,6 +46,8 @@ const LATEST_COUNT = 10;
   imports: [
     DatePipe,
     RouterLink,
+    EmptyState,
+    LoadingState,
     MatBadgeModule,
     MatButtonModule,
     MatDividerModule,

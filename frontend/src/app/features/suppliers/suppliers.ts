@@ -4,12 +4,21 @@ import { MatDialog } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { MatTableModule } from '@angular/material/table';
+import { MatTooltipModule } from '@angular/material/tooltip';
 
-import { ConfirmDialog, ConfirmDialogData } from '../../shared/components/confirm-dialog/confirm-dialog';
+import {
+  ConfirmDialog,
+  ConfirmDialogData,
+} from '../../shared/components/confirm-dialog/confirm-dialog';
+import { PageHeader } from '../../shared/components/page-header/page-header';
+import { EmptyState, ErrorState, LoadingState } from '../../shared/components/states/states';
 import { getErrorMessage } from '../../shared/models/api-error';
 import { Supplier } from '../../shared/models/supplier';
 import { ToastService } from '../../shared/services/toast.service';
-import { SupplierFormDialog, SupplierFormDialogData } from './supplier-form-dialog/supplier-form-dialog';
+import {
+  SupplierFormDialog,
+  SupplierFormDialogData,
+} from './supplier-form-dialog/supplier-form-dialog';
 import { SupplierService } from './supplier.service';
 
 /**
@@ -18,7 +27,17 @@ import { SupplierService } from './supplier.service';
  */
 @Component({
   selector: 'app-suppliers',
-  imports: [MatButtonModule, MatIconModule, MatProgressBarModule, MatTableModule],
+  imports: [
+    MatButtonModule,
+    MatIconModule,
+    MatProgressBarModule,
+    MatTableModule,
+    MatTooltipModule,
+    EmptyState,
+    ErrorState,
+    LoadingState,
+    PageHeader,
+  ],
   templateUrl: './suppliers.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })

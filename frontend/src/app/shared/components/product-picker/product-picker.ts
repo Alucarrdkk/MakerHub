@@ -1,5 +1,10 @@
 import { ChangeDetectionStrategy, Component, computed, effect, input, signal } from '@angular/core';
-import { AbstractControl, FormControl, ReactiveFormsModule, ValidationErrors } from '@angular/forms';
+import {
+  AbstractControl,
+  FormControl,
+  ReactiveFormsModule,
+  ValidationErrors,
+} from '@angular/forms';
 import { MatAutocompleteModule } from '@angular/material/autocomplete';
 import { MatButtonModule } from '@angular/material/button';
 import { MatFormFieldModule, SubscriptSizing } from '@angular/material/form-field';
@@ -20,7 +25,9 @@ export function asProduct(value: ProductPickerValue): Product | null {
 }
 
 /** Validateur « produit obligatoire » : un texte tapé sans choisir d'option ne suffit pas. */
-export function productSelected(control: AbstractControl<ProductPickerValue>): ValidationErrors | null {
+export function productSelected(
+  control: AbstractControl<ProductPickerValue>,
+): ValidationErrors | null {
   return asProduct(control.value) ? null : { productRequired: true };
 }
 
@@ -31,7 +38,8 @@ export function filterProducts(products: Product[], search: string): Product[] {
     return products;
   }
   return products.filter(
-    (product) => product.sku.toLowerCase().includes(term) || product.name.toLowerCase().includes(term),
+    (product) =>
+      product.sku.toLowerCase().includes(term) || product.name.toLowerCase().includes(term),
   );
 }
 
@@ -45,7 +53,14 @@ export function filterProducts(products: Product[], search: string): Product[] {
  */
 @Component({
   selector: 'app-product-picker',
-  imports: [ReactiveFormsModule, MatAutocompleteModule, MatButtonModule, MatFormFieldModule, MatIconModule, MatInputModule],
+  imports: [
+    ReactiveFormsModule,
+    MatAutocompleteModule,
+    MatButtonModule,
+    MatFormFieldModule,
+    MatIconModule,
+    MatInputModule,
+  ],
   template: `
     <mat-form-field [subscriptSizing]="subscriptSizing()">
       <mat-label>{{ label() }}</mat-label>
@@ -58,13 +73,24 @@ export function filterProducts(products: Product[], search: string): Product[] {
         autocomplete="off"
       />
       @if (value()) {
-        <button matSuffix mat-icon-button type="button" aria-label="Effacer le produit" (click)="clear()">
+        <button
+          matSuffix
+          mat-icon-button
+          type="button"
+          aria-label="Effacer le produit"
+          (click)="clear()"
+        >
           <mat-icon>close</mat-icon>
         </button>
       }
       <!-- requireSelection : un texte qui ne correspond à aucune option est effacé en quittant le champ.
            autoActiveFirstOption : Entrée choisit directement le premier résultat (saisie rapide). -->
-      <mat-autocomplete #auto="matAutocomplete" [displayWith]="displayProduct" requireSelection autoActiveFirstOption>
+      <mat-autocomplete
+        #auto="matAutocomplete"
+        [displayWith]="displayProduct"
+        requireSelection
+        autoActiveFirstOption
+      >
         @for (product of filteredProducts(); track product.id) {
           <mat-option [value]="product">
             <span class="sku">{{ product.sku }}</span>
@@ -86,10 +112,9 @@ export function filterProducts(products: Product[], search: string): Product[] {
       width: 100%;
     }
 
+    /* .sku vient de styles.scss ; ici, seulement son écart avec le nom dans la liste. */
     .sku {
-      margin-right: 0.5rem;
-      font-family: ui-monospace, 'Cascadia Mono', Consolas, monospace;
-      color: var(--mat-sys-on-surface-variant);
+      margin-right: var(--app-space-2);
     }
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,

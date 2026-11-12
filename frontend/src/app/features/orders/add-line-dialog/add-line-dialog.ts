@@ -3,7 +3,12 @@ import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@a
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
-import { MAT_DIALOG_DATA, MatDialog, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
+import {
+  MAT_DIALOG_DATA,
+  MatDialog,
+  MatDialogModule,
+  MatDialogRef,
+} from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
@@ -34,7 +39,10 @@ export function openAddLineDialog(
   order: PurchaseOrderDetail,
 ): Observable<PurchaseOrderDetail | undefined> {
   return dialog
-    .open<AddLineDialog, PurchaseOrderDetail, PurchaseOrderDetail>(AddLineDialog, { data: order, width: '32rem' })
+    .open<AddLineDialog, PurchaseOrderDetail, PurchaseOrderDetail>(AddLineDialog, {
+      data: order,
+      width: '32rem',
+    })
     .afterClosed();
 }
 
@@ -61,7 +69,8 @@ export function openAddLineDialog(
 export class AddLineDialog {
   private readonly orderService = inject(PurchaseOrderService);
   private readonly productService = inject(ProductService);
-  private readonly dialogRef = inject<MatDialogRef<AddLineDialog, PurchaseOrderDetail>>(MatDialogRef);
+  private readonly dialogRef =
+    inject<MatDialogRef<AddLineDialog, PurchaseOrderDetail>>(MatDialogRef);
 
   readonly order = inject<PurchaseOrderDetail>(MAT_DIALOG_DATA);
   readonly limits = { ORDER_QUANTITY_MIN, ORDER_QUANTITY_MAX };
@@ -72,7 +81,8 @@ export class AddLineDialog {
   readonly saveError = signal<string | null>(null);
 
   readonly form = new FormGroup({
-    product: new FormControl<ProductPickerValue>(null, productSelected),
+    // Validators.required affiche l'astérisque ; productSelected exige en plus un produit de la liste.
+    product: new FormControl<ProductPickerValue>(null, [Validators.required, productSelected]),
     quantity: new FormControl<number | null>(null, [
       Validators.required,
       integer,
@@ -82,7 +92,9 @@ export class AddLineDialog {
   });
 
   /** Valeur du formulaire sous forme de signal, pour l'avertissement de conditionnement sans abonnement manuel. */
-  private readonly formValue = toSignal(this.form.valueChanges, { initialValue: this.form.getRawValue() });
+  private readonly formValue = toSignal(this.form.valueChanges, {
+    initialValue: this.form.getRawValue(),
+  });
   readonly selectedProduct = computed(() => asProduct(this.formValue().product ?? null));
 
   /** Vrai si une quantité entière est saisie mais ne tombe pas sur un nombre entier de colis. */

@@ -11,6 +11,8 @@ import { MatTooltipModule } from '@angular/material/tooltip';
 import { RouterLink } from '@angular/router';
 import { catchError, of, switchMap, tap } from 'rxjs';
 
+import { PageHeader } from '../../shared/components/page-header/page-header';
+import { EmptyState, ErrorState, LoadingState } from '../../shared/components/states/states';
 import { getErrorMessage } from '../../shared/models/api-error';
 import {
   AppNotification,
@@ -54,6 +56,10 @@ const EMPTY_PAGE: Page<AppNotification> = {
     MatProgressBarModule,
     MatTableModule,
     MatTooltipModule,
+    EmptyState,
+    ErrorState,
+    LoadingState,
+    PageHeader,
   ],
   templateUrl: './notifications.html',
   styleUrl: './notifications.scss',

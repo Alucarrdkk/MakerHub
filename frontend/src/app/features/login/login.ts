@@ -8,13 +8,34 @@ import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { Router } from '@angular/router';
 
 import { AuthService } from '../../core/auth/auth.service';
+import { Logo } from '../../shared/components/logo/logo';
 import { getErrorMessage } from '../../shared/models/api-error';
+
+/** Points clés présentés sur le volet d'identité de la page de connexion. */
+const KEY_POINTS = [
+  {
+    icon: 'inventory_2',
+    title: 'Un stock toujours juste',
+    text: 'Chaque entrée et chaque sortie est tracée, avec son auteur et son motif.',
+  },
+  {
+    icon: 'trending_down',
+    title: 'Les ruptures anticipées',
+    text: 'Date de rupture estimée et quantités à commander, chiffrées et expliquées.',
+  },
+  {
+    icon: 'local_shipping',
+    title: 'Des commandes suivies',
+    text: 'Bons de commande, réceptions partielles et retards de livraison au même endroit.',
+  },
+];
 
 /** Page de connexion : seule page accessible sans être connecté. */
 @Component({
   selector: 'app-login',
   imports: [
     ReactiveFormsModule,
+    Logo,
     MatButtonModule,
     MatFormFieldModule,
     MatIconModule,
@@ -28,6 +49,8 @@ import { getErrorMessage } from '../../shared/models/api-error';
 export class Login {
   private readonly authService = inject(AuthService);
   private readonly router = inject(Router);
+
+  readonly keyPoints = KEY_POINTS;
 
   readonly form = inject(NonNullableFormBuilder).group({
     username: ['', Validators.required],
