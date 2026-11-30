@@ -37,7 +37,7 @@ docs/       support de défense (architecture, formules, parcours de démo)
 ```
 
 - **Backend** : un paquet par fonctionnalité (`auth`, `user`, `supplier`, `product`, `stock`, `forecast`,
-  `order`, `notification`, `dashboard`, `ai`) + `common` (erreurs, config) et `security` (JWT).
+  `order`, `notification`, `dashboard`, `ai`, `report`) + `common` (erreurs, config) et `security` (JWT).
   Organisation interne toujours identique : `XxxController` → `XxxService` → `XxxRepository` → entité `Xxx`,
   avec un sous-paquet `dto/`.
 - **Frontend** (`src/app`) : `core/` (auth, interceptor, guards), `shared/` (modèles, composants réutilisables),
@@ -131,6 +131,11 @@ Swagger : http://localhost:8080/swagger-ui.html
 
 Variable `AI_PROVIDER` dans `.env` : `anthropic` (Claude) ou `google-genai` (Gemini), avec la clé
 correspondante (`ANTHROPIC_API_KEY` / `GEMINI_API_KEY`). Aucun changement de code.
+Modèles surchargeables par `ANTHROPIC_MODEL` (défaut `claude-opus-5-5`) et `GEMINI_MODEL` (défaut `gemini-3.5-flash`).
+Le `.env` est lu comme fichier de propriétés : une variable laissée vide vaut « vide », pas la valeur par défaut
+(clés à `not-set`, lignes de modèle commentées, voir `.env.example`). Sans clé (valeur `not-set`), l'application fonctionne et l'IA répond « assistant non configuré » (HTTP 503) ;
+les tests n'utilisent ni clé ni réseau. Ne jamais définir `temperature`, `top-p`, `top-k` ni `tool-choice`
+(refusés par `claude-opus-5-5`). Conception : `docs/architecture/assistant-ia.md` et `docs/adr/`.
 
 ## Git / GitHub
 
@@ -157,5 +162,5 @@ Chaque étape est vérifiée (build, tests, navigateur) avant la suivante.
 | 6 | Réception des livraisons | fait |
 | 7 | Notifications et tableau de bord | fait |
 | 7b | Refonte visuelle du frontend (identité, thème, coquille, tableaux, dialogues) | fait |
-| 8 | Assistant IA et rapport hebdomadaire | à faire |
+| 8 | Assistant IA et rapport hebdomadaire (conception : `docs/architecture/assistant-ia.md`) | fait — recette avec une vraie clé à faire |
 | 9 | Finitions et documentation de défense | à faire |

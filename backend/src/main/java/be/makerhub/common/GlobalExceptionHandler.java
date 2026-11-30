@@ -22,6 +22,8 @@ import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 
+import be.makerhub.ai.AiException;
+
 /**
  * Point unique de traduction des exceptions en réponses HTTP au format {@link ApiError}.
  * Les services lèvent des exceptions métier ; ce sont ces méthodes qui choisissent le code HTTP,
@@ -57,6 +59,29 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(TypeMismatchException.class)
     public ResponseEntity<ApiError> handleTypeMismatch(TypeMismatchException exception) {
         return build(HttpStatus.BAD_REQUEST, "Requête invalide : paramètre « " + exception.getValue() + " » incorrect");
+    }
+
+    /** Demande mal formée détectée par un service (règle de forme que Bean Validation ne sait pas exprimer). */
+    @ExceptionHandler(InvalidRequestException.class)
+    public ResponseEntity<ApiError> handleInvalidRequest(InvalidRequestException exception) {
+        return build(HttpStatus.BAD_REQUEST, exception.getMessage());
+    }
+
+    /**
+     * Échec d'un appel à l'IA (assistant, rapport hebdomadaire) : le message français est déjà prêt,
+     * seul le code HTTP dépend de la raison.
+     * 503 : IA non configurée (pas de clé) ; 422 : refus du modèle ou question trop vaste (trop d'outils,
+     * budget de jetons épuisé en réflexion) ; 502 : erreur du fournisseur ; 504 : échéance dépassée.
+     */
+    @ExceptionHandler(AiException.class)
+    public ResponseEntity<ApiError> handleAi(AiException exception) {
+        HttpStatus status = switch (exception.getFailure()) {
+            case NOT_CONFIGURED -> HttpStatus.SERVICE_UNAVAILABLE;
+            case REFUSED, TOO_MANY_STEPS, TOO_COMPLEX -> HttpStatus.UNPROCESSABLE_CONTENT;
+            case PROVIDER_ERROR -> HttpStatus.BAD_GATEWAY;
+            case TIMEOUT -> HttpStatus.GATEWAY_TIMEOUT;
+        };
+        return build(status, exception.getMessage());
     }
 
     @ExceptionHandler(ResourceNotFoundException.class)

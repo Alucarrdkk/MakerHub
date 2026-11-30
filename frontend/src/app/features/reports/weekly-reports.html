@@ -1,0 +1,119 @@
+<app-page-header
+  heading="Rapports hebdomadaires"
+  subtitle="Bilan de la semaine écoulée et prévisions de la suivante, rédigés par l'IA à partir des chiffres de MakerHub."
+>
+  <!-- L'infobulle est posée sur un conteneur : un bouton désactivé ne réagit pas au survol. -->
+  <span
+    [matTooltip]="
+      notConfigured()
+        ? 'Assistant IA non configuré : clé API à renseigner dans le fichier .env'
+        : ''
+    "
+  >
+    <button
+      mat-flat-button
+      type="button"
+      [disabled]="checking() || generating() || notConfigured()"
+      (click)="generate()"
+    >
+      <mat-icon>summarize</mat-icon>
+      Générer le rapport de la semaine dernière
+    </button>
+  </span>
+</app-page-header>
+
+@if (notConfigured()) {
+  <p class="form-note page-note">
+    La génération est désactivée : l'assistant IA n'est pas configuré. Ajoutez la clé API dans le
+    fichier .env (voir .env.example) puis redémarrez l'application. Les rapports existants restent
+    consultables.
+  </p>
+}
+
+@if (generating()) {
+  <app-loading-state class="card page-note" label="Rédaction du rapport (jusqu'à 1 minute 30)…" />
+} @else if (generateError(); as message) {
+  <p class="error-banner" role="alert">
+    <mat-icon aria-hidden="true">error_outline</mat-icon>
+    {{ message }}
+  </p>
+}
+
+<div class="table-card">
+  @if (loading() && reports().length > 0) {
+    <mat-progress-bar
+      class="table-progress"
+      mode="indeterminate"
+      aria-label="Chargement des rapports"
+    />
+  }
+
+  <div class="table-scroll">
+    <table mat-table [dataSource]="reports()">
+      <ng-container matColumnDef="week">
+        <th mat-header-cell *matHeaderCellDef>Semaine</th>
+        <!-- Un vrai lien, en plus du clic sur la ligne : accessible au clavier et ouvrable dans un onglet. -->
+        <td mat-cell *matCellDef="let report" class="nowrap">
+          <a [routerLink]="['/reports', report.id]" (click)="$event.stopPropagation()"
+            >Semaine {{ report.weekNumber }}</a
+          >
+        </td>
+      </ng-container>
+
+      <ng-container matColumnDef="period">
+        <th mat-header-cell *matHeaderCellDef class="col-grow">Période</th>
+        <td mat-cell *matCellDef="let report" class="col-grow nowrap">
+          {{ report.weekStart | date: 'dd/MM/yyyy' }} – {{ report.weekEnd | date: 'dd/MM/yyyy' }}
+        </td>
+      </ng-container>
+
+      <ng-container matColumnDef="generatedAt">
+        <th mat-header-cell *matHeaderCellDef>Généré le</th>
+        <td mat-cell *matCellDef="let report" class="nowrap muted">
+          {{ report.generatedAt | date: 'dd/MM/yyyy HH:mm' }}
+        </td>
+      </ng-container>
+
+      <ng-container matColumnDef="generatedBy">
+        <th mat-header-cell *matHeaderCellDef>Par</th>
+        <td mat-cell *matCellDef="let report">{{ generatedBy(report) }}</td>
+      </ng-container>
+
+      <ng-container matColumnDef="aiModel">
+        <th mat-header-cell *matHeaderCellDef>Modèle</th>
+        <td mat-cell *matCellDef="let report" class="nowrap muted">{{ report.aiModel }}</td>
+      </ng-container>
+
+      <tr mat-header-row *matHeaderRowDef="columns"></tr>
+      <tr
+        mat-row
+        *matRowDef="let row; columns: columns"
+        class="row--clickable"
+        (click)="openReport(row)"
+      ></tr>
+      <tr class="mat-mdc-row no-data-row" *matNoDataRow>
+        <td class="mat-mdc-cell empty-row" [attr.colspan]="columns.length">
+          @if (loading()) {
+            <app-loading-state label="Chargement des rapports…" />
+          } @else if (loadError(); as message) {
+            <app-error-state [message]="message" (retry)="reload()" />
+          } @else {
+            <app-empty-state
+              icon="summarize"
+              message="Aucun rapport pour l'instant. Le premier sera généré lundi à 7 h, ou dès maintenant avec le bouton ci-dessus."
+            />
+          }
+        </td>
+      </tr>
+    </table>
+  </div>
+
+  <mat-paginator
+    [length]="totalElements()"
+    [pageIndex]="query().page"
+    [pageSize]="query().size"
+    [pageSizeOptions]="pageSizeOptions"
+    (page)="onPage($event)"
+    aria-label="Pagination des rapports"
+  />
+</div>

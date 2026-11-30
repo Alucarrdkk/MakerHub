@@ -1,5 +1,6 @@
 package be.makerhub.order;
 
+import java.time.Instant;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
@@ -76,6 +77,22 @@ public interface PurchaseOrderRepository extends JpaRepository<PurchaseOrder, Lo
             order by o.expectedDeliveryDate asc, o.id asc
             """)
     List<PurchaseOrder> findByStatusesByExpectedDelivery(Collection<PurchaseOrderStatus> statuses);
+
+    /**
+     * Bons validés pendant une période [from, to[, du plus ancien au plus récent (bilan du rapport hebdomadaire).
+     * Un bon validé puis annulé garde sa date de validation : le statut est renvoyé pour que l'appelant décide.
+     * Les lignes sont chargées pour le nombre de lignes et le montant de chaque bon.
+     */
+    @EntityGraph(attributePaths = {"supplier", "lines"})
+    @Query("""
+            select o from PurchaseOrder o
+            where o.validatedAt >= :from and o.validatedAt < :to
+            order by o.validatedAt asc, o.id asc
+            """)
+    List<PurchaseOrder> findValidatedBetween(Instant from, Instant to);
+
+    /** Bon désigné par sa référence (BC-AAAA-NNNN), sans tenir compte de la casse. */
+    Optional<PurchaseOrder> findByReferenceIgnoreCase(String reference);
 
     /** Nombre de bons dans un statut (ex. brouillons du tableau de bord), sans les charger. */
     long countByStatus(PurchaseOrderStatus status);

@@ -52,4 +52,23 @@ public interface StockMovementRepository extends JpaRepository<StockMovement, Lo
             group by m.product.id
             """)
     List<ProductOutflow> sumOutflowsByProductSince(Long productId, Instant since);
+
+    /**
+     * Entrées et sorties (quantités et nombres de mouvements) de chaque produit sur la période [from, to[,
+     * triés par nom. UNE seule requête agrégée (même principe que sumOutflowsByProductSince) : les « case when »
+     * répartissent quantités et comptages selon le type dans la même ligne. Un produit sans mouvement n'apparaît pas.
+     * Le filtre sur la date peut s'appuyer sur l'index idx_stock_movements_created_at (migration V3).
+     */
+    @Query("""
+            select new be.makerhub.stock.ProductMovementTotals(p.id, p.sku, p.name, p.unit,
+                   sum(case when m.type = be.makerhub.stock.MovementType.IN then m.quantity else 0 end),
+                   sum(case when m.type = be.makerhub.stock.MovementType.OUT then m.quantity else 0 end),
+                   sum(case when m.type = be.makerhub.stock.MovementType.IN then 1 else 0 end),
+                   sum(case when m.type = be.makerhub.stock.MovementType.OUT then 1 else 0 end))
+            from StockMovement m join m.product p
+            where m.createdAt >= :from and m.createdAt < :to
+            group by p.id, p.sku, p.name, p.unit
+            order by p.name
+            """)
+    List<ProductMovementTotals> sumTotalsByProductBetween(Instant from, Instant to);
 }

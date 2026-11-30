@@ -17,6 +17,16 @@ describe('Menu de la coquille', () => {
     expect(findMenuEntry('/?onglet=1#haut')?.label).toBe('Tableau de bord');
   });
 
+  it('propose l’assistant IA et les rapports aux deux rôles, dans « Pilotage »', () => {
+    for (const role of ['MAGASINIER', 'RESPONSABLE'] as const) {
+      const pilotage = menuSectionsFor(role).find((group) => group.section === 'Pilotage');
+      const routes = pilotage?.entries.map((entry) => entry.route);
+      expect(routes).toContain('/assistant');
+      expect(routes).toContain('/reports');
+    }
+    expect(findMenuEntry('/reports/7')?.label).toBe('Rapports hebdomadaires');
+  });
+
   it('calcule les initiales', () => {
     expect(initialsOf('Marc Magasinier')).toBe('MM');
     expect(initialsOf('  rita   de  la Responsable ')).toBe('RD');

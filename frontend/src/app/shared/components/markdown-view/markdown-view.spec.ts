@@ -1,0 +1,31 @@
+import { TestBed } from '@angular/core/testing';
+
+import { MarkdownView } from './markdown-view';
+
+/** Rendu réel dans le DOM : mise en forme attendue, et aucun élément créé à partir du texte de l'IA. */
+describe('MarkdownView', () => {
+  function render(content: string): HTMLElement {
+    const fixture = TestBed.createComponent(MarkdownView);
+    fixture.componentRef.setInput('content', content);
+    fixture.detectChanges();
+    return fixture.nativeElement as HTMLElement;
+  }
+
+  it('affiche titres, listes et gras sans espace parasite', () => {
+    const element = render('## En bref\n- **Vis M3**, critique');
+
+    expect(element.querySelector('h2')?.textContent).toBe('En bref');
+    expect(element.querySelector('li')?.textContent).toBe('Vis M3, critique');
+    expect(element.querySelector('li strong')?.textContent).toBe('Vis M3');
+  });
+
+  it('affiche le HTML hostile comme du texte, sans créer de balise', () => {
+    const element = render(
+      '<script>alert(1)</script> <img src=x onerror="alert(2)"> [ici](javascript:alert(3))',
+    );
+
+    expect(element.querySelector('script, img, a')).toBeNull();
+    expect(element.textContent).toContain('<script>alert(1)</script>');
+    expect(element.textContent).toContain('javascript:alert(3)');
+  });
+});

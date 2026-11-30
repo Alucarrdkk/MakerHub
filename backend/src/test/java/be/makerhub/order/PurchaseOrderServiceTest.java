@@ -17,8 +17,11 @@ import static org.mockito.Mockito.when;
 
 import java.math.BigDecimal;
 import java.time.Clock;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
+import java.time.temporal.ChronoUnit;
+import java.util.List;
 import java.util.Optional;
 
 import org.junit.jupiter.api.BeforeEach;
@@ -31,6 +34,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import be.makerhub.common.BusinessRuleException;
 import be.makerhub.common.ResourceNotFoundException;
 import be.makerhub.order.dto.PurchaseOrderDetail;
+import be.makerhub.order.dto.PurchaseOrderSummary;
 import be.makerhub.product.Product;
 import be.makerhub.product.ProductService;
 import be.makerhub.supplier.Supplier;
@@ -354,6 +358,54 @@ class PurchaseOrderServiceTest {
 
         // 3 × 2,35 + 6 × 9,80 = 7,05 + 58,80
         assertThat(order.getTotalAmount()).isEqualTo(new BigDecimal("65.85"));
+    }
+
+    // ---------- Lectures ajoutées pour l'assistant IA et le rapport hebdomadaire ----------
+
+    @Test
+    void findByReference_ignoresCaseAndSurroundingSpacesAndReturnsTheDetail() {
+        PurchaseOrder order = validatedOrder();
+        when(purchaseOrderRepository.findByReferenceIgnoreCase("bc-2026-0005")).thenReturn(Optional.of(order));
+        when(purchaseOrderRepository.findDetailById(5L)).thenReturn(Optional.of(order));
+
+        PurchaseOrderDetail detail = purchaseOrderService.findByReference("  bc-2026-0005 ");
+
+        assertThat(detail.reference()).isEqualTo("BC-2026-0005");
+        assertThat(detail.lines()).hasSize(1);
+    }
+
+    @Test
+    void findByReference_withUnknownReference_throwsResourceNotFoundException() {
+        when(purchaseOrderRepository.findByReferenceIgnoreCase("BC-2026-9999")).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> purchaseOrderService.findByReference("BC-2026-9999"))
+                .isInstanceOf(ResourceNotFoundException.class)
+                .hasMessage("Bon de commande introuvable (référence BC-2026-9999)");
+    }
+
+    @Test
+    void findValidatedBetween_returnsSummariesOfTheOrdersValidatedInThePeriod() {
+        Instant from = NOW.minus(7, ChronoUnit.DAYS);
+        when(purchaseOrderRepository.findValidatedBetween(from, NOW)).thenReturn(List.of(validatedOrder()));
+
+        List<PurchaseOrderSummary> orders = purchaseOrderService.findValidatedBetween(from, NOW);
+
+        assertThat(orders).singleElement().satisfies(summary -> {
+            assertThat(summary.reference()).isEqualTo("BC-2026-0005");
+            assertThat(summary.status()).isEqualTo(PurchaseOrderStatus.VALIDATED);
+            // 10 × 2,35
+            assertThat(summary.totalAmount()).isEqualByComparingTo("23.50");
+        });
+    }
+
+    @Test
+    void quantityOnOrder_keepsOnlyTheRequestedProductAndCountsOnlyOrdersAwaitingDelivery() {
+        when(purchaseOrderLineRepository.sumQuantityOnOrderByProduct(PurchaseOrderStatus.AWAITING_DELIVERY))
+                .thenReturn(List.of(new QuantityOnOrder(10L, 25), new QuantityOnOrder(11L, 4)));
+
+        assertThat(purchaseOrderService.quantityOnOrder(10L)).isEqualTo(25);
+        // Produit sans commande en cours : absent du résultat agrégé
+        assertThat(purchaseOrderService.quantityOnOrder(12L)).isZero();
     }
 
     /** Bon n° 5 validé aujourd'hui avec une ligne (livraison prévue dans 6 jours). */

@@ -7,6 +7,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import java.util.List;
 import java.util.Optional;
 
 import org.junit.jupiter.api.Test;
@@ -21,6 +22,7 @@ import be.makerhub.common.ResourceNotFoundException;
 import be.makerhub.order.PurchaseOrderRepository;
 import be.makerhub.product.ProductRepository;
 import be.makerhub.supplier.dto.SupplierRequest;
+import be.makerhub.supplier.dto.SupplierResponse;
 
 /**
  * Tests unitaires des règles métier de SupplierService (repositories simulés, ni base ni Spring).
@@ -135,6 +137,25 @@ class SupplierServiceTest {
         supplierService.delete(1L);
 
         verify(supplierRepository).delete(supplier);
+    }
+
+    @Test
+    void search_withText_searchesNameContainingTheStrippedText() {
+        when(supplierRepository.findByNameContainingIgnoreCaseOrderByNameAsc("visserie"))
+                .thenReturn(List.of(new Supplier("Visserie Express", null, null, 2)));
+
+        List<SupplierResponse> suppliers = supplierService.search("  visserie ");
+
+        assertThat(suppliers).extracting(SupplierResponse::name).containsExactly("Visserie Express");
+    }
+
+    @Test
+    void search_withBlankText_returnsAllSuppliers() {
+        when(supplierRepository.findAllByOrderByNameAsc()).thenReturn(List.of(
+                new Supplier("Atelier Fournitures", null, null, 6), new Supplier("Visserie Express", null, null, 2)));
+
+        assertThat(supplierService.search("  ")).hasSize(2);
+        verify(supplierRepository, never()).findByNameContainingIgnoreCaseOrderByNameAsc(any());
     }
 
     @Test

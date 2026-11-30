@@ -2,6 +2,9 @@ package be.makerhub.stock;
 
 import static be.makerhub.common.TextNormalizer.blankToNull;
 
+import java.time.Instant;
+import java.util.List;
+
 import jakarta.persistence.EntityManager;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -55,6 +58,14 @@ public class StockMovementService {
     public PageResponse<StockMovementResponse> search(Long productId, MovementType type, int page, int size) {
         return PageResponse.from(stockMovementRepository.search(productId, type, Pagination.pageRequest(page, size))
                 .map(StockMovementMapper::toResponse));
+    }
+
+    /**
+     * Entrées et sorties de chaque produit ayant bougé pendant la période [from, to[, triés par nom
+     * (bilan du rapport hebdomadaire). Une seule requête agrégée, quel que soit le nombre de mouvements.
+     */
+    public List<ProductMovementTotals> totalsBetween(Instant from, Instant to) {
+        return stockMovementRepository.sumTotalsByProductBetween(from, to);
     }
 
     /** Mouvement saisi par un utilisateur via l'API (formulaire des mouvements de stock). */
