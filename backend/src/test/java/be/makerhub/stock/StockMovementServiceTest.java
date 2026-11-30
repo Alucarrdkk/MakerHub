@@ -9,6 +9,8 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import java.math.BigDecimal;
+import java.time.Instant;
+import java.util.List;
 
 import jakarta.persistence.EntityManager;
 import org.junit.jupiter.api.Test;
@@ -207,6 +209,16 @@ class StockMovementServiceTest {
                 new StockMovementRequest(1L, MovementType.IN, 1, "  Inventaire  "), "magasinier");
 
         assertThat(response.reason()).isEqualTo("Inventaire");
+    }
+
+    @Test
+    void totalsBetween_returnsTheAggregatedTotalsOfThePeriod() {
+        Instant from = Instant.parse("2026-11-23T00:00:00Z");
+        Instant to = Instant.parse("2026-11-30T00:00:00Z");
+        ProductMovementTotals totals = new ProductMovementTotals(1L, "FIL-PLA-BLK", "PLA noir", "bobine", 10, 4, 3);
+        when(stockMovementRepository.sumTotalsByProductBetween(from, to)).thenReturn(List.of(totals));
+
+        assertThat(stockMovementService.totalsBetween(from, to)).containsExactly(totals);
     }
 
     /**

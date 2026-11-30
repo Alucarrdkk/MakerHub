@@ -1,0 +1,21 @@
+package be.makerhub.ai.dto;
+
+import java.util.List;
+
+import be.makerhub.order.dto.PurchaseOrderSummary;
+
+/**
+ * Réponse de l'assistant.
+ *
+ * @param reply       texte de la réponse, en Markdown restreint (titres, listes, gras)
+ * @param draftOrders brouillons préparés PENDANT cette question (vide sinon) : le lien vers un brouillon vient
+ *                    du serveur, jamais du texte du modèle
+ * @param sources     libellés des données consultées (un par outil appelé, sans doublon, dans l'ordre)
+ * @param truncated   réponse coupée par la limite de longueur du modèle
+ */
+public record AssistantChatResponse(
+        String reply,
+        List<PurchaseOrderSummary> draftOrders,
+        List<String> sources,
+        boolean truncated) {
+}

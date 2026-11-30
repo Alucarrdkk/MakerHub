@@ -3,6 +3,7 @@ package be.makerhub.order;
 import static be.makerhub.common.TextNormalizer.blankToNull;
 
 import java.time.Clock;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Locale;
@@ -94,6 +95,41 @@ public class PurchaseOrderService {
 
     public PurchaseOrderDetail findById(Long id) {
         return toDetail(getOrder(id));
+    }
+
+    /**
+     * Bon désigné par sa référence (ex. « BC-2026-0042 », sans tenir compte de la casse ni des espaces autour) :
+     * c'est ainsi que l'utilisateur cite un bon à l'assistant IA. 404 si aucun bon ne porte cette référence.
+     */
+    public PurchaseOrderDetail findByReference(String reference) {
+        String cleanReference = reference == null ? "" : reference.strip();
+        PurchaseOrder order = purchaseOrderRepository.findByReferenceIgnoreCase(cleanReference)
+                .orElseThrow(() -> new ResourceNotFoundException(
+                        "Bon de commande introuvable (référence " + cleanReference + ")"));
+        // Relu avec tout son détail (lignes et produits) en une requête
+        return findById(order.getId());
+    }
+
+    /**
+     * Bons validés pendant la période [from, to[, du plus ancien au plus récent (bilan du rapport hebdomadaire).
+     * Le statut actuel de chaque bon est dans le résumé : un bon validé puis annulé y figure aussi.
+     */
+    public List<PurchaseOrderSummary> findValidatedBetween(Instant from, Instant to) {
+        LocalDate today = today();
+        return purchaseOrderRepository.findValidatedBetween(from, to).stream()
+                .map(order -> PurchaseOrderMapper.toSummary(order, today))
+                .toList();
+    }
+
+    /**
+     * Quantité d'un produit déjà commandée et pas encore livrée (commandé − reçu sur les bons validés ou
+     * partiellement reçus) : même règle « déjà en commande » que les propositions. 0 si rien n'est attendu.
+     */
+    public long quantityOnOrder(Long productId) {
+        return purchaseOrderLineRepository.sumQuantityOnOrderByProduct(PurchaseOrderStatus.AWAITING_DELIVERY).stream()
+                .filter(quantity -> quantity.productId().equals(productId))
+                .mapToLong(QuantityOnOrder::quantity)
+                .sum();
     }
 
     /** Crée à la main un brouillon vide pour un fournisseur ; l'utilisateur connecté en est l'auteur. */

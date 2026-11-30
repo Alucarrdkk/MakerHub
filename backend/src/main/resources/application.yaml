@@ -34,15 +34,47 @@ spring:
   flyway:
     locations: classpath:db/migration,classpath:db/seed
 
-  # Assistant IA : AI_PROVIDER choisit le fournisseur ("anthropic" pour Claude, "google-genai" pour Gemini)
+  # Assistant IA : AI_PROVIDER choisit le fournisseur ("anthropic" pour Claude, "google-genai" pour Gemini).
+  # Sans clé (valeur "not-set"), l'application fonctionne normalement ; seul l'assistant répond « non configuré ».
   ai:
     model:
       chat: ${AI_PROVIDER:anthropic}
     anthropic:
       api-key: ${ANTHROPIC_API_KEY:not-set}
+      # Délai d'une requête HTTP vers Anthropic, et nombre de nouvelles tentatives du SDK (2 par défaut)
+      timeout: 60s
+      max-retries: 1
+      chat:
+        model: ${ANTHROPIC_MODEL:claude-opus-5-5}
+        # La réflexion du modèle (non désactivable) consomme aussi ce budget de jetons
+        max-tokens: 8192
+        # NE JAMAIS définir temperature, top-p, top-k ni tool-choice : claude-opus-5-5 les refuse (erreur 400)
     google:
       genai:
+        # Jamais vide : une clé vide empêche le démarrage quand Gemini est choisi (garder "not-set")
         api-key: ${GEMINI_API_KEY:not-set}
+        chat:
+          model: ${GEMINI_MODEL:gemini-3.5-flash}
+          max-output-tokens: 8192
+    # Nouvelles tentatives utilisées par Gemini (Anthropic a les siennes, voir max-retries) :
+    # 2 essais au plus, pour rester loin de l'échéance de 90 s (défaut Spring AI : 10 essais)
+    retry:
+      max-attempts: 2
+      backoff:
+        initial-interval: 1s
+        multiplier: 2
+        max-interval: 5s
+    tools:
+      # Pas de « throw-exception-on-error » : le traitement des erreurs d'outils est remplacé par le bean
+      # de AiConfig (erreur renvoyée au modèle en JSON), qui ignore cette propriété.
+      # Garde-fous d'une question : au-delà, la question est arrêtée (422 « trop de recherches »)
+      limits:
+        max-total-tool-calls: 10
+        max-calls-per-tool-default: 4
+        max-calls-per-tool:
+          # Crochets : le nom de l'outil est gardé tel quel (avec ses majuscules)
+          "[prepareDraftOrder]": 3
+        on-limit-exceeded: throw
 
 server:
   port: 8080
@@ -56,6 +88,13 @@ app:
     check-cron: "0 0 7 * * *"
     # Vérification aussi au démarrage, pour que la démo affiche des alertes dès le lancement
     check-on-startup: true
+  ai:
+    # Échéance globale d'une question à l'assistant ou d'un rapport (appels d'outils compris) :
+    # sous les 100 s du frontend et les 120 s de nginx. « 0 » = pas d'échéance (tests, même thread)
+    request-timeout: 90s
+  reports:
+    # Rapport hebdomadaire : le lundi à 7 h (secondes minutes heures jour mois jour-de-semaine), fuseau app.time-zone
+    weekly-cron: "0 0 7 * * MON"
   # Jetons d'authentification (JWT)
   jwt:
     # Clé de signature HS256 : au moins 32 caractères. La valeur par défaut ne sert qu'au développement,

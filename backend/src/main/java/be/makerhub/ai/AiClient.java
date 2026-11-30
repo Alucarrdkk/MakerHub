@@ -1,0 +1,278 @@
+package be.makerhub.ai;
+
+import java.time.Duration;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.stream.Collectors;
+
+import jakarta.annotation.PreDestroy;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.ai.chat.client.ChatClient;
+import org.springframework.ai.chat.messages.Message;
+import org.springframework.ai.chat.messages.SystemMessage;
+import org.springframework.ai.chat.messages.UserMessage;
+import org.springframework.ai.chat.metadata.Usage;
+import org.springframework.ai.chat.model.ChatResponse;
+import org.springframework.ai.chat.model.Generation;
+import org.springframework.ai.model.tool.ToolCallLimitExceededException;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.stereotype.Component;
+
+/**
+ * SEUL point d'accès au modèle d'IA, partagé par l'assistant et le rapport hebdomadaire.
+ *
+ * Il n'utilise que l'API commune de Spring AI (ChatClient) : le même code sert pour Claude et pour Gemini,
+ * le fournisseur étant choisi par configuration (AI_PROVIDER). Il :
+ * - refuse l'appel si l'IA n'est pas configurée (aucun appel réseau) ;
+ * - applique une échéance globale (app.ai.request-timeout), boucle d'outils comprise ;
+ * - interprète la fin de la réponse (refus, limite d'outils, réponse coupée) ;
+ * - traduit toute erreur en AiException, avec un message français prêt à afficher ;
+ * - journalise une ligne par appel (durée, modèle, jetons, issue), JAMAIS la clé ni le contenu échangé.
+ *
+ * Aucune température, top_p, top_k ni tool_choice n'est fixée ici : claude-opus-5-5 les refuse (erreur 400),
+ * et Spring AI ne les envoie que si on les renseigne.
+ */
+@Component
+public class AiClient {
+
+    private static final Logger log = LoggerFactory.getLogger(AiClient.class);
+
+    /**
+     * Fins de réponse qui signalent un refus : « refusal » chez Claude ; filtres de sécurité chez Gemini.
+     * Comparées en majuscules, car Claude les écrit en minuscules et Gemini en majuscules.
+     */
+    private static final Set<String> REFUSAL_REASONS =
+            Set.of("REFUSAL", "SAFETY", "PROHIBITED_CONTENT", "BLOCKLIST", "SPII", "RECITATION");
+
+    /** Fin de réponse « limite de jetons atteinte » (max_tokens chez Claude, MAX_TOKENS chez Gemini). */
+    private static final String MAX_TOKENS = "MAX_TOKENS";
+
+    /**
+     * Clés des métadonnées qui marquent un bloc de RÉFLEXION chez Claude (« signature » : réflexion visible,
+     * « data » : réflexion masquée). Spring AI renvoie chaque bloc de réflexion comme une réponse distincte,
+     * placée AVANT le texte : sans ce filtre, la réflexion interne du modèle serait affichée à l'utilisateur.
+     */
+    private static final Set<String> CLAUDE_REASONING_METADATA_KEYS = Set.of("signature", "data");
+
+    /**
+     * Métadonnée posée par Spring AI sur chaque morceau de réponse de Gemini : vraie pour un morceau de
+     * réflexion. Gemini ne renvoie sa réflexion que si include-thoughts est activé (pas le cas ici) :
+     * le filtre protège d'un changement de configuration.
+     */
+    private static final String GEMINI_THOUGHT_METADATA_KEY = "isThought";
+
+    private final ObjectProvider<ChatClient.Builder> chatClientBuilder;
+    private final AiStatus aiStatus;
+    private final Duration requestTimeout;
+
+    /**
+     * Threads virtuels pour l'échéance globale : chaque appel attend surtout le réseau, un thread virtuel ne
+     * coûte presque rien. Créé ici plutôt que déclaré comme bean : un bean Executor remplacerait l'exécuteur
+     * par défaut de Spring Boot pour toute l'application.
+     */
+    private final ExecutorService executor = Executors.newVirtualThreadPerTaskExecutor();
+
+    /**
+     * @param chatClientBuilder fourni par Spring AI s'il existe un modèle (ObjectProvider : un AI_PROVIDER
+     *                          inconnu ne crée aucun modèle, et l'application doit quand même démarrer)
+     * @param requestTimeout    échéance globale d'un appel ; 0 = pas d'échéance, appel dans le thread courant (tests)
+     */
+    public AiClient(ObjectProvider<ChatClient.Builder> chatClientBuilder, AiStatus aiStatus,
+                    @Value("${app.ai.request-timeout}") Duration requestTimeout) {
+        this.chatClientBuilder = chatClientBuilder;
+        this.aiStatus = aiStatus;
+        this.requestTimeout = requestTimeout;
+    }
+
+    /**
+     * Envoie la conversation au modèle (avec ses outils éventuels) et renvoie sa réponse vérifiée.
+     *
+     * @throws AiException NOT_CONFIGURED, REFUSED, TOO_MANY_STEPS, TOO_COMPLEX, PROVIDER_ERROR ou TIMEOUT
+     */
+    public AiAnswer generate(AiPrompt prompt) {
+        ChatClient.Builder builder = aiStatus.isConfigured() ? chatClientBuilder.getIfAvailable() : null;
+        if (builder == null) {
+            throw new AiException(AiFailure.NOT_CONFIGURED);
+        }
+        long start = System.nanoTime();
+        ChatResponse response = null;
+        try {
+            response = callWithDeadline(() -> call(builder.build(), prompt));
+            AiAnswer answer = toAnswer(response);
+            logCall(prompt, start, response, answer.truncated() ? "TRUNCATED" : "OK");
+            return answer;
+        } catch (AiException exception) {
+            logCall(prompt, start, response, exception.getFailure().name());
+            throw exception;
+        }
+    }
+
+    /** Appel Spring AI : consignes, historique, puis le dernier message ; la boucle d'outils est gérée par ChatClient. */
+    private static ChatResponse call(ChatClient chatClient, AiPrompt prompt) {
+        // Messages construits nous-mêmes et passés par messages(...) : leur texte n'est jamais interprété comme
+        // un gabarit (les accolades du JSON du rapport restent telles quelles)
+        List<Message> messages = new ArrayList<>();
+        messages.add(new SystemMessage(prompt.systemPrompt()));
+        messages.addAll(prompt.history());
+        messages.add(new UserMessage(prompt.userMessage()));
+
+        ChatClient.ChatClientRequestSpec request = chatClient.prompt().messages(messages);
+        if (prompt.tools() != null) {
+            request = request.tools(prompt.tools()).toolContext(prompt.toolContext());
+        }
+        return request.call().chatResponse();
+    }
+
+    /**
+     * Exécute l'appel avec l'échéance globale. Sur un autre thread : si l'échéance est dépassée, ce thread est
+     * interrompu et l'utilisateur reçoit un message clair au lieu d'attendre indéfiniment.
+     * Les outils n'utilisent pas le contexte de sécurité (l'utilisateur leur est transmis par le toolContext) :
+     * changer de thread ne leur fait rien perdre.
+     */
+    private ChatResponse callWithDeadline(ModelCall modelCall) {
+        if (requestTimeout.isZero()) {
+            return callTranslatingErrors(modelCall, new AtomicBoolean(false));
+        }
+        AtomicBoolean abandoned = new AtomicBoolean(false);
+        Future<ChatResponse> future = executor.submit(() -> callTranslatingErrors(modelCall, abandoned));
+        try {
+            return future.get(requestTimeout.toMillis(), TimeUnit.MILLISECONDS);
+        } catch (TimeoutException exception) {
+            // Marqué AVANT l'interruption : l'échec qu'elle provoque dans l'appel abandonné n'est pas une panne
+            abandoned.set(true);
+            future.cancel(true);
+            throw new AiException(AiFailure.TIMEOUT, exception);
+        } catch (InterruptedException exception) {
+            abandoned.set(true);
+            future.cancel(true);
+            Thread.currentThread().interrupt();
+            throw new AiException(AiFailure.PROVIDER_ERROR, exception);
+        } catch (ExecutionException exception) {
+            throw toAiException(exception.getCause());
+        }
+    }
+
+    /**
+     * @param abandoned vrai si plus personne n'attend cet appel (échéance dépassée) : son échec, provoqué par
+     *                  l'interruption, n'est alors pas journalisé comme une erreur du fournisseur (la ligne
+     *                  TIMEOUT suffit) ; l'exception levée n'est lue par personne.
+     */
+    private static ChatResponse callTranslatingErrors(ModelCall modelCall, AtomicBoolean abandoned) {
+        try {
+            return modelCall.call();
+        } catch (RuntimeException exception) {
+            if (abandoned.get()) {
+                throw new AiException(AiFailure.TIMEOUT, exception);
+            }
+            throw toAiException(exception);
+        }
+    }
+
+    /**
+     * Toute erreur qui n'est pas déjà une AiException est une erreur du fournisseur (clé refusée, quota, réseau…).
+     * Volontairement sans dépendre des classes d'erreur des SDK : même traitement pour Claude et Gemini.
+     */
+    private static AiException toAiException(Throwable error) {
+        if (error instanceof AiException aiException) {
+            return aiException;
+        }
+        if (error instanceof ToolCallLimitExceededException) {
+            return new AiException(AiFailure.TOO_MANY_STEPS, error);
+        }
+        // Classe et message seulement (les SDK n'y mettent pas la clé) : de quoi diagnostiquer sans contenu métier
+        log.warn("Erreur du fournisseur d'IA : {} : {}", error.getClass().getName(), error.getMessage());
+        return new AiException(AiFailure.PROVIDER_ERROR, error);
+    }
+
+    /**
+     * Vérifie la fin de la réponse. Les refus et la limite d'outils n'arrivent pas comme des exceptions mais
+     * comme une « raison de fin » (finishReason) : on les y lit.
+     */
+    private AiAnswer toAnswer(ChatResponse response) {
+        List<Generation> generations = response == null ? List.of() : response.getResults();
+        // Réponse SANS AUCUN morceau : la raison de fin est perdue. Cas connu : Claude refuse sans écrire un mot
+        // (stop_reason « refusal », contenu vide) ; Spring AI 2.0.1 renvoie alors une réponse vide, sans
+        // métadonnées. Une vraie panne du fournisseur (clé refusée, réseau, quota) lève une exception et
+        // n'arrive pas ici : on traite donc ce cas comme une absence de réponse du modèle, c'est-à-dire un refus.
+        if (generations.isEmpty()) {
+            throw new AiException(AiFailure.REFUSED);
+        }
+        // Tous les morceaux d'une même réponse portent la même raison de fin : on lit celle du dernier
+        String finishReason = Objects.requireNonNullElse(generations.getLast().getMetadata().getFinishReason(), "");
+        // Le ToolCallingAdvisor de Spring AI renvoie la limite d'outils comme une réponse, sans exception
+        if (ToolCallLimitExceededException.FINISH_REASON.equals(finishReason)) {
+            throw new AiException(AiFailure.TOO_MANY_STEPS);
+        }
+        String normalizedReason = finishReason.toUpperCase(Locale.ROOT);
+        if (REFUSAL_REASONS.contains(normalizedReason)) {
+            throw new AiException(AiFailure.REFUSED);
+        }
+        boolean truncated = MAX_TOKENS.equals(normalizedReason);
+        String text = answerText(generations);
+        if (text.isBlank()) {
+            // Limite de jetons atteinte sans un mot de réponse : tout le budget est parti en réflexion.
+            // Ce n'est pas une panne : la question doit être plus précise
+            throw new AiException(truncated ? AiFailure.TOO_COMPLEX : AiFailure.PROVIDER_ERROR);
+        }
+        return new AiAnswer(text.strip(), truncated, aiStatus.model());
+    }
+
+    /**
+     * Texte de la réponse : les morceaux de texte dans l'ordre, sans les morceaux de réflexion (Claude et Gemini,
+     * voir isReasoning). Gemini peut découper sa réponse en plusieurs morceaux : ils sont recollés.
+     */
+    private static String answerText(List<Generation> generations) {
+        return generations.stream()
+                .filter(generation -> !isReasoning(generation))
+                .map(generation -> generation.getOutput().getText())
+                .filter(Objects::nonNull)
+                .collect(Collectors.joining());
+    }
+
+    /** Morceau de réflexion interne du modèle, jamais montré : bloc signé ou masqué de Claude, « pensée » de Gemini. */
+    private static boolean isReasoning(Generation generation) {
+        Map<String, Object> metadata = generation.getOutput().getMetadata();
+        return metadata.keySet().stream().anyMatch(CLAUDE_REASONING_METADATA_KEYS::contains)
+                || Boolean.TRUE.equals(metadata.get(GEMINI_THOUGHT_METADATA_KEY));
+    }
+
+    /**
+     * Une ligne par appel, sans contenu : on y lit qui a demandé quoi, combien de temps et de jetons cela
+     * a coûté, et comment cela s'est terminé. Les outils appelés sont journalisés par l'assistant.
+     */
+    private void logCall(AiPrompt prompt, long start, ChatResponse response, String outcome) {
+        long durationMs = Duration.ofNanos(System.nanoTime() - start).toMillis();
+        Usage usage = response == null ? null : response.getMetadata().getUsage();
+        log.info("Appel IA : utilisateur={}, fournisseur={}, modèle={}, durée={} ms, jetons entrée={} sortie={}, "
+                        + "longueur du message={}, issue={}",
+                Objects.requireNonNullElse(prompt.username(), "tâche planifiée"), aiStatus.provider(),
+                aiStatus.model(), durationMs,
+                usage == null ? "?" : usage.getPromptTokens(), usage == null ? "?" : usage.getCompletionTokens(),
+                prompt.userMessage().length(), outcome);
+    }
+
+    /** Arrête proprement les threads encore en cours à l'arrêt de l'application. */
+    @PreDestroy
+    void shutdown() {
+        executor.shutdownNow();
+    }
+
+    /** L'appel au modèle, exécuté dans le thread courant ou sur un thread virtuel selon l'échéance. */
+    @FunctionalInterface
+    private interface ModelCall {
+        ChatResponse call();
+    }
+}

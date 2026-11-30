@@ -7,8 +7,10 @@ import static be.makerhub.order.OrderTestData.draft;
 import static be.makerhub.order.OrderTestData.product;
 import static be.makerhub.order.OrderTestData.supplier;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.inOrder;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
@@ -25,6 +27,7 @@ import org.mockito.InOrder;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
+import be.makerhub.common.ResourceNotFoundException;
 import be.makerhub.forecast.Forecast;
 import be.makerhub.forecast.ForecastService;
 import be.makerhub.forecast.ForecastStatus;
@@ -32,6 +35,7 @@ import be.makerhub.forecast.ProductForecast;
 import be.makerhub.order.dto.ProposalResponse;
 import be.makerhub.product.Product;
 import be.makerhub.supplier.Supplier;
+import be.makerhub.supplier.SupplierService;
 import be.makerhub.user.UserService;
 
 /**
@@ -65,6 +69,9 @@ class OrderProposalServiceTest {
     private PurchaseOrderService purchaseOrderService;
 
     @Mock
+    private SupplierService supplierService;
+
+    @Mock
     private UserService userService;
 
     private OrderProposalService orderProposalService;
@@ -72,9 +79,11 @@ class OrderProposalServiceTest {
     @BeforeEach
     void setUp() {
         orderProposalService = new OrderProposalService(forecastService, purchaseOrderRepository,
-                purchaseOrderLineRepository, purchaseOrderService, userService, Clock.fixed(NOW, ZoneOffset.UTC));
-        // Toute génération charge l'auteur des brouillons qu'elle pourrait créer
-        when(userService.getByUsername("magasinier")).thenReturn(AUTHOR);
+                purchaseOrderLineRepository, purchaseOrderService, supplierService, userService,
+                Clock.fixed(NOW, ZoneOffset.UTC));
+        // Toute génération charge l'auteur des brouillons qu'elle pourrait créer ; lenient : l'aperçu,
+        // en lecture seule, ne le charge jamais
+        lenient().when(userService.getByUsername("magasinier")).thenReturn(AUTHOR);
     }
 
     @Test
@@ -170,6 +179,71 @@ class OrderProposalServiceTest {
         calls.verify(purchaseOrderRepository).findDraftsNewestFirst();
         assertThat(PurchaseOrderStatus.AWAITING_DELIVERY)
                 .containsExactlyInAnyOrder(PurchaseOrderStatus.VALIDATED, PurchaseOrderStatus.PARTIALLY_RECEIVED);
+    }
+
+    @Test
+    void generateForSupplier_proposesOnlyProductsOfThatSupplierUnderTheSameLock() {
+        givenForecasts(
+                forecast(esp32, 14.0 / 30, ForecastStatus.CRITICAL),
+                forecast(screw, 1.0, ForecastStatus.TO_ORDER));
+        givenOnOrder();
+        givenDrafts();
+        PurchaseOrder newScrewDraft = draft(101L, screws);
+        when(purchaseOrderService.createDraft(screws, AUTHOR)).thenReturn(newScrewDraft);
+
+        ProposalResponse response = orderProposalService.generateProposalsForSupplier(2L, "magasinier");
+
+        assertThat(response.createdLineCount()).isEqualTo(1);
+        assertThat(response.orders()).singleElement().satisfies(summary -> assertThat(summary.id()).isEqualTo(101L));
+        assertThat(newScrewDraft.getLines()).singleElement()
+                .satisfies(line -> assertThat(line.getProduct()).isSameAs(screw));
+        verify(purchaseOrderService, never()).createDraft(electro, AUTHOR);
+        verify(purchaseOrderRepository).acquireTransactionLock(OrderProposalService.PROPOSAL_LOCK_KEY);
+    }
+
+    @Test
+    void generateForSupplier_unknownSupplier_throwsNotFoundBeforeAnyWrite() {
+        when(supplierService.getSupplier(99L)).thenThrow(new ResourceNotFoundException("Fournisseur introuvable (id 99)"));
+
+        assertThatThrownBy(() -> orderProposalService.generateProposalsForSupplier(99L, "magasinier"))
+                .isInstanceOf(ResourceNotFoundException.class);
+        verify(purchaseOrderRepository, never()).acquireTransactionLock(OrderProposalService.PROPOSAL_LOCK_KEY);
+        verify(purchaseOrderService, never()).createDraft(any(), any());
+    }
+
+    @Test
+    void preview_computesSameQuantitiesAsGenerationWithoutWritingAnything() {
+        givenForecasts(
+                forecast(esp32, 14.0 / 30, ForecastStatus.CRITICAL),
+                forecast(nema, 0, ForecastStatus.OK),
+                // Besoin 66 couvert par les 200 vis déjà en commande
+                forecast(screw, 1.0, ForecastStatus.TO_ORDER));
+        givenOnOrder(new QuantityOnOrder(10L, 10), new QuantityOnOrder(20L, 200));
+        PurchaseOrder existingDraft = draft(7L, screws);
+        addLine(existingDraft, 1L, screw, 100, null);
+        givenDrafts(existingDraft);
+
+        List<ProposalPreview> previews = orderProposalService.previewProposals();
+
+        // Le produit OK n'est pas proposé ; l'ordre est celui des prévisions
+        assertThat(previews).extracting(ProposalPreview::productId).containsExactly(10L, 20L);
+        assertThat(previews.getFirst()).satisfies(preview -> {
+            // ESP32 : 11,2 + 10 − 4 − 10 déjà en commande = 7,2 → 10, comme la génération
+            assertThat(preview.proposedQuantity()).isEqualTo(10);
+            assertThat(preview.quantityOnOrder()).isEqualTo(10);
+            assertThat(preview.supplierId()).isEqualTo(1L);
+            assertThat(preview.justification()).contains("besoin 7,2 → 10 (conditionnement de 5).");
+            assertThat(preview.alreadyInDraft()).isFalse();
+        });
+        assertThat(previews.get(1)).satisfies(preview -> {
+            assertThat(preview.proposedQuantity()).isZero();
+            assertThat(preview.alreadyInDraft()).isTrue();
+        });
+        // Lecture seule : ni verrou, ni auteur, ni brouillon créé ou complété
+        verify(purchaseOrderRepository, never()).acquireTransactionLock(OrderProposalService.PROPOSAL_LOCK_KEY);
+        verify(userService, never()).getByUsername(any());
+        verify(purchaseOrderService, never()).createDraft(any(), any());
+        assertThat(existingDraft.getLines()).hasSize(1);
     }
 
     private void givenForecasts(ProductForecast... forecasts) {

@@ -39,6 +39,20 @@ public class SupplierService {
                 .toList();
     }
 
+    /**
+     * Fournisseurs dont le nom contient le texte (sans tenir compte de la casse ni des espaces autour),
+     * triés par nom ; texte vide ou absent = tous. Sert à l'assistant IA, à qui l'on cite un fournisseur par son nom.
+     */
+    public List<SupplierResponse> search(String text) {
+        String cleanText = blankToNull(text);
+        if (cleanText == null) {
+            return findAll();
+        }
+        return supplierRepository.findByNameContainingIgnoreCaseOrderByNameAsc(cleanText).stream()
+                .map(SupplierMapper::toResponse)
+                .toList();
+    }
+
     public SupplierResponse findById(Long id) {
         return SupplierMapper.toResponse(getSupplier(id));
     }

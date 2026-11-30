@@ -15,7 +15,11 @@ import org.springframework.security.authentication.InternalAuthenticationService
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RestController;
+
+import be.makerhub.ai.AiException;
+import be.makerhub.ai.AiFailure;
 
 /**
  * Tests du GlobalExceptionHandler sans base ni sécurité : un faux contrôleur lève chaque exception
@@ -75,8 +79,64 @@ class GlobalExceptionHandlerTest {
                 .hasCauseInstanceOf(AccessDeniedException.class);
     }
 
+    /** Demande mal formée détectée par un service (ex. historique de conversation) : 400 avec son message. */
+    @Test
+    void invalidRequest_returns400WithItsMessage() throws Exception {
+        mockMvc.perform(get("/invalid-request"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.status").value(400))
+                .andExpect(jsonPath("$.message").value("Historique de conversation invalide"));
+    }
+
+    /** Chaque échec d'un appel à l'IA a son code HTTP et son message français, prêt à afficher. */
+    @Test
+    void aiFailures_returnTheirStatusAndFrenchMessage() throws Exception {
+        assertAiFailure(AiFailure.NOT_CONFIGURED, 503, "L'assistant IA n'est pas configuré : renseignez la clé API "
+                + "du fournisseur choisi (AI_PROVIDER) dans le fichier .env, puis redémarrez l'application.");
+        assertAiFailure(AiFailure.REFUSED, 422, "L'assistant n'a pas pu répondre à cette demande. Reformulez-la "
+                + "en restant sur le stock, les prévisions ou les commandes.");
+        assertAiFailure(AiFailure.TOO_MANY_STEPS, 422, "La question demande trop de recherches à la fois : "
+                + "précisez-la (un produit, un fournisseur ou un bon).");
+        assertAiFailure(AiFailure.TOO_COMPLEX, 422, "La question demande trop de travail en une fois : "
+                + "reformulez-la plus précisément.");
+        assertAiFailure(AiFailure.PROVIDER_ERROR, 502, "Le service d'IA a renvoyé une erreur. Réessayez dans un "
+                + "instant ; si le problème persiste, vérifiez la clé API.");
+        assertAiFailure(AiFailure.TIMEOUT, 504, "L'assistant n'a pas répondu à temps. Réessayez avec une question "
+                + "plus précise. Si vous aviez demandé un bon, vérifiez la liste des brouillons.");
+    }
+
+    /** La cause technique (message du SDK) n'est jamais renvoyée au client. */
+    @Test
+    void aiFailure_neverExposesTheTechnicalCause() throws Exception {
+        mockMvc.perform(get("/ai-with-cause"))
+                .andExpect(status().isBadGateway())
+                .andExpect(jsonPath("$.message").value(AiFailure.PROVIDER_ERROR.getMessage()));
+    }
+
+    private void assertAiFailure(AiFailure failure, int status, String message) throws Exception {
+        mockMvc.perform(get("/ai/" + failure.name()))
+                .andExpect(status().is(status))
+                .andExpect(jsonPath("$.status").value(status))
+                .andExpect(jsonPath("$.message").value(message));
+    }
+
     @RestController
     static class FailingController {
+
+        @GetMapping("/invalid-request")
+        void invalidRequest() {
+            throw new InvalidRequestException("Historique de conversation invalide");
+        }
+
+        @GetMapping("/ai/{failure}")
+        void ai(@PathVariable String failure) {
+            throw new AiException(AiFailure.valueOf(failure));
+        }
+
+        @GetMapping("/ai-with-cause")
+        void aiWithCause() {
+            throw new AiException(AiFailure.PROVIDER_ERROR, new IllegalStateException("401 invalid x-api-key sk-ant"));
+        }
 
         @GetMapping("/unexpected")
         void unexpected() {

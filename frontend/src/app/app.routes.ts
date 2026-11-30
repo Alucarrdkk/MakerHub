@@ -35,6 +35,25 @@ export const routes: Routes = [
           import('./features/notifications/notifications').then((m) => m.Notifications),
       },
       {
+        path: 'assistant',
+        title: 'Assistant IA',
+        loadComponent: () => import('./features/assistant/assistant').then((m) => m.Assistant),
+      },
+      {
+        path: 'reports',
+        title: 'Rapports hebdomadaires',
+        loadComponent: () =>
+          import('./features/reports/weekly-reports').then((m) => m.WeeklyReports),
+      },
+      {
+        path: 'reports/:id',
+        title: 'Rapport hebdomadaire',
+        loadComponent: () =>
+          import('./features/reports/weekly-report-detail/weekly-report-detail').then(
+            (m) => m.WeeklyReportDetailPage,
+          ),
+      },
+      {
         path: 'products',
         title: 'Produits',
         loadComponent: () => import('./features/products/products').then((m) => m.Products),

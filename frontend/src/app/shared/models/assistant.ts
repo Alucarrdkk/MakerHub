@@ -1,0 +1,104 @@
+/**
+ * Modèles de l'assistant IA, calqués exactement sur les DTO de /api/assistant (conception étape 8, §7.1),
+ * et règles partagées par l'assistant et les rapports hebdomadaires : limites de la conversation,
+ * délai côté navigateur, messages d'erreur.
+ */
+import { HttpErrorResponse } from '@angular/common/http';
+import { TimeoutError } from 'rxjs';
+
+import { getErrorMessage } from './api-error';
+import { PurchaseOrderSummary } from './purchase-order';
+
+/** Auteur d'un message de l'historique (mêmes valeurs que l'énumération du backend). */
+export type AssistantRole = 'USER' | 'ASSISTANT';
+
+export interface AssistantChatMessage {
+  role: AssistantRole;
+  content: string;
+}
+
+/** Corps de POST /api/assistant/chat : la question et les derniers échanges réussis. */
+export interface AssistantChatRequest {
+  message: string;
+  history: AssistantChatMessage[];
+}
+
+/** Réponse de POST /api/assistant/chat. */
+export interface AssistantChatResponse {
+  /** Markdown restreint (titres, listes, gras), affiché par app-markdown-view. */
+  reply: string;
+  /** Brouillons préparés pendant cette question : le lien vient du serveur, jamais du texte du modèle. */
+  draftOrders: PurchaseOrderSummary[];
+  /** Libellés français des données consultées par l'assistant, dans l'ordre. */
+  sources: string[];
+  /** Réponse coupée faute de place : affichée avec la mention « Réponse incomplète ». */
+  truncated: boolean;
+}
+
+/** Réponse de GET /api/assistant/status. `provider` et `model` sont renseignés même sans clé. */
+export interface AssistantStatus {
+  configured: boolean;
+  provider: string;
+  model: string;
+}
+
+// --- Limites de la conversation : mêmes valeurs que la validation du backend (§5) ---
+
+/** Longueur maximale d'une question. */
+export const QUESTION_MAX_LENGTH = 2000;
+/** Nombre maximal de messages d'historique envoyés (5 échanges question / réponse). */
+export const HISTORY_MAX_MESSAGES = 10;
+/** Longueur maximale d'un message d'historique : une réponse plus longue est tronquée avant l'envoi. */
+export const HISTORY_MESSAGE_MAX_LENGTH = 4000;
+
+/**
+ * Délai d'attente côté navigateur : au-dessus des 90 s du serveur (qui renvoie alors un message clair)
+ * et sous les 120 s de nginx. Il ne sert donc que si le serveur ne répond plus du tout.
+ */
+export const AI_REQUEST_TIMEOUT_MS = 100_000;
+
+/** Nom affiché du fournisseur d'IA (valeurs de AI_PROVIDER). */
+const PROVIDER_LABELS: Record<string, string> = {
+  anthropic: 'Claude',
+  'google-genai': 'Gemini',
+};
+
+/** Pastille du modèle, ex. « Claude · claude-opus-5-5 ». Un fournisseur inconnu est affiché tel quel. */
+export function modelLabel(status: AssistantStatus): string {
+  return `${PROVIDER_LABELS[status.provider] ?? status.provider} · ${status.model}`;
+}
+
+// --- Messages d'erreur de l'IA ---
+
+/** Le navigateur a abandonné l'attente (délai ci-dessus dépassé) : même conseil que le 504 du serveur. */
+export const CLIENT_TIMEOUT_MESSAGE =
+  "L'assistant n'a pas répondu à temps. Réessayez avec une question plus précise. " +
+  'Si vous aviez demandé un bon, vérifiez la liste des brouillons.';
+
+/**
+ * Messages de secours si la réponse d'erreur n'a pas de corps JSON (page d'erreur d'un proxy, par exemple).
+ * Normalement, le serveur envoie lui-même un message en français, affiché tel quel.
+ */
+const AI_FALLBACK_MESSAGES: Record<number, string> = {
+  422: "L'assistant n'a pas pu répondre à cette demande. Reformulez-la.",
+  502: "Le service d'IA a renvoyé une erreur. Réessayez dans un instant.",
+  503: "L'assistant IA n'est pas configuré : renseignez la clé API dans le fichier .env, puis redémarrez l'application.",
+  504: CLIENT_TIMEOUT_MESSAGE,
+};
+
+/** Message à afficher pour l'échec d'un appel à l'IA (question ou génération de rapport). */
+export function aiErrorMessage(error: unknown): string {
+  if (error instanceof TimeoutError) {
+    return CLIENT_TIMEOUT_MESSAGE;
+  }
+  const hasServerMessage =
+    error instanceof HttpErrorResponse && typeof error.error?.message === 'string';
+  if (
+    error instanceof HttpErrorResponse &&
+    !hasServerMessage &&
+    AI_FALLBACK_MESSAGES[error.status]
+  ) {
+    return AI_FALLBACK_MESSAGES[error.status];
+  }
+  return getErrorMessage(error);
+}

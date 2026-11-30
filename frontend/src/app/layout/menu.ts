@@ -34,6 +34,8 @@ const MENU: MenuEntry[] = [
   { label: 'Tableau de bord', icon: 'space_dashboard', route: '/', section: 'Pilotage' },
   { label: 'Notifications', icon: 'notifications', route: '/notifications', section: 'Pilotage' },
   { label: 'Prévisions', icon: 'trending_down', route: '/forecasts', section: 'Pilotage' },
+  { label: 'Assistant IA', icon: 'smart_toy', route: '/assistant', section: 'Pilotage' },
+  { label: 'Rapports hebdomadaires', icon: 'summarize', route: '/reports', section: 'Pilotage' },
   { label: 'Produits', icon: 'category', route: '/products', section: 'Stock' },
   { label: 'Mouvements de stock', icon: 'swap_vert', route: '/stock', section: 'Stock' },
   { label: 'Bons de commande', icon: 'receipt_long', route: '/orders', section: 'Achats' },
