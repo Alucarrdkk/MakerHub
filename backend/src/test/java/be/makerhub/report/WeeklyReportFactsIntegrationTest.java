@@ -61,16 +61,27 @@ class WeeklyReportFactsIntegrationTest extends IntegrationTest {
         assertThat(facts.period()).isEqualTo(new WeeklyReportFacts.Period(week.start(), week.end(), week.weekNumber(),
                 generationDay, generationDay.plusDays(6)));
 
-        // Mouvements : totaux identiques à une requête SQL écrite indépendamment de la requête JPQL
+        // Mouvements : nombres identiques à une requête SQL écrite indépendamment de la requête JPQL
         Map<String, Object> sql = jdbcTemplate.queryForMap("""
-                SELECT coalesce(sum(quantity) FILTER (WHERE type = 'IN'), 0)  AS total_in,
-                       coalesce(sum(quantity) FILTER (WHERE type = 'OUT'), 0) AS total_out,
-                       count(*)                                               AS movement_count
+                SELECT count(*) FILTER (WHERE type = 'IN')  AS in_count,
+                       count(*) FILTER (WHERE type = 'OUT') AS out_count
                 FROM stock_movements WHERE created_at >= ? AND created_at < ?""",
                 Timestamp.from(week.from()), Timestamp.from(week.to()));
-        assertThat(facts.movements().totalIn()).isEqualTo(((Number) sql.get("total_in")).longValue());
-        assertThat(facts.movements().totalOut()).isEqualTo(((Number) sql.get("total_out")).longValue()).isPositive();
-        assertThat(facts.movements().movementCount()).isEqualTo(((Number) sql.get("movement_count")).longValue());
+        assertThat(facts.movements().inMovementCount()).isEqualTo(((Number) sql.get("in_count")).longValue());
+        assertThat(facts.movements().outMovementCount()).isEqualTo(((Number) sql.get("out_count")).longValue())
+                .isPositive();
+        // Quantités totalisées unité par unité (données de démo : plusieurs unités), comparées à un GROUP BY SQL
+        List<String> expectedUnits = jdbcTemplate.queryForList("""
+                SELECT p.unit || ' : ' || coalesce(sum(m.quantity) FILTER (WHERE m.type = 'IN'), 0)
+                       || ' / ' || coalesce(sum(m.quantity) FILTER (WHERE m.type = 'OUT'), 0)
+                FROM stock_movements m JOIN products p ON p.id = m.product_id
+                WHERE m.created_at >= ? AND m.created_at < ?
+                GROUP BY p.unit""",
+                String.class, Timestamp.from(week.from()), Timestamp.from(week.to()));
+        assertThat(facts.movements().totalsByUnit())
+                .extracting(unit -> unit.unit() + " : " + unit.quantityIn() + " / " + unit.quantityOut())
+                .containsExactlyInAnyOrderElementsOf(expectedUnits)
+                .hasSizeGreaterThan(1);
         assertThat(facts.movements().topConsumed()).hasSizeLessThanOrEqualTo(10)
                 .extracting(WeeklyReportFacts.ConsumedProduct::quantityOut)
                 .isSortedAccordingTo((first, second) -> Long.compare(second, first));
@@ -107,10 +118,11 @@ class WeeklyReportFactsIntegrationTest extends IntegrationTest {
         ReportWeek week = ReportWeek.lastCompleted(clock);
         Instant from = week.from().minusSeconds(30L * 24 * 3600);
 
-        // « produit : entrées / sorties / nombre », triés par nom comme la requête testée
+        // « produit : entrées / sorties / nombre d'entrées / nombre de sorties », triés par nom comme la requête testée
         List<String> expected = jdbcTemplate.queryForList("""
                 SELECT p.sku || ' : ' || coalesce(sum(m.quantity) FILTER (WHERE m.type = 'IN'), 0)
-                       || ' / ' || coalesce(sum(m.quantity) FILTER (WHERE m.type = 'OUT'), 0) || ' / ' || count(*)
+                       || ' / ' || coalesce(sum(m.quantity) FILTER (WHERE m.type = 'OUT'), 0)
+                       || ' / ' || count(*) FILTER (WHERE m.type = 'IN') || ' / ' || count(*) FILTER (WHERE m.type = 'OUT')
                 FROM stock_movements m JOIN products p ON p.id = m.product_id
                 WHERE m.created_at >= ? AND m.created_at < ?
                 GROUP BY p.id, p.sku, p.name ORDER BY p.name""",
@@ -118,7 +130,7 @@ class WeeklyReportFactsIntegrationTest extends IntegrationTest {
 
         List<String> actual = stockMovementService.totalsBetween(from, week.to()).stream()
                 .map(total -> total.sku() + " : " + total.totalIn() + " / " + total.totalOut() + " / "
-                        + total.movementCount())
+                        + total.inCount() + " / " + total.outCount())
                 .toList();
 
         assertThat(actual).isEqualTo(expected).isNotEmpty();

@@ -17,7 +17,7 @@ forcé ; sa réflexion n'est pas désactivable (l'effort est le seul réglage) ;
   `ChatModel` est créée. Le code n'utilise que l'API commune (`ChatClient`, `@Tool`) : aucun code propre à un fournisseur.
 - **Modèles** : `spring.ai.anthropic.chat.model=${ANTHROPIC_MODEL:claude-opus-5-5}` ;
   `spring.ai.google.genai.chat.model=${GEMINI_MODEL:gemini-3.5-flash}` (présent dans Spring AI 2.0.1, gestion des
-  signatures de réflexion nécessaires à l'appel d'outils, rapide et peu coûteux ; repli `gemini-2.5-flash`).
+  signatures de réflexion nécessaires à l'appel d'outils, rapide et peu coûteux ; repli `gemini-3.5-flash-lite`, `gemini-2.5-flash` n'étant plus ouvert aux nouveaux comptes).
 - **Paramètres Claude** : vérifié dans `AnthropicChatModel.createRequest` (2.0.1) — température, top_p, top_k et
   `tool_choice` ne sont envoyés que s'ils sont renseignés. On ne les renseigne jamais (ni propriétés, ni code).
   Effort non envoyé (défaut serveur `medium`). `max-tokens` porté à 8192 car la réflexion consomme ce budget.

@@ -79,22 +79,46 @@ class WeeklyReportFactsServiceTest {
         givenNothing();
         List<ProductMovementTotals> totals = new ArrayList<>(IntStream.rangeClosed(1, 11)
                 .mapToObj(id -> new ProductMovementTotals((long) id, "SKU-" + id, "Produit " + id, "pièce",
-                        id, id * 2L, 3))
+                        id, id * 2L, 1, 2))
                 .toList());
-        totals.add(new ProductMovementTotals(12L, "SKU-12", "Produit 12", "pièce", 50, 0, 1));
+        totals.add(new ProductMovementTotals(12L, "SKU-12", "Produit 12", "pièce", 50, 0, 1, 0));
         when(stockMovementService.totalsBetween(WEEK.from(), WEEK.to())).thenReturn(totals);
 
         WeeklyReportFacts.Movements movements = factsService.calculate(WEEK).movements();
 
-        // Entrées : 1 + … + 11 + 50 = 116 ; sorties : 2 × (1 + … + 11) = 132 ; mouvements : 11 × 3 + 1 = 34
-        assertThat(movements.totalIn()).isEqualTo(116);
-        assertThat(movements.totalOut()).isEqualTo(132);
-        assertThat(movements.movementCount()).isEqualTo(34);
+        // Mouvements : 11 + 1 = 12 entrées, 11 × 2 = 22 sorties ; une seule unité : entrées 1 + … + 11 + 50 = 116,
+        // sorties 2 × (1 + … + 11) = 132
+        assertThat(movements.inMovementCount()).isEqualTo(12);
+        assertThat(movements.outMovementCount()).isEqualTo(22);
+        assertThat(movements.totalsByUnit()).containsExactly(new WeeklyReportFacts.UnitTotals("pièce", 116, 132));
         assertThat(movements.topConsumed()).hasSize(WeeklyReportFactsService.MAX_TOP_CONSUMED)
                 .extracting(ConsumedProduct::quantityOut)
                 .containsExactly(22L, 20L, 18L, 16L, 14L, 12L, 10L, 8L, 6L, 4L);
         assertThat(movements.topConsumed().getFirst())
                 .isEqualTo(new ConsumedProduct("SKU-11", "Produit 11", "pièce", 22));
+    }
+
+    /**
+     * Retour de recette : « 620 unités » additionnait des pièces, des bobines et des litres. Les quantités sont
+     * totalisées unité par unité (ordre alphabétique), jamais toutes unités confondues.
+     */
+    @Test
+    void movements_totalQuantitiesPerUnitNeverAcrossUnits() {
+        givenNothing();
+        when(stockMovementService.totalsBetween(WEEK.from(), WEEK.to())).thenReturn(List.of(
+                new ProductMovementTotals(1L, "VIS-M3", "Vis M3", "pièce", 400, 100, 2, 3),
+                new ProductMovementTotals(2L, "FIL-PLA", "PLA noir", "bobine", 12, 4, 1, 2),
+                new ProductMovementTotals(3L, "ALC-ISO", "Alcool", "litre", 0, 3, 0, 1),
+                new ProductMovementTotals(4L, "ECR-M3", "Écrou M3", "pièce", 0, 60, 0, 1)));
+
+        WeeklyReportFacts.Movements movements = factsService.calculate(WEEK).movements();
+
+        assertThat(movements.totalsByUnit()).containsExactly(
+                new WeeklyReportFacts.UnitTotals("bobine", 12, 4),
+                new WeeklyReportFacts.UnitTotals("litre", 0, 3),
+                new WeeklyReportFacts.UnitTotals("pièce", 400, 160));
+        assertThat(movements.inMovementCount()).isEqualTo(3);
+        assertThat(movements.outMovementCount()).isEqualTo(7);
     }
 
     /** Un bon validé pendant la semaine puis annulé n'a pas été commandé : il est écarté du bilan. */

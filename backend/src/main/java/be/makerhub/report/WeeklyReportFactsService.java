@@ -36,6 +36,7 @@ import be.makerhub.report.WeeklyReportFacts.OrdersValidated;
 import be.makerhub.report.WeeklyReportFacts.Period;
 import be.makerhub.report.WeeklyReportFacts.StockoutProduct;
 import be.makerhub.report.WeeklyReportFacts.SupplierToOrder;
+import be.makerhub.report.WeeklyReportFacts.UnitTotals;
 import be.makerhub.report.WeeklyReportFacts.UnusualConsumption;
 import be.makerhub.report.WeeklyReportFacts.ValidatedOrder;
 import be.makerhub.stock.ProductMovementTotals;
@@ -92,7 +93,10 @@ public class WeeklyReportFactsService {
                 toOrder(forecasts));
     }
 
-    /** Entrées et sorties de la semaine, et les produits les plus consommés. */
+    /**
+     * Mouvements de la semaine : nombres d'entrées et de sorties, quantités totalisées UNITÉ PAR UNITÉ (jamais
+     * toutes unités confondues : 450 pièces + 12 bobines ne font pas « 462 unités »), produits les plus consommés.
+     */
     private Movements movements(ReportWeek week) {
         List<ProductMovementTotals> totals = stockMovementService.totalsBetween(week.from(), week.to());
         List<ConsumedProduct> topConsumed = totals.stream()
@@ -102,10 +106,21 @@ public class WeeklyReportFactsService {
                 .map(product -> new ConsumedProduct(product.sku(), product.name(), product.unit(), product.totalOut()))
                 .toList();
         return new Movements(
-                totals.stream().mapToLong(ProductMovementTotals::totalIn).sum(),
-                totals.stream().mapToLong(ProductMovementTotals::totalOut).sum(),
-                totals.stream().mapToLong(ProductMovementTotals::movementCount).sum(),
+                totals.stream().mapToLong(ProductMovementTotals::inCount).sum(),
+                totals.stream().mapToLong(ProductMovementTotals::outCount).sum(),
+                totalsByUnit(totals),
                 topConsumed);
+    }
+
+    /** Quantités entrées et sorties regroupées par unité, dans l'ordre alphabétique des unités. */
+    private static List<UnitTotals> totalsByUnit(List<ProductMovementTotals> totals) {
+        Map<String, List<ProductMovementTotals>> byUnit = totals.stream()
+                .collect(Collectors.groupingBy(ProductMovementTotals::unit, TreeMap::new, Collectors.toList()));
+        return byUnit.entrySet().stream()
+                .map(entry -> new UnitTotals(entry.getKey(),
+                        entry.getValue().stream().mapToLong(ProductMovementTotals::totalIn).sum(),
+                        entry.getValue().stream().mapToLong(ProductMovementTotals::totalOut).sum()))
+                .toList();
     }
 
     /** Bons validés pendant la semaine ; un bon annulé depuis n'a finalement pas été commandé, il est écarté. */

@@ -1,9 +1,9 @@
 package be.makerhub.stock;
 
 /**
- * Entrées, sorties et nombre de mouvements d'un produit sur une période, résultat de la requête agrégée
- * StockMovementRepository.sumTotalsByProductBetween (une ligne par produit ayant bougé).
- * Sert au bilan du rapport hebdomadaire.
+ * Entrées et sorties d'un produit sur une période (quantités dans l'unité du produit, et nombre de mouvements),
+ * résultat de la requête agrégée StockMovementRepository.sumTotalsByProductBetween (une ligne par produit
+ * ayant bougé). Sert au bilan du rapport hebdomadaire.
  */
 public record ProductMovementTotals(
         Long productId,
@@ -12,5 +12,11 @@ public record ProductMovementTotals(
         String unit,
         long totalIn,
         long totalOut,
-        long movementCount) {
+        long inCount,
+        long outCount) {
+
+    /** Nombre total de mouvements du produit sur la période (entrées et sorties). */
+    public long movementCount() {
+        return inCount + outCount;
+    }
 }

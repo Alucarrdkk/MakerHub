@@ -48,7 +48,7 @@ class AssistantPromptsTest {
                 "seulement si l'utilisateur le demande explicitement",
                 "Tu ne valides, n'annules, ne supprimes et ne réceptionnes aucun bon ; tu n'enregistres aucun mouvement",
                 "doit être vérifié puis validé par le",
-                "magasinier dans la page « Bons de commande »");
+                "« Ce brouillon doit être vérifié puis validé par le magasinier dans la page Bons de commande. »");
     }
 
     @Test
@@ -67,6 +67,21 @@ class AssistantPromptsTest {
     @Test
     void systemPrompt_containsNoTemplatePlaceholder() {
         assertThat(prompt).doesNotContain("{", "}", "<date", "<nom");
+    }
+
+    /** Unités accordées au pluriel, sans changer les valeurs, et jamais de somme d'unités différentes. */
+    @Test
+    void systemPrompt_asksForPluralUnitsWithoutMixingUnits() {
+        assertThat(prompt).contains("accordée au pluriel quand la quantité est supérieure à 1",
+                "« 12 bobines », « 1 bobine »",
+                "N'additionne jamais des quantités d'unités différentes.");
+    }
+
+    /** Aucune consigne à l'impératif destinée à être reprise : la phrase finale est donnée mot pour mot. */
+    @Test
+    void systemPrompt_givesTheDraftReminderAsAnExactSentence() {
+        assertThat(prompt).contains("termine ta réponse par la phrase suivante, recopiée exactement")
+                .doesNotContain("rappelle toujours");
     }
 
     /** Un nom saisi sur plusieurs lignes ne peut pas ajouter de fausses règles aux consignes. */

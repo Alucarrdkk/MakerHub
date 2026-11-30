@@ -195,7 +195,7 @@ class WeeklyReportServiceTest {
         return new WeeklyReportFacts(
                 new WeeklyReportFacts.Period(WEEK_START, WEEK_START.plusDays(6), 48, LocalDate.of(2026, 11, 30),
                         LocalDate.of(2026, 12, 6)),
-                new WeeklyReportFacts.Movements(10, 4, 3, List.of()),
+                new WeeklyReportFacts.Movements(2, 1, List.of(new WeeklyReportFacts.UnitTotals("pièce", 10, 4)), List.of()),
                 new WeeklyReportFacts.OrdersValidated(0, BigDecimal.ZERO.setScale(2), List.of()),
                 new WeeklyReportFacts.Deliveries(List.of(), List.of()),
                 List.of(),

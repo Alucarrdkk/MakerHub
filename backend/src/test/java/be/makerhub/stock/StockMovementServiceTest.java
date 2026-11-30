@@ -215,7 +215,7 @@ class StockMovementServiceTest {
     void totalsBetween_returnsTheAggregatedTotalsOfThePeriod() {
         Instant from = Instant.parse("2026-11-23T00:00:00Z");
         Instant to = Instant.parse("2026-11-30T00:00:00Z");
-        ProductMovementTotals totals = new ProductMovementTotals(1L, "FIL-PLA-BLK", "PLA noir", "bobine", 10, 4, 3);
+        ProductMovementTotals totals = new ProductMovementTotals(1L, "FIL-PLA-BLK", "PLA noir", "bobine", 10, 4, 2, 1);
         when(stockMovementRepository.sumTotalsByProductBetween(from, to)).thenReturn(List.of(totals));
 
         assertThat(stockMovementService.totalsBetween(from, to)).containsExactly(totals);
