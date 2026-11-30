@@ -59,6 +59,14 @@ docker compose down -v               # repartir d'une base neuve (données de d�
 L'historique de démonstration est daté par rapport au jour où la base est créée : avant une démo,
 recréer la base (`docker compose down -v` puis `docker compose up`) pour des prévisions parlantes.
 
+Données de démonstration (`database/seed/R__demo_data.sql`, principe détaillé dans `database/README.md`) :
+5 fournisseurs, 26 produits et environ trois ans d'historique depuis le 1er janvier N−2 (≈ 6 700 mouvements,
+≈ 320 bons reçus, soldés ou annulés), reconstitué en partant du stock actuel et en remontant le temps, de
+façon déterministe. Les 30 derniers jours sont un profil fixe pour la démo (une rupture, un critique, des
+produits à commander, des hausses inhabituelles) ; deux bons restent ouverts, dont un en retard. Le jeu
+n'est chargé que dans une base vide (aucun produit) : ne jamais renommer ce fichier, et recréer la base
+pour recevoir une nouvelle version. Les tests d'intégration s'appuient sur ces profils.
+
 Swagger : http://localhost:8080/swagger-ui.html
 
 ## Conventions
