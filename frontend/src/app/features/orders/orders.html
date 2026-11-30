@@ -23,8 +23,30 @@
   }
 
   <div class="table-toolbar">
+    <mat-form-field class="toolbar-field" subscriptSizing="dynamic">
+      <mat-icon matPrefix aria-hidden="true">search</mat-icon>
+      <input
+        matInput
+        type="search"
+        [formControl]="searchControl"
+        placeholder="Rechercher par référence ou fournisseur"
+        aria-label="Rechercher par référence ou fournisseur"
+        autocomplete="off"
+      />
+      @if (searchControl.value) {
+        <button
+          matSuffix
+          mat-icon-button
+          type="button"
+          aria-label="Effacer la recherche"
+          (click)="clearSearch()"
+        >
+          <mat-icon>close</mat-icon>
+        </button>
+      }
+    </mat-form-field>
     <mat-button-toggle-group
-      [value]="query().status"
+      [value]="selectedStatus()"
       (change)="filterByStatus($event.value)"
       aria-label="Filtrer par statut"
       hideSingleSelectionIndicator
@@ -33,6 +55,9 @@
         <mat-button-toggle [value]="filter.value">{{ filter.label }}</mat-button-toggle>
       }
     </mat-button-toggle-group>
+    @if (!loading() && !loadError()) {
+      <span class="toolbar-count">{{ totalElements() }} bon(s)</span>
+    }
   </div>
 
   <div class="table-scroll">
@@ -111,7 +136,12 @@
             <app-loading-state label="Chargement des bons de commande…" />
           } @else if (loadError(); as message) {
             <app-error-state [message]="message" (retry)="reload()" />
-          } @else if (query().status !== 'ALL') {
+          } @else if (query().search) {
+            <app-empty-state
+              icon="search_off"
+              [message]="'Aucun bon ne correspond à « ' + query().search + ' ».'"
+            />
+          } @else if (query().status) {
             <app-empty-state
               icon="filter_alt_off"
               message="Aucun bon de commande avec ce statut."
@@ -126,4 +156,13 @@
       </tr>
     </table>
   </div>
+
+  <mat-paginator
+    [length]="totalElements()"
+    [pageIndex]="query().page"
+    [pageSize]="query().size"
+    [pageSizeOptions]="pageSizeOptions"
+    (page)="onPage($event)"
+    aria-label="Pagination des bons de commande"
+  />
 </div>

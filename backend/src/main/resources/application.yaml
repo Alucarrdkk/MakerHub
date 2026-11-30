@@ -23,6 +23,12 @@ spring:
       # Le schéma est créé par Flyway ; Hibernate vérifie seulement que les entités correspondent
       ddl-auto: validate
     open-in-view: false
+    properties:
+      # Quand Hibernate ne sait pas paginer en SQL une requête qui charge aussi une collection (ex. les lignes
+      # d'un bon), il lit TOUS les résultats puis découpe la page en mémoire. Par défaut ce n'est qu'un
+      # avertissement (HHH90003004) ; ici c'est une erreur, pour qu'une telle requête soit repérée dès les
+      # tests (listes paginées : bons de commande, mouvements de stock, notifications).
+      hibernate.query.fail_on_pagination_over_collection_fetch: true
 
   # Scripts SQL : schéma (database/migrations) puis données de démonstration (database/seed)
   flyway:

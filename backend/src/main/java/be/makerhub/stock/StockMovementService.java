@@ -3,12 +3,12 @@ package be.makerhub.stock;
 import static be.makerhub.common.TextNormalizer.blankToNull;
 
 import jakarta.persistence.EntityManager;
-import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import be.makerhub.common.BusinessRuleException;
 import be.makerhub.common.PageResponse;
+import be.makerhub.common.Pagination;
 import be.makerhub.notification.NotificationService;
 import be.makerhub.product.Product;
 import be.makerhub.product.ProductRepository;
@@ -27,9 +27,6 @@ import be.makerhub.user.UserService;
 @Service
 @Transactional(readOnly = true)
 public class StockMovementService {
-
-    /** Taille de page maximale : protège la base et le navigateur d'une demande démesurée. */
-    static final int MAX_PAGE_SIZE = 100;
 
     private final StockMovementRepository stockMovementRepository;
     private final ProductRepository productRepository;
@@ -56,9 +53,7 @@ public class StockMovementService {
 
     /** Historique du plus récent au plus ancien ; productId et type sont des filtres facultatifs (null = tous). */
     public PageResponse<StockMovementResponse> search(Long productId, MovementType type, int page, int size) {
-        // Valeurs hors bornes ramenées dans l'intervalle permis plutôt que refusées
-        PageRequest pageRequest = PageRequest.of(Math.max(page, 0), Math.clamp(size, 1, MAX_PAGE_SIZE));
-        return PageResponse.from(stockMovementRepository.search(productId, type, pageRequest)
+        return PageResponse.from(stockMovementRepository.search(productId, type, Pagination.pageRequest(page, size))
                 .map(StockMovementMapper::toResponse));
     }
 

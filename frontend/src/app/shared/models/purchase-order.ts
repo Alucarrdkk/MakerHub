@@ -60,6 +60,18 @@ export interface PurchaseOrderSummary {
   totalAmount: number;
 }
 
+/** Critères de GET /api/purchase-orders (liste paginée par le serveur). */
+export interface PurchaseOrderFilter {
+  /** null : tous les statuts. */
+  status: PurchaseOrderStatus | null;
+  /** Texte cherché dans la référence du bon ou le nom du fournisseur ; vide : pas de recherche. */
+  search: string;
+  /** Numéro de page à partir de 0. */
+  page: number;
+  /** Nombre de bons par page (1 à 100 côté serveur ; le paginateur propose 10, 20 ou 50). */
+  size: number;
+}
+
 export interface PurchaseOrderLine {
   id: number;
   productId: number;

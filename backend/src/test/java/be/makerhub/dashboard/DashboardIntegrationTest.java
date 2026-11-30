@@ -5,6 +5,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
@@ -35,7 +36,10 @@ class DashboardIntegrationTest extends IntegrationTest {
 
         String dashboard = getJson(bearer, "/api/dashboard");
         List<Map<String, Object>> forecasts = JsonPath.read(getJson(bearer, "/api/forecasts"), "$");
-        List<Map<String, Object>> orders = JsonPath.read(getJson(bearer, "/api/purchase-orders"), "$");
+        // Liste paginée : on ne lit que les statuts utiles, chacun tenant dans une page
+        List<Map<String, Object>> drafts = ordersWithStatus(bearer, "DRAFT");
+        List<Map<String, Object>> awaiting = new ArrayList<>(ordersWithStatus(bearer, "VALIDATED"));
+        awaiting.addAll(ordersWithStatus(bearer, "PARTIALLY_RECEIVED"));
 
         // Compteurs des prévisions
         assertThat(counter(dashboard, "outOfStock")).isEqualTo(countByStatus(forecasts, "OUT_OF_STOCK"));
@@ -46,10 +50,7 @@ class DashboardIntegrationTest extends IntegrationTest {
         assertThat(counter(dashboard, "critical")).isGreaterThanOrEqualTo(1);
 
         // Compteurs des bons de commande
-        List<Map<String, Object>> awaiting = orders.stream()
-                .filter(order -> List.of("VALIDATED", "PARTIALLY_RECEIVED").contains(order.get("status")))
-                .toList();
-        assertThat(counter(dashboard, "draftOrders")).isEqualTo(countByStatus(orders, "DRAFT"));
+        assertThat(counter(dashboard, "draftOrders")).isEqualTo(drafts.size());
         assertThat(counter(dashboard, "ordersAwaitingDelivery")).isEqualTo(awaiting.size());
         long lateCount = awaiting.stream().filter(order -> Boolean.TRUE.equals(order.get("late"))).count();
         assertThat(counter(dashboard, "lateDeliveries")).isEqualTo(lateCount).isGreaterThanOrEqualTo(1);
@@ -86,6 +87,13 @@ class DashboardIntegrationTest extends IntegrationTest {
         return mockMvc.perform(get(url).header(HttpHeaders.AUTHORIZATION, bearer))
                 .andExpect(status().isOk())
                 .andReturn().getResponse().getContentAsString();
+    }
+
+    /** Tous les bons d'un statut : une seule page de 100 (la taille maximale), dont on vérifie qu'elle suffit. */
+    private List<Map<String, Object>> ordersWithStatus(String bearer, String status) throws Exception {
+        String page = getJson(bearer, "/api/purchase-orders?size=100&status=" + status);
+        assertThat(((Number) JsonPath.read(page, "$.totalElements")).longValue()).isLessThanOrEqualTo(100);
+        return JsonPath.read(page, "$.content");
     }
 
     private static long counter(String dashboard, String name) {

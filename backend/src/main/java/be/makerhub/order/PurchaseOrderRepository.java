@@ -4,6 +4,8 @@ import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.EntityGraph;
 import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -20,16 +22,30 @@ import org.springframework.data.jpa.repository.Query;
 public interface PurchaseOrderRepository extends JpaRepository<PurchaseOrder, Long> {
 
     /**
-     * Liste des bons, du plus récent au plus ancien ; status est un filtre facultatif (null = tous).
-     * Les lignes sont chargées pour calculer le nombre de lignes et le montant total de chaque bon.
+     * Une page de bons, du plus récent au plus ancien (l'id départage deux bons créés au même instant,
+     * pour un ordre stable entre les pages). Chaque filtre est facultatif (null = désactivé) :
+     * status, et pattern, motif LIKE déjà préparé par le service (minuscules, entouré de %, caractères
+     * spéciaux échappés par \), cherché dans la référence OU le nom du fournisseur. La clause ESCAPE est
+     * écrite explicitement : la requête ne dépend ainsi pas du caractère d'échappement par défaut de la base
+     * (\ pour PostgreSQL, mais aucun pour d'autres).
+     *
+     * Seul le fournisseur est chargé avec la page (relation « un seul » : la pagination reste faite par
+     * la base, en LIMIT/OFFSET). Les lignes ne sont PAS chargées : la liste n'affiche que leur nombre et
+     * le montant total, obtenus par une requête agrégée séparée (PurchaseOrderLineRepository.sumTotalsByOrder).
+     * Charger une collection avec une page alourdit la lecture et, selon la requête, peut forcer Hibernate
+     * à paginer en mémoire (refusé par la configuration, voir application.yaml).
+     * Spring Data déduit lui-même la requête de comptage (count) nécessaire à la pagination.
      */
-    @EntityGraph(attributePaths = {"supplier", "lines"})
+    @EntityGraph(attributePaths = "supplier")
     @Query("""
             select o from PurchaseOrder o
             where (:status is null or o.status = :status)
+              and (:pattern is null
+                   or lower(o.reference) like :pattern escape '\\'
+                   or lower(o.supplier.name) like :pattern escape '\\')
             order by o.createdAt desc, o.id desc
             """)
-    List<PurchaseOrder> search(PurchaseOrderStatus status);
+    Page<PurchaseOrder> search(PurchaseOrderStatus status, String pattern, Pageable pageable);
 
     /** Un bon avec tout son détail : fournisseur, auteur, lignes et produits des lignes. */
     @EntityGraph(attributePaths = {"supplier", "createdBy", "lines", "lines.product"})

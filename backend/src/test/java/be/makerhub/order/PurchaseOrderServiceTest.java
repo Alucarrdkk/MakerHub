@@ -56,6 +56,9 @@ class PurchaseOrderServiceTest {
     private PurchaseOrderRepository purchaseOrderRepository;
 
     @Mock
+    private PurchaseOrderLineRepository purchaseOrderLineRepository;
+
+    @Mock
     private SupplierService supplierService;
 
     @Mock
@@ -68,8 +71,8 @@ class PurchaseOrderServiceTest {
 
     @BeforeEach
     void setUp() {
-        purchaseOrderService = new PurchaseOrderService(purchaseOrderRepository, supplierService, productService,
-                userService, Clock.fixed(NOW, ZoneOffset.UTC));
+        purchaseOrderService = new PurchaseOrderService(purchaseOrderRepository, purchaseOrderLineRepository,
+                supplierService, productService, userService, Clock.fixed(NOW, ZoneOffset.UTC));
     }
 
     // ---------- Création et numérotation ----------

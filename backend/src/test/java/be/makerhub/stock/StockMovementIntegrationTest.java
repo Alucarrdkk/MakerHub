@@ -36,6 +36,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import be.makerhub.IntegrationTest;
 import be.makerhub.common.BusinessRuleException;
+import be.makerhub.common.Pagination;
 import be.makerhub.product.Product;
 import be.makerhub.product.ProductRepository;
 import be.makerhub.stock.dto.StockMovementRequest;
@@ -306,7 +307,7 @@ class StockMovementIntegrationTest extends IntegrationTest {
         mockMvc.perform(get("/api/stock-movements").param("size", "5000")
                         .header(HttpHeaders.AUTHORIZATION, bearer))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.size").value(StockMovementService.MAX_PAGE_SIZE));
+                .andExpect(jsonPath("$.size").value(Pagination.MAX_PAGE_SIZE));
     }
 
     @Test

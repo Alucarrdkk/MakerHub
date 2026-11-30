@@ -38,7 +38,8 @@ class SupplierIntegrationTest extends IntegrationTest {
                 .andExpect(status().isOk())
                 // Ordre vérifié sur toute la liste, pas seulement sur le premier élément
                 .andExpect(jsonPath("$[*].name").value(contains(
-                        "Atelier Fournitures", "ElectroComposants", "Filaments Benelux", "Visserie Express")))
+                        "Atelier Fournitures", "ElectroComposants", "Filaments Benelux", "Matériaux Laser Wallonie",
+                        "Visserie Express")))
                 .andExpect(jsonPath("$[?(@.name == 'Visserie Express' && @.leadTimeDays == 2)]").exists())
                 .andExpect(jsonPath("$[?(@.name == 'ElectroComposants' && @.leadTimeDays == 10)]").exists());
     }

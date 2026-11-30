@@ -2,11 +2,11 @@ package be.makerhub.notification;
 
 import java.time.Clock;
 
-import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import be.makerhub.common.PageResponse;
+import be.makerhub.common.Pagination;
 import be.makerhub.common.ResourceNotFoundException;
 import be.makerhub.forecast.ProductForecast;
 import be.makerhub.notification.dto.NotificationResponse;
@@ -28,9 +28,6 @@ import be.makerhub.product.Product;
 @Transactional(readOnly = true)
 public class NotificationService {
 
-    /** Taille de page maximale : protège la base et le navigateur d'une demande démesurée. */
-    static final int MAX_PAGE_SIZE = 100;
-
     private final NotificationRepository notificationRepository;
     private final Clock clock;
 
@@ -41,9 +38,7 @@ public class NotificationService {
 
     /** Notifications des plus récentes aux plus anciennes ; unreadOnly = true ne garde que les non lues. */
     public PageResponse<NotificationResponse> search(boolean unreadOnly, int page, int size) {
-        // Valeurs hors bornes ramenées dans l'intervalle permis plutôt que refusées (comme les mouvements)
-        PageRequest pageRequest = PageRequest.of(Math.max(page, 0), Math.clamp(size, 1, MAX_PAGE_SIZE));
-        return PageResponse.from(notificationRepository.search(unreadOnly, pageRequest)
+        return PageResponse.from(notificationRepository.search(unreadOnly, Pagination.pageRequest(page, size))
                 .map(NotificationMapper::toResponse));
     }
 

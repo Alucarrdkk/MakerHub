@@ -2,12 +2,13 @@ import { HttpClient, HttpErrorResponse, HttpParams } from '@angular/common/http'
 import { inject, Injectable } from '@angular/core';
 import { catchError, from, map, Observable } from 'rxjs';
 
+import { Page } from '../../shared/models/page';
 import {
   AddPurchaseOrderLineRequest,
   CreatePurchaseOrderRequest,
   ProposalResult,
   PurchaseOrderDetail,
-  PurchaseOrderStatus,
+  PurchaseOrderFilter,
   PurchaseOrderSummary,
   ReceptionRequest,
   UpdatePurchaseOrderLineRequest,
@@ -55,10 +56,20 @@ async function readBlobError(error: unknown): Promise<never> {
 export class PurchaseOrderService {
   private readonly http = inject(HttpClient);
 
-  /** Bons du plus récent au plus ancien ; sans statut (null), le serveur les renvoie tous. */
-  getAll(status: PurchaseOrderStatus | null): Observable<PurchaseOrderSummary[]> {
-    const params = status ? new HttpParams().set('status', status) : undefined;
-    return this.http.get<PurchaseOrderSummary[]>(API_URL, { params });
+  /**
+   * Une page de bons, du plus récent au plus ancien (tri fait par le serveur).
+   * Seuls les critères renseignés sont envoyés : sans statut ni recherche, le serveur renvoie tous les bons.
+   */
+  getPage(filter: PurchaseOrderFilter): Observable<Page<PurchaseOrderSummary>> {
+    let params = new HttpParams().set('page', filter.page).set('size', filter.size);
+    if (filter.status !== null) {
+      params = params.set('status', filter.status);
+    }
+    const search = filter.search.trim();
+    if (search !== '') {
+      params = params.set('search', search);
+    }
+    return this.http.get<Page<PurchaseOrderSummary>>(API_URL, { params });
   }
 
   getById(id: number): Observable<PurchaseOrderDetail> {

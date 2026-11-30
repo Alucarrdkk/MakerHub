@@ -1,28 +1,39 @@
 import { CurrencyPipe, DatePipe } from '@angular/common';
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
+import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatButtonToggleModule } from '@angular/material/button-toggle';
 import { MatDialog } from '@angular/material/dialog';
+import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
+import { MatInputModule } from '@angular/material/input';
+import { MatPaginatorModule, PageEvent } from '@angular/material/paginator';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { MatTableModule } from '@angular/material/table';
 import { Router, RouterLink } from '@angular/router';
-import { catchError, of, switchMap, tap } from 'rxjs';
+import { catchError, debounceTime, filter, map, of, switchMap, tap } from 'rxjs';
 
 import { PageHeader } from '../../shared/components/page-header/page-header';
 import { EmptyState, ErrorState, LoadingState } from '../../shared/components/states/states';
 import { getErrorMessage } from '../../shared/models/api-error';
+import { emptyPage } from '../../shared/models/page';
 import {
   PURCHASE_ORDER_STATUS_BADGES,
   PURCHASE_ORDER_STATUS_LABELS,
   proposalResultMessage,
+  PurchaseOrderFilter,
   PurchaseOrderStatus,
   PurchaseOrderSummary,
 } from '../../shared/models/purchase-order';
 import { ToastService } from '../../shared/services/toast.service';
 import { openNewOrderDialog } from './new-order-dialog/new-order-dialog';
 import { PurchaseOrderService } from './purchase-order.service';
+
+const DEFAULT_PAGE_SIZE = 20;
+
+/** Délai d'attente après la dernière frappe avant d'interroger le serveur. */
+const SEARCH_DEBOUNCE_MS = 300;
 
 /** Valeur du filtre de statut : 'ALL' pour « Tous », sinon le statut envoyé au serveur. */
 type StatusFilter = PurchaseOrderStatus | 'ALL';
@@ -39,8 +50,9 @@ const STATUS_FILTERS: { value: StatusFilter; label: string }[] = [
 ];
 
 /**
- * Page « Bons de commande » (deux rôles) : liste filtrable par statut (filtre fait par le serveur),
- * génération automatique des propositions à partir des prévisions, et création d'un bon à la main.
+ * Page « Bons de commande » (deux rôles) : liste paginée par le serveur, filtrable par statut et
+ * par recherche (référence ou fournisseur), génération automatique des propositions à partir des
+ * prévisions, et création d'un bon à la main.
  * Le travail sur un bon (lignes, validation, réception, PDF) se fait sur sa page de détail.
  */
 @Component({
@@ -48,10 +60,14 @@ const STATUS_FILTERS: { value: StatusFilter; label: string }[] = [
   imports: [
     CurrencyPipe,
     DatePipe,
+    ReactiveFormsModule,
     RouterLink,
     MatButtonModule,
     MatButtonToggleModule,
+    MatFormFieldModule,
     MatIconModule,
+    MatInputModule,
+    MatPaginatorModule,
     MatProgressBarModule,
     MatTableModule,
     EmptyState,
@@ -80,45 +96,69 @@ export class Orders {
     'totalAmount',
   ];
   readonly statusFilters = STATUS_FILTERS;
+  readonly pageSizeOptions = [10, 20, 50];
 
-  /** Critère de la requête en cours : tout changement relance le chargement (voir le constructeur). */
-  readonly query = signal<{ status: StatusFilter }>({ status: 'ALL' });
+  readonly searchControl = new FormControl('', { nonNullable: true });
+
+  /** Critères de la requête en cours : tout changement relance le chargement (voir le constructeur). */
+  readonly query = signal<PurchaseOrderFilter>({
+    status: null,
+    search: '',
+    page: 0,
+    size: DEFAULT_PAGE_SIZE,
+  });
+  /** Valeur sélectionnée dans les boutons de statut ('ALL' quand aucun statut n'est filtré). */
+  readonly selectedStatus = computed<StatusFilter>(() => this.query().status ?? 'ALL');
+
   readonly orders = signal<PurchaseOrderSummary[]>([]);
+  /** Nombre de bons correspondant aux filtres, toutes pages confondues (compteur et paginateur). */
+  readonly totalElements = signal(0);
   readonly loading = signal(false);
   /** Message affiché à la place du tableau si le chargement a échoué. */
   readonly loadError = signal<string | null>(null);
   readonly generating = signal(false);
 
   constructor() {
+    this.watchSearch();
+
     // switchMap annule la requête précédente encore en cours : une réponse lente
-    // à un ancien filtre ne peut donc pas écraser le résultat du plus récent.
+    // à d'anciens critères ne peut donc pas écraser le résultat des plus récents.
     toObservable(this.query)
       .pipe(
         tap(() => this.startLoading()),
         switchMap((query) =>
-          this.orderService.getAll(query.status === 'ALL' ? null : query.status).pipe(
+          this.orderService.getPage(query).pipe(
             catchError((error: unknown) => {
               this.loadError.set(getErrorMessage(error));
-              return of([]);
+              return of(emptyPage<PurchaseOrderSummary>(query.size));
             }),
           ),
         ),
         // Désabonnement automatique quand on quitte la page.
         takeUntilDestroyed(),
       )
-      .subscribe((orders) => {
-        this.orders.set(orders);
+      .subscribe((page) => {
+        this.orders.set(page.content);
+        this.totalElements.set(page.totalElements);
         this.loading.set(false);
       });
   }
 
-  /** Recharge avec le même filtre : un nouvel objet suffit à relancer la requête. */
+  /** Recharge avec les mêmes critères : un nouvel objet suffit à relancer la requête. */
   reload(): void {
     this.query.update((query) => ({ ...query }));
   }
 
   filterByStatus(status: StatusFilter): void {
-    this.query.set({ status });
+    this.applyFilter({ status: status === 'ALL' ? null : status });
+  }
+
+  clearSearch(): void {
+    this.searchControl.setValue('');
+  }
+
+  onPage(event: PageEvent): void {
+    this.query.update((query) => ({ ...query, page: event.pageIndex, size: event.pageSize }));
   }
 
   statusLabel(status: PurchaseOrderStatus): string {
@@ -139,11 +179,15 @@ export class Orders {
       next: (result) => {
         this.generating.set(false);
         this.toast.success(proposalResultMessage(result));
-        // Les propositions sont des brouillons : on les affiche directement s'il y en a.
+        // Les propositions sont des brouillons : on les affiche directement s'il y en a. La recherche est
+        // vidée, sinon elle pourrait masquer les nouveaux brouillons. emitEvent: false évite une seconde
+        // requête, déclenchée par le champ après le délai de frappe.
+        // Dans les deux cas, retour à la première page, où apparaissent les bons les plus récents.
         if (result.createdLineCount > 0) {
-          this.filterByStatus('DRAFT');
+          this.searchControl.setValue('', { emitEvent: false });
+          this.applyFilter({ status: 'DRAFT', search: '' });
         } else {
-          this.reload();
+          this.applyFilter({});
         }
       },
       error: (error: unknown) => {
@@ -161,6 +205,24 @@ export class Orders {
         this.openOrder(order);
       }
     });
+  }
+
+  /** La recherche n'interroge le serveur qu'après une courte pause dans la frappe. */
+  private watchSearch(): void {
+    this.searchControl.valueChanges
+      .pipe(
+        debounceTime(SEARCH_DEBOUNCE_MS),
+        map((text) => text.trim()),
+        // Pas de nouvel appel si seuls des espaces ont été ajoutés ou si le texte n'a pas changé.
+        filter((search) => search !== this.query().search),
+        takeUntilDestroyed(),
+      )
+      .subscribe((search) => this.applyFilter({ search }));
+  }
+
+  /** Changer un filtre revient à la première page : l'ancienne page n'existe peut-être plus. */
+  private applyFilter(change: Partial<PurchaseOrderFilter>): void {
+    this.query.update((query) => ({ ...query, ...change, page: 0 }));
   }
 
   private startLoading(): void {

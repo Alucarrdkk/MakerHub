@@ -1,5 +1,6 @@
 package be.makerhub.order;
 
+import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.util.List;
 
@@ -11,7 +12,8 @@ import be.makerhub.user.User;
 
 /**
  * Conversion entité → DTO, écrite à la main pour rester simple à lire.
- * Le résumé lit le fournisseur et les lignes ; le détail lit aussi l'auteur et les produits des lignes :
+ * Le résumé lit le fournisseur (et les lignes, sauf si leurs totaux sont fournis) ; le détail lit aussi
+ * l'auteur et les produits des lignes :
  * ils doivent être chargés avec le bon (@EntityGraph) ou lus dans une transaction.
  * « Aujourd'hui » est fourni par l'appelant (horloge de l'application) pour calculer le retard.
  */
@@ -20,7 +22,16 @@ public final class PurchaseOrderMapper {
     private PurchaseOrderMapper() {
     }
 
+    /** Résumé d'un bon chargé AVEC ses lignes : nombre de lignes et montant sont calculés en Java. */
     public static PurchaseOrderSummary toSummary(PurchaseOrder order, LocalDate today) {
+        return toSummary(order, today, new OrderLineTotals(order.getId(), order.getLines().size(), order.getTotalAmount()));
+    }
+
+    /**
+     * Résumé d'un bon chargé SANS ses lignes (liste paginée) : nombre de lignes et montant viennent de la
+     * requête agrégée. Le montant est présenté avec 2 décimales, comme le montant calculé par l'entité.
+     */
+    public static PurchaseOrderSummary toSummary(PurchaseOrder order, LocalDate today, OrderLineTotals totals) {
         return new PurchaseOrderSummary(
                 order.getId(),
                 order.getReference(),
@@ -31,8 +42,8 @@ public final class PurchaseOrderMapper {
                 order.getValidatedAt(),
                 order.getExpectedDeliveryDate(),
                 order.isLate(today),
-                order.getLines().size(),
-                order.getTotalAmount());
+                Math.toIntExact(totals.lineCount()),
+                totals.totalAmount().setScale(2, RoundingMode.HALF_UP));
     }
 
     public static PurchaseOrderDetail toDetail(PurchaseOrder order, LocalDate today) {

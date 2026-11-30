@@ -68,7 +68,7 @@ class PurchaseOrderIntegrationTest extends IntegrationTest {
         String body = mockMvc.perform(get("/api/purchase-orders").param("status", "VALIDATED")
                         .header(HttpHeaders.AUTHORIZATION, bearer))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$[*].status").value(everyItem(is("VALIDATED"))))
+                .andExpect(jsonPath("$.content[*].status").value(everyItem(is("VALIDATED"))))
                 .andReturn().getResponse().getContentAsString();
 
         Map<String, Object> electro = orderOf(body, "ElectroComposants");
@@ -91,13 +91,13 @@ class PurchaseOrderIntegrationTest extends IntegrationTest {
 
         mockMvc.perform(get("/api/purchase-orders").header(HttpHeaders.AUTHORIZATION, bearer))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$[0].id").value(draftId))
-                .andExpect(jsonPath("$[0].lineCount").value(0))
-                .andExpect(jsonPath("$[0].totalAmount").value(0.0));
+                .andExpect(jsonPath("$.content[0].id").value(draftId))
+                .andExpect(jsonPath("$.content[0].lineCount").value(0))
+                .andExpect(jsonPath("$.content[0].totalAmount").value(0.0));
 
         mockMvc.perform(get("/api/purchase-orders").param("status", "DRAFT").header(HttpHeaders.AUTHORIZATION, bearer))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$[*].id").value(contains((int) draftId)));
+                .andExpect(jsonPath("$.content[*].id").value(contains((int) draftId)));
 
         mockMvc.perform(get("/api/purchase-orders").param("status", "UNKNOWN").header(HttpHeaders.AUTHORIZATION, bearer))
                 .andExpect(status().isBadRequest());
@@ -355,10 +355,14 @@ class PurchaseOrderIntegrationTest extends IntegrationTest {
     void listAndDetail_outsideTestTransaction_loadEverythingWithoutLazyError() throws Exception {
         String bearer = bearerTokenFor(MAGASINIER, MAGASINIER_PASSWORD);
 
-        String list = mockMvc.perform(get("/api/purchase-orders").header(HttpHeaders.AUTHORIZATION, bearer))
+        mockMvc.perform(get("/api/purchase-orders").header(HttpHeaders.AUTHORIZATION, bearer))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$", not(empty())))
-                .andExpect(jsonPath("$[0].supplierName").isNotEmpty())
+                .andExpect(jsonPath("$.content", not(empty())))
+                .andExpect(jsonPath("$.content[0].supplierName").isNotEmpty());
+        // Le bon validé du seed, retrouvé par la recherche (il n'est pas forcément sur la première page)
+        String list = mockMvc.perform(get("/api/purchase-orders").param("status", "VALIDATED")
+                        .param("search", "ElectroComposants").header(HttpHeaders.AUTHORIZATION, bearer))
+                .andExpect(status().isOk())
                 .andReturn().getResponse().getContentAsString();
         long electroId = ((Number) orderOf(list, "ElectroComposants").get("id")).longValue();
 
@@ -409,7 +413,7 @@ class PurchaseOrderIntegrationTest extends IntegrationTest {
 
     /** Premier bon de la liste adressé à ce fournisseur. */
     private static Map<String, Object> orderOf(String list, String supplierName) {
-        List<Map<String, Object>> orders = JsonPath.read(list, "$");
+        List<Map<String, Object>> orders = JsonPath.read(list, "$.content");
         return orders.stream()
                 .filter(order -> supplierName.equals(order.get("supplierName")))
                 .findFirst()

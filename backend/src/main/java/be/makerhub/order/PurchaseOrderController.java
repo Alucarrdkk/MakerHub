@@ -1,7 +1,5 @@
 package be.makerhub.order;
 
-import java.util.List;
-
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -24,6 +22,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
+import be.makerhub.common.PageResponse;
 import be.makerhub.order.dto.AddLineRequest;
 import be.makerhub.order.dto.CreatePurchaseOrderRequest;
 import be.makerhub.order.dto.ProposalResponse;
@@ -63,12 +62,22 @@ public class PurchaseOrderController {
         this.receptionService = receptionService;
     }
 
-    @Operation(summary = "Lister les bons de commande (les plus récents d'abord), filtre facultatif par statut")
+    @Operation(summary = "Lister les bons de commande (les plus récents d'abord), avec filtres facultatifs et pagination",
+            description = "Tri : date de création décroissante, puis identifiant décroissant (ordre stable entre les "
+                    + "pages). Les filtres statut et recherche se combinent. Une page négative est ramenée à 0, "
+                    + "une taille hors bornes entre 1 et 100. 400 si le statut est inconnu.")
     @GetMapping
-    public List<PurchaseOrderSummary> findAll(
+    public PageResponse<PurchaseOrderSummary> search(
             @Parameter(description = "Ne garder que les bons de ce statut")
-            @RequestParam(required = false) PurchaseOrderStatus status) {
-        return purchaseOrderService.findAll(status);
+            @RequestParam(required = false) PurchaseOrderStatus status,
+            @Parameter(description = "Texte cherché dans la référence du bon ou le nom du fournisseur "
+                    + "(contient, sans tenir compte de la casse ; vide = pas de filtre)")
+            @RequestParam(required = false) String search,
+            @Parameter(description = "Numéro de page, à partir de 0")
+            @RequestParam(defaultValue = "0") int page,
+            @Parameter(description = "Nombre de bons par page (100 au maximum)")
+            @RequestParam(defaultValue = "20") int size) {
+        return purchaseOrderService.search(status, search, page, size);
     }
 
     @Operation(summary = "Consulter un bon de commande et ses lignes (triées par nom de produit)")
