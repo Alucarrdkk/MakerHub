@@ -1,12 +1,21 @@
 package be.makerhub.order;
 
+import static be.makerhub.common.TextNormalizer.blankToNull;
+
 import java.time.Clock;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 
+import org.springframework.data.domain.Page;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import be.makerhub.common.PageResponse;
+import be.makerhub.common.Pagination;
 import be.makerhub.common.ResourceNotFoundException;
 import be.makerhub.order.dto.PurchaseOrderDetail;
 import be.makerhub.order.dto.PurchaseOrderSummary;
@@ -31,26 +40,39 @@ import be.makerhub.user.UserService;
 public class PurchaseOrderService {
 
     private final PurchaseOrderRepository purchaseOrderRepository;
+    // Totaux des lignes de la liste paginée, calculés par la base sans charger les lignes
+    private final PurchaseOrderLineRepository purchaseOrderLineRepository;
     private final SupplierService supplierService;
     private final ProductService productService;
     private final UserService userService;
     private final Clock clock;
 
-    public PurchaseOrderService(PurchaseOrderRepository purchaseOrderRepository, SupplierService supplierService,
-                                ProductService productService, UserService userService, Clock clock) {
+    public PurchaseOrderService(PurchaseOrderRepository purchaseOrderRepository,
+                                PurchaseOrderLineRepository purchaseOrderLineRepository,
+                                SupplierService supplierService, ProductService productService,
+                                UserService userService, Clock clock) {
         this.purchaseOrderRepository = purchaseOrderRepository;
+        this.purchaseOrderLineRepository = purchaseOrderLineRepository;
         this.supplierService = supplierService;
         this.productService = productService;
         this.userService = userService;
         this.clock = clock;
     }
 
-    /** Bons du plus récent au plus ancien ; status est un filtre facultatif (null = tous). */
-    public List<PurchaseOrderSummary> findAll(PurchaseOrderStatus status) {
+    /**
+     * Une page de bons, du plus récent au plus ancien. Filtres facultatifs, combinables :
+     * status (null = tous) et search, texte cherché sans tenir compte de la casse dans la référence
+     * ou le nom du fournisseur (null ou blanc = pas de filtre).
+     * Trois requêtes au plus, quelle que soit la taille de page : la page (avec les fournisseurs),
+     * le comptage total, et les totaux des lignes des bons de la page.
+     */
+    public PageResponse<PurchaseOrderSummary> search(PurchaseOrderStatus status, String search, int page, int size) {
+        Page<PurchaseOrder> orders = purchaseOrderRepository.search(
+                status, containsPattern(search), Pagination.pageRequest(page, size));
+        Map<Long, OrderLineTotals> totalsByOrder = lineTotalsOf(orders.getContent());
         LocalDate today = today();
-        return purchaseOrderRepository.search(status).stream()
-                .map(order -> PurchaseOrderMapper.toSummary(order, today))
-                .toList();
+        return PageResponse.from(orders.map(order -> PurchaseOrderMapper.toSummary(order, today,
+                totalsByOrder.getOrDefault(order.getId(), OrderLineTotals.none(order.getId())))));
     }
 
     /**
@@ -172,6 +194,32 @@ public class PurchaseOrderService {
     /** « Aujourd'hui » dans le fuseau de l'atelier (voir ClockConfig). */
     LocalDate today() {
         return LocalDate.now(clock);
+    }
+
+    /** Nombre de lignes et montant de chaque bon, en une requête agrégée (aucune si la page est vide). */
+    private Map<Long, OrderLineTotals> lineTotalsOf(List<PurchaseOrder> orders) {
+        if (orders.isEmpty()) {
+            return Map.of();
+        }
+        List<Long> orderIds = orders.stream().map(PurchaseOrder::getId).toList();
+        return purchaseOrderLineRepository.sumTotalsByOrder(orderIds).stream()
+                .collect(Collectors.toMap(OrderLineTotals::orderId, Function.identity()));
+    }
+
+    /**
+     * Motif LIKE « contient » pour la recherche : minuscules (la requête compare avec lower(...)), et les
+     * caractères spéciaux du LIKE (% et _) échappés, pour qu'ils soient cherchés tels quels. null = pas de filtre.
+     */
+    private static String containsPattern(String search) {
+        String text = blankToNull(search);
+        if (text == null) {
+            return null;
+        }
+        String escaped = text.toLowerCase(Locale.ROOT)
+                .replace("\\", "\\\\")
+                .replace("%", "\\%")
+                .replace("_", "\\_");
+        return "%" + escaped + "%";
     }
 
     private PurchaseOrderDetail toDetail(PurchaseOrder order) {

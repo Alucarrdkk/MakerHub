@@ -123,7 +123,8 @@ class OrderProposalIntegrationTest extends IntegrationTest {
                         .header(HttpHeaders.AUTHORIZATION, bearer))
                 .andExpect(status().isOk())
                 .andReturn().getResponse().getContentAsString();
-        return JsonPath.<List<Object>>read(body, "$").size();
+        // totalElements : nombre total de brouillons, quelle que soit la taille de la page
+        return JsonPath.<Integer>read(body, "$.totalElements");
     }
 
     /** Toutes les lignes des bons donnés, lues dans leur détail. */

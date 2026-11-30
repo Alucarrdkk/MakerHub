@@ -97,7 +97,7 @@ class ReceptionIntegrationTest extends IntegrationTest {
         mockMvc.perform(get("/api/purchase-orders").param("status", "PARTIALLY_RECEIVED")
                         .header(HttpHeaders.AUTHORIZATION, bearer))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$[*].id").value(hasItem((int) orderId)));
+                .andExpect(jsonPath("$.content[*].id").value(hasItem((int) orderId)));
 
         // 2. Seconde réception, par un autre utilisateur : le reste des deux lignes → RECEIVED
         String responsable = bearerTokenFor(RESPONSABLE, RESPONSABLE_PASSWORD);
@@ -185,9 +185,9 @@ class ReceptionIntegrationTest extends IntegrationTest {
                 .andExpect(jsonPath("$.lines[0].quantityReceived").value(4));
         mockMvc.perform(get("/api/purchase-orders").param("status", "CLOSED").header(HttpHeaders.AUTHORIZATION, bearer))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$[0].id").value(orderId))
-                .andExpect(jsonPath("$[0].status").value("CLOSED"))
-                .andExpect(jsonPath("$[0].late").value(false));
+                .andExpect(jsonPath("$.content[0].id").value(orderId))
+                .andExpect(jsonPath("$.content[0].status").value("CLOSED"))
+                .andExpect(jsonPath("$.content[0].late").value(false));
 
         // Le reliquat (6) n'est plus « déjà en commande »
         String proposals = mockMvc.perform(post("/api/purchase-orders/proposals").header(HttpHeaders.AUTHORIZATION, bearer))
@@ -412,7 +412,7 @@ class ReceptionIntegrationTest extends IntegrationTest {
                         .header(HttpHeaders.AUTHORIZATION, bearer))
                 .andExpect(status().isOk())
                 .andReturn().getResponse().getContentAsString();
-        List<Map<String, Object>> orders = JsonPath.read(list, "$");
+        List<Map<String, Object>> orders = JsonPath.read(list, "$.content");
         return orders.stream()
                 .filter(order -> supplierName.equals(order.get("supplierName")))
                 .map(order -> ((Number) order.get("id")).longValue())

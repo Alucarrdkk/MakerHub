@@ -6,7 +6,7 @@ import { firstValueFrom } from 'rxjs';
 import { getErrorMessage } from '../../shared/models/api-error';
 import { PurchaseOrderService } from './purchase-order.service';
 
-/** Filtre par statut, actions sur les lignes, réception, solde et téléchargement du PDF (nom de fichier et erreurs). */
+/** Liste paginée (statut, recherche), actions sur les lignes, réception, solde et téléchargement du PDF (nom de fichier et erreurs). */
 describe('PurchaseOrderService', () => {
   let service: PurchaseOrderService;
   let http: HttpTestingController;
@@ -21,16 +21,24 @@ describe('PurchaseOrderService', () => {
 
   afterEach(() => http.verify());
 
-  it("n'envoie le statut que s'il est filtré", () => {
-    service.getAll(null).subscribe();
-    const all = http.expectOne((req) => req.url === '/api/purchase-orders');
-    expect(all.request.params.has('status')).toBe(false);
-    all.flush([]);
+  const emptyPage = { content: [], page: 0, size: 20, totalElements: 0, totalPages: 0 };
 
-    service.getAll('DRAFT').subscribe();
-    const drafts = http.expectOne((req) => req.url === '/api/purchase-orders');
-    expect(drafts.request.params.get('status')).toBe('DRAFT');
-    drafts.flush([]);
+  it("envoie toujours la page et la taille, mais ni statut ni recherche s'ils sont vides", () => {
+    service.getPage({ status: null, search: '   ', page: 2, size: 50 }).subscribe();
+    const request = http.expectOne((req) => req.url === '/api/purchase-orders');
+    expect(request.request.params.get('page')).toBe('2');
+    expect(request.request.params.get('size')).toBe('50');
+    expect(request.request.params.has('status')).toBe(false);
+    expect(request.request.params.has('search')).toBe(false);
+    request.flush(emptyPage);
+  });
+
+  it('envoie le statut et la recherche (sans espaces autour) quand ils sont renseignés', () => {
+    service.getPage({ status: 'RECEIVED', search: ' laser ', page: 0, size: 20 }).subscribe();
+    const request = http.expectOne((req) => req.url === '/api/purchase-orders');
+    expect(request.request.params.get('status')).toBe('RECEIVED');
+    expect(request.request.params.get('search')).toBe('laser');
+    request.flush(emptyPage);
   });
 
   it('modifie la quantité d’une ligne avec PUT sur la ligne du bon', () => {

@@ -23,21 +23,12 @@ import {
   notificationLink,
   notificationLinkLabel,
 } from '../../shared/models/notification';
-import { Page } from '../../shared/models/page';
+import { emptyPage, Page } from '../../shared/models/page';
 import { ToastService } from '../../shared/services/toast.service';
 import { NotificationService } from './notification.service';
 import { NotificationStore } from './notification.store';
 
 const DEFAULT_PAGE_SIZE = 20;
-
-/** Page affichée quand le chargement a échoué : le tableau se vide et le message d'erreur prend sa place. */
-const EMPTY_PAGE: Page<AppNotification> = {
-  content: [],
-  page: 0,
-  size: DEFAULT_PAGE_SIZE,
-  totalElements: 0,
-  totalPages: 0,
-};
 
 /**
  * Page « Notifications » (deux rôles) : historique paginé par le serveur des alertes métier (seuil atteint,
@@ -109,7 +100,7 @@ export class Notifications {
           this.notificationService.getPage(filter).pipe(
             catchError((error: unknown) => {
               this.loadError.set(getErrorMessage(error));
-              return of(EMPTY_PAGE);
+              return of(emptyPage<AppNotification>(filter.size));
             }),
           ),
         ),

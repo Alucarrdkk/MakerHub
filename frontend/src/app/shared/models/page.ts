@@ -11,3 +11,11 @@ export interface Page<T> {
   totalElements: number;
   totalPages: number;
 }
+
+/**
+ * Page vide, affichée quand le chargement a échoué : le tableau se vide, le paginateur revient à zéro
+ * et le message d'erreur prend la place des lignes. Partagée par tous les écrans paginés.
+ */
+export function emptyPage<T>(size: number): Page<T> {
+  return { content: [], page: 0, size, totalElements: 0, totalPages: 0 };
+}

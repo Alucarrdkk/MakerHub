@@ -20,7 +20,7 @@ import {
 } from '../../shared/components/product-picker/product-picker';
 import { EmptyState, ErrorState, LoadingState } from '../../shared/components/states/states';
 import { getErrorMessage } from '../../shared/models/api-error';
-import { Page } from '../../shared/models/page';
+import { emptyPage } from '../../shared/models/page';
 import { Product } from '../../shared/models/product';
 import {
   STOCK_MOVEMENT_TYPE_LABELS,
@@ -40,15 +40,6 @@ const DEFAULT_PAGE_SIZE = 20;
 
 /** Valeur du filtre de type : 'ALL' pour « Tous », sinon le type envoyé au serveur. */
 type TypeFilter = StockMovementType | 'ALL';
-
-/** Page affichée quand le chargement a échoué : le tableau se vide et le message d'erreur prend sa place. */
-const EMPTY_PAGE: Page<StockMovement> = {
-  content: [],
-  page: 0,
-  size: DEFAULT_PAGE_SIZE,
-  totalElements: 0,
-  totalPages: 0,
-};
 
 /**
  * Page « Mouvements de stock » (deux rôles) : historique paginé par le serveur, filtrable par produit
@@ -131,7 +122,7 @@ export class StockMovements {
           this.stockMovementService.getPage(query).pipe(
             catchError((error: unknown) => {
               this.loadError.set(getErrorMessage(error));
-              return of(EMPTY_PAGE);
+              return of(emptyPage<StockMovement>(query.size));
             }),
           ),
         ),
