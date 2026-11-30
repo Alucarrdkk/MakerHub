@@ -24,18 +24,23 @@ import jakarta.persistence.OneToMany;
 import jakarta.persistence.Table;
 
 import be.makerhub.common.BusinessRuleException;
+import be.makerhub.common.ForbiddenActionException;
+import be.makerhub.common.FrenchFormat;
+import be.makerhub.common.InvalidRequestException;
 import be.makerhub.common.ResourceNotFoundException;
 import be.makerhub.product.Product;
 import be.makerhub.supplier.Supplier;
+import be.makerhub.user.Role;
 import be.makerhub.user.User;
 
 /**
- * Bon de commande adressé à un fournisseur, correspondant à la table {@code purchase_orders} (migration V4).
+ * Bon de commande adressé à un fournisseur, correspondant à la table {@code purchase_orders} (migrations V4 et V8).
  *
- * L'entité protège elle-même ses règles (statut, lignes) : aucun setter, chaque changement passe par
- * une méthode qui vérifie d'abord qu'il est permis. Les règles restent ainsi au même endroit, quel que soit
- * l'appelant (API, propositions automatiques, réception, assistant IA). Un refus lève une
- * BusinessRuleException (409) avec un message français.
+ * L'entité protège elle-même ses règles (statut, lignes, circuit d'approbation) : aucun setter, chaque
+ * changement passe par une méthode qui vérifie d'abord qu'il est permis. Les règles restent ainsi au même
+ * endroit, quel que soit l'appelant (API, propositions automatiques, réception, assistant IA). Un refus lève
+ * une BusinessRuleException (409) avec un message français ; seule la règle de rôle qui dépend du montant
+ * (validation au-delà du seuil) lève une ForbiddenActionException (403).
  */
 @Entity
 @Table(name = "purchase_orders")
@@ -66,11 +71,38 @@ public class PurchaseOrder {
     @JoinColumn(name = "created_by", updatable = false)
     private User createdBy;
 
+    // Dernière soumission à approbation (migration V8) : conservée après un refus ou un retrait (historique),
+    // remplacée par une nouvelle soumission
+    @Column(name = "submitted_at")
+    private Instant submittedAt;
+
+    // Auteurs facultatifs en base (ON DELETE SET NULL), comme createdBy
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "submitted_by")
+    private User submittedBy;
+
     @Column(name = "validated_at")
     private Instant validatedAt;
 
+    // Qui a engagé la dépense : validation directe ou approbation (approuver = valider en tant que responsable).
+    // Null pour les bons validés avant l'étape 8b
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "validated_by")
+    private User validatedBy;
+
     @Column(name = "expected_delivery_date")
     private LocalDate expectedDeliveryDate;
+
+    // Dernier refus : affiché au magasinier sur le brouillon renvoyé, conservé comme trace après une approbation
+    @Column(name = "rejected_at")
+    private Instant rejectedAt;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "rejected_by")
+    private User rejectedBy;
+
+    @Column(name = "rejection_reason", length = 500)
+    private String rejectionReason;
 
     // Les lignes appartiennent au bon : enregistrées avec lui (cascade), et une ligne retirée
     // de la liste est supprimée en base (orphanRemoval)
@@ -122,19 +154,88 @@ public class PurchaseOrder {
     }
 
     /**
-     * DRAFT → VALIDATED : le bon est figé et peut être envoyé. Refusé pour un bon vide, ou si l'un de ses
-     * produits n'est plus fourni par le fournisseur du bon.
+     * DRAFT → VALIDATED (validation directe) : le bon est figé et peut être envoyé. Refusé (409) pour un bon
+     * vide, ou si l'un de ses produits n'est plus fourni par le fournisseur du bon. Au-delà du seuil
+     * d'approbation, seul un responsable peut valider (403) : le magasinier doit soumettre le bon.
+     *
+     * Ordre des contrôles voulu : statut, lignes et fournisseur (409) AVANT le rôle (403). Un bon déjà validé
+     * renvoie ainsi toujours 409, quel que soit le rôle de celui qui essaie.
+     * Le validateur et le seuil sont fournis par le service : l'entité ne lit pas la configuration.
      */
-    public void validate(Instant validatedAt, LocalDate expectedDeliveryDate) {
+    public void validate(User validator, Instant at, LocalDate expectedDeliveryDate, BigDecimal approvalThreshold) {
         requireStatus(PurchaseOrderStatus.DRAFT, "seul un brouillon peut être validé");
-        if (lines.isEmpty()) {
-            throw new BusinessRuleException("Le bon " + reference + " ne contient aucune ligne : il ne peut pas être validé");
+        requireReadyToSend("validé");
+        if (validator.getRole() != Role.RESPONSABLE && requiresApproval(approvalThreshold)) {
+            throw new ForbiddenActionException("Le bon " + reference + " s'élève à "
+                    + FrenchFormat.amount(getTotalAmount()) + ", au-delà du seuil d'approbation de "
+                    + FrenchFormat.amount(approvalThreshold)
+                    + " : seul un responsable peut le valider. Soumettez-le à son approbation.");
         }
-        // Un produit a pu changer de fournisseur depuis son ajout : le bon ne doit pas partir avec lui
-        lines.forEach(line -> requireSuppliedByOrderSupplier(line.getProduct()));
-        this.status = PurchaseOrderStatus.VALIDATED;
-        this.validatedAt = validatedAt.truncatedTo(ChronoUnit.MICROS);
-        this.expectedDeliveryDate = expectedDeliveryDate;
+        markValidated(validator, at, expectedDeliveryDate);
+    }
+
+    /**
+     * DRAFT → PENDING_APPROVAL : le bon attend la décision d'un responsable et n'est plus modifiable.
+     * Refusé (409) pour un bon vide, si un produit n'est plus fourni par le fournisseur, ou si le total ne
+     * dépasse pas le seuil : l'état « à approuver » ne contient ainsi que des bons qui en ont réellement besoin.
+     * Une nouvelle soumission remplace la précédente ; un refus antérieur reste affiché (trace).
+     */
+    public void submitForApproval(User submitter, Instant at, BigDecimal approvalThreshold) {
+        requireStatus(PurchaseOrderStatus.DRAFT, "seul un brouillon peut être soumis à approbation");
+        requireReadyToSend("soumis à approbation");
+        if (!requiresApproval(approvalThreshold)) {
+            throw new BusinessRuleException("Le bon " + reference + " s'élève à "
+                    + FrenchFormat.amount(getTotalAmount()) + ", sans dépasser le seuil d'approbation de "
+                    + FrenchFormat.amount(approvalThreshold) + " : validez-le directement.");
+        }
+        this.status = PurchaseOrderStatus.PENDING_APPROVAL;
+        this.submittedAt = at.truncatedTo(ChronoUnit.MICROS);
+        this.submittedBy = submitter;
+    }
+
+    /**
+     * PENDING_APPROVAL → VALIDATED : un responsable approuve le bon, comme une validation.
+     * Le rôle n'est pas vérifié ici : la route est réservée au responsable (SecurityConfig) et aucun autre
+     * appelant n'approuve. Le seuil n'est pas relu : un seuil modifié pendant l'attente ne change rien au bon soumis.
+     * Lignes et fournisseur sont revérifiés : un produit a pu changer de fournisseur pendant l'attente.
+     */
+    public void approve(User approver, Instant at, LocalDate expectedDeliveryDate) {
+        requireStatus(PurchaseOrderStatus.PENDING_APPROVAL, "seul un bon à approuver peut être approuvé");
+        requireReadyToSend("approuvé");
+        markValidated(approver, at, expectedDeliveryDate);
+    }
+
+    /**
+     * PENDING_APPROVAL → DRAFT : un responsable refuse le bon, avec un motif obligatoire, affiché au magasinier
+     * qui peut corriger le brouillon. Les informations de soumission sont conservées (historique).
+     *
+     * @param reason motif déjà nettoyé (sans espaces autour) par le service ; vide → 400, par sécurité,
+     *               même si la requête l'a déjà refusé
+     */
+    public void reject(User approver, Instant at, String reason) {
+        requireStatus(PurchaseOrderStatus.PENDING_APPROVAL, "seul un bon à approuver peut être refusé");
+        if (reason == null || reason.isBlank()) {
+            throw new InvalidRequestException("Le motif du refus est obligatoire");
+        }
+        this.status = PurchaseOrderStatus.DRAFT;
+        this.rejectedAt = at.truncatedTo(ChronoUnit.MICROS);
+        this.rejectedBy = approver;
+        this.rejectionReason = reason;
+    }
+
+    /**
+     * PENDING_APPROVAL → DRAFT : le demandeur retire sa demande avant la décision, seul moyen de corriger
+     * un bon à approuver (il n'est plus modifiable). Aucun risque : le bon redevient un simple brouillon.
+     */
+    public void withdrawSubmission() {
+        requireStatus(PurchaseOrderStatus.PENDING_APPROVAL,
+                "seule une demande d'approbation en attente peut être retirée");
+        this.status = PurchaseOrderStatus.DRAFT;
+    }
+
+    /** Au-delà du seuil (strictement supérieur) : un bon de 500,00 € pile pour un seuil de 500,00 € se valide directement. */
+    public boolean requiresApproval(BigDecimal approvalThreshold) {
+        return getTotalAmount().compareTo(approvalThreshold) > 0;
     }
 
     /**
@@ -220,6 +321,27 @@ public class PurchaseOrder {
                 .setScale(2);
     }
 
+    /**
+     * Contrôles communs avant de valider, soumettre ou approuver (409) : au moins une ligne, et chaque produit
+     * encore fourni par le fournisseur du bon (il a pu changer depuis son ajout : le bon ne doit pas partir avec lui).
+     *
+     * @param action participe passé de l'action, pour le message (« validé », « soumis à approbation »…)
+     */
+    private void requireReadyToSend(String action) {
+        if (lines.isEmpty()) {
+            throw new BusinessRuleException("Le bon " + reference + " ne contient aucune ligne : il ne peut pas être " + action);
+        }
+        lines.forEach(line -> requireSuppliedByOrderSupplier(line.getProduct()));
+    }
+
+    /** Effet commun de la validation directe et de l'approbation : le bon est engagé et la livraison attendue. */
+    private void markValidated(User validator, Instant at, LocalDate expectedDeliveryDate) {
+        this.status = PurchaseOrderStatus.VALIDATED;
+        this.validatedAt = at.truncatedTo(ChronoUnit.MICROS);
+        this.validatedBy = validator;
+        this.expectedDeliveryDate = expectedDeliveryDate;
+    }
+
     /** Un bon ne s'adresse qu'à un fournisseur : chacun de ses produits doit être fourni par lui. */
     private void requireSuppliedByOrderSupplier(Product product) {
         if (!Objects.equals(product.getSupplier().getId(), supplier.getId())) {
@@ -278,12 +400,36 @@ public class PurchaseOrder {
         return createdBy;
     }
 
+    public Instant getSubmittedAt() {
+        return submittedAt;
+    }
+
+    public User getSubmittedBy() {
+        return submittedBy;
+    }
+
     public Instant getValidatedAt() {
         return validatedAt;
     }
 
+    public User getValidatedBy() {
+        return validatedBy;
+    }
+
     public LocalDate getExpectedDeliveryDate() {
         return expectedDeliveryDate;
+    }
+
+    public Instant getRejectedAt() {
+        return rejectedAt;
+    }
+
+    public User getRejectedBy() {
+        return rejectedBy;
+    }
+
+    public String getRejectionReason() {
+        return rejectionReason;
     }
 
     /** Lignes en lecture seule : on les modifie uniquement par les méthodes du bon, qui vérifient les règles. */

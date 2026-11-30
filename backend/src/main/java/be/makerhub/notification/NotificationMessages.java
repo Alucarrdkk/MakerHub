@@ -2,6 +2,7 @@ package be.makerhub.notification;
 
 import be.makerhub.common.FrenchFormat;
 import be.makerhub.forecast.ProductForecast;
+import be.makerhub.order.dto.PurchaseOrderDetail;
 import be.makerhub.order.dto.PurchaseOrderSummary;
 import be.makerhub.product.Product;
 
@@ -44,6 +45,36 @@ public final class NotificationMessages {
     public static String lateDelivery(PurchaseOrderSummary order) {
         return "Livraison en retard : le bon %s de %s était attendu le %s.".formatted(
                 order.reference(), order.supplierName(), FrenchFormat.date(order.expectedDeliveryDate()));
+    }
+
+    /**
+     * Ex. « Bon BC-2026-0412 de Matériaux Laser Wallonie à approuver (569,00 €), soumis par Marc Magasinier. »
+     * Longueur bornée : référence 20, fournisseur 100, nom 100, montant 15 au plus → moins de 300 caractères.
+     * Attention : le seed (R__demo_data.sql) recopie ce format pour son bon de démo « à approuver ».
+     */
+    public static String approvalRequested(PurchaseOrderDetail order) {
+        return "Bon %s de %s à approuver (%s), soumis par %s.".formatted(order.reference(), order.supplierName(),
+                FrenchFormat.amount(order.totalAmount()), nameOrDefault(order.submittedByName()));
+    }
+
+    /** Ex. « Bon BC-2026-0412 de Matériaux Laser Wallonie approuvé par Rita Responsable : il peut être envoyé au fournisseur. » */
+    public static String orderApproved(PurchaseOrderDetail order) {
+        return "Bon %s de %s approuvé par %s : il peut être envoyé au fournisseur.".formatted(
+                order.reference(), order.supplierName(), nameOrDefault(order.validatedByName()));
+    }
+
+    /**
+     * Ex. « Bon BC-2026-0412 de Matériaux Laser Wallonie refusé par Rita Responsable : motif à consulter dans le bon. »
+     * Le motif n'est pas recopié : sa longueur ferait dépasser la colonne, et le bon reste la seule source de vérité.
+     */
+    public static String orderRejected(PurchaseOrderDetail order) {
+        return "Bon %s de %s refusé par %s : motif à consulter dans le bon.".formatted(
+                order.reference(), order.supplierName(), nameOrDefault(order.rejectedByName()));
+    }
+
+    /** Nom inconnu (compte supprimé depuis) : la phrase reste correcte. */
+    private static String nameOrDefault(String fullName) {
+        return fullName == null ? "un utilisateur" : fullName;
     }
 
     private static String days(int count) {

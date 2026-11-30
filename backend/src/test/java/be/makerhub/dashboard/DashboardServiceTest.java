@@ -25,6 +25,7 @@ import be.makerhub.notification.NotificationService;
 import be.makerhub.order.PurchaseOrderService;
 import be.makerhub.order.PurchaseOrderStatus;
 import be.makerhub.order.dto.PurchaseOrderSummary;
+import be.makerhub.user.Role;
 
 /**
  * Tests unitaires de l'assemblage du tableau de bord : compteurs, produits urgents (hors OK, ordre conservé,
@@ -61,11 +62,13 @@ class DashboardServiceTest {
         when(forecastService.findAll()).thenReturn(forecasts);
         when(purchaseOrderService.findAwaitingDelivery()).thenReturn(List.of(late, onTime));
         when(purchaseOrderService.countDrafts()).thenReturn(3L);
-        when(notificationService.countUnread()).thenReturn(5L);
+        when(purchaseOrderService.countPendingApproval()).thenReturn(4L);
+        // Notifications non lues : celles visibles par le rôle connecté
+        when(notificationService.countUnread(Role.RESPONSABLE)).thenReturn(5L);
 
-        DashboardResponse dashboard = dashboardService.getDashboard();
+        DashboardResponse dashboard = dashboardService.getDashboard(Role.RESPONSABLE);
 
-        assertThat(dashboard.counters()).isEqualTo(new DashboardCounters(1, 1, 2, 3, 2, 1, 5));
+        assertThat(dashboard.counters()).isEqualTo(new DashboardCounters(1, 1, 2, 3, 4, 2, 1, 5));
         assertThat(dashboard.criticalProducts()).extracting(ForecastResponse::name)
                 .containsExactly("TPU", "ESP32", "PLA blanc", "Vis M4");
         assertThat(dashboard.ordersInProgress()).containsExactly(late, onTime);
@@ -79,7 +82,7 @@ class DashboardServiceTest {
         when(forecastService.findAll()).thenReturn(forecasts);
         when(purchaseOrderService.findAwaitingDelivery()).thenReturn(List.of());
 
-        DashboardResponse dashboard = dashboardService.getDashboard();
+        DashboardResponse dashboard = dashboardService.getDashboard(Role.MAGASINIER);
 
         assertThat(dashboard.counters().toOrder()).isEqualTo(12);
         assertThat(dashboard.criticalProducts()).hasSize(DashboardService.MAX_CRITICAL_PRODUCTS)
@@ -96,6 +99,6 @@ class DashboardServiceTest {
     private static PurchaseOrderSummary order(Long id, LocalDate expectedDeliveryDate, boolean late) {
         Instant validatedAt = Instant.parse("2026-11-01T10:00:00Z");
         return new PurchaseOrderSummary(id, "BC-2026-000" + id, 1L, "ElectroComposants", PurchaseOrderStatus.VALIDATED,
-                validatedAt, validatedAt, expectedDeliveryDate, late, 1, BigDecimal.TEN);
+                validatedAt, validatedAt, expectedDeliveryDate, late, 1, BigDecimal.TEN, null);
     }
 }

@@ -10,6 +10,7 @@ import org.junit.jupiter.api.Test;
 
 import be.makerhub.order.PurchaseOrderStatus;
 import be.makerhub.order.dto.PurchaseOrderSummary;
+import be.makerhub.user.Role;
 
 /**
  * Collecteur d'une question : chaque source une seule fois, dans l'ordre ; un brouillon complété deux fois
@@ -19,7 +20,7 @@ class AssistantTurnTest {
 
     @Test
     void sources_areUniqueInOrderOfFirstUse() {
-        AssistantTurn turn = new AssistantTurn("magasinier");
+        AssistantTurn turn = new AssistantTurn("magasinier", Role.MAGASINIER);
 
         turn.addSource("Recherche de fournisseurs");
         turn.addSource("Produits à commander");
@@ -30,7 +31,7 @@ class AssistantTurnTest {
 
     @Test
     void draftCompletedTwice_appearsOnceWithItsLatestState() {
-        AssistantTurn turn = new AssistantTurn("magasinier");
+        AssistantTurn turn = new AssistantTurn("magasinier", Role.MAGASINIER);
 
         turn.addDraftOrder(draft(7L, 1));
         turn.addDraftOrder(draft(8L, 2));
@@ -43,7 +44,7 @@ class AssistantTurnTest {
     /** Les listes renvoyées sont des copies non modifiables : la réponse ne peut pas être altérée après coup. */
     @Test
     void returnedListsCannotBeModified() {
-        AssistantTurn turn = new AssistantTurn("magasinier");
+        AssistantTurn turn = new AssistantTurn("magasinier", Role.MAGASINIER);
         turn.addSource("Vue d'ensemble du stock");
 
         assertThatThrownBy(() -> turn.sources().clear()).isInstanceOf(UnsupportedOperationException.class);
@@ -54,6 +55,6 @@ class AssistantTurnTest {
 
     private static PurchaseOrderSummary draft(Long id, int lineCount) {
         return new PurchaseOrderSummary(id, "BC-2026-000" + id, 3L, "Visserie Express", PurchaseOrderStatus.DRAFT,
-                Instant.parse("2026-11-30T09:00:00Z"), null, null, false, lineCount, new BigDecimal("10.00"));
+                Instant.parse("2026-11-30T09:00:00Z"), null, null, false, lineCount, new BigDecimal("10.00"), null);
     }
 }

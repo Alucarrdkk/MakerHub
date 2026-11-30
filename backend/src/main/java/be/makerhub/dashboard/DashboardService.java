@@ -15,6 +15,7 @@ import be.makerhub.forecast.dto.ForecastResponse;
 import be.makerhub.notification.NotificationService;
 import be.makerhub.order.PurchaseOrderService;
 import be.makerhub.order.dto.PurchaseOrderSummary;
+import be.makerhub.user.Role;
 
 /**
  * Tableau de bord : ASSEMBLE des données déjà calculées par les autres services (prévisions, bons de commande,
@@ -45,7 +46,8 @@ public class DashboardService {
         this.notificationService = notificationService;
     }
 
-    public DashboardResponse getDashboard() {
+    /** @param role rôle de l'utilisateur connecté : seul le nombre de notifications non lues en dépend */
+    public DashboardResponse getDashboard(Role role) {
         // Déjà triées par urgence (statut, puis rupture la plus proche, puis nom)
         List<ForecastResponse> forecasts = forecastService.findAll();
         // Déjà triés par livraison prévue croissante : les retards, les plus anciens d'abord, sont en tête
@@ -61,9 +63,10 @@ public class DashboardService {
                 productsByStatus.getOrDefault(ForecastStatus.CRITICAL, 0L),
                 productsByStatus.getOrDefault(ForecastStatus.TO_ORDER, 0L),
                 purchaseOrderService.countDrafts(),
+                purchaseOrderService.countPendingApproval(),
                 ordersInProgress.size(),
                 lateDeliveries.size(),
-                notificationService.countUnread());
+                notificationService.countUnread(role));
 
         List<ForecastResponse> criticalProducts = forecasts.stream()
                 .filter(forecast -> forecast.status() != ForecastStatus.OK)

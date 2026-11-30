@@ -1,5 +1,7 @@
 package be.makerhub.order;
 
+import static be.makerhub.order.OrderTestData.APPROVAL_THRESHOLD;
+import static be.makerhub.order.OrderTestData.AUTHOR;
 import static be.makerhub.order.OrderTestData.NOW;
 import static be.makerhub.order.OrderTestData.addLine;
 import static be.makerhub.order.OrderTestData.draft;
@@ -13,14 +15,13 @@ import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.inOrder;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
-import java.time.Clock;
 import java.time.LocalDate;
-import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Map;
 
@@ -67,8 +68,7 @@ class ReceptionServiceTest {
 
     @BeforeEach
     void setUp() {
-        receptionService = new ReceptionService(purchaseOrderService, stockMovementService,
-                Clock.fixed(NOW, ZoneOffset.UTC));
+        receptionService = new ReceptionService(purchaseOrderService, stockMovementService);
     }
 
     // ---------- Réception ----------
@@ -300,13 +300,18 @@ class ReceptionServiceTest {
         PurchaseOrder order = draft(5L, supplier);
         addLine(order, 1L, mdf, 10, null);
         addLine(order, 2L, alcohol, 6, null);
-        order.validate(NOW, TODAY.plusDays(6));
+        order.validate(AUTHOR, NOW, TODAY.plusDays(6), APPROVAL_THRESHOLD);
         return order;
     }
 
-    /** Le bon est renvoyé par la lecture verrouillée, comme pour toute écriture. */
+    /**
+     * Le bon est renvoyé par la lecture verrouillée, comme pour toute écriture ; sa réponse est construite par
+     * PurchaseOrderService.toDetail (lenient : une réception refusée n'en construit pas).
+     */
     private PurchaseOrder givenLockedOrder(PurchaseOrder order) {
         when(purchaseOrderService.getOrderForUpdate(order.getId())).thenReturn(order);
+        lenient().when(purchaseOrderService.toDetail(order))
+                .thenAnswer(invocation -> PurchaseOrderMapper.toDetail(order, TODAY, APPROVAL_THRESHOLD));
         return order;
     }
 }

@@ -27,6 +27,7 @@ import be.makerhub.common.ResourceNotFoundException;
 import be.makerhub.forecast.ForecastStatus;
 import be.makerhub.notification.dto.NotificationResponse;
 import be.makerhub.product.Product;
+import be.makerhub.user.Role;
 
 /**
  * Tests unitaires de NotificationService (repository simulé, horloge fixe) : franchissement du seuil,
@@ -141,6 +142,8 @@ class NotificationServiceTest {
         assertThat(saved.getType()).isEqualTo(NotificationType.LATE_DELIVERY);
         assertThat(saved.getPurchaseOrderId()).isEqualTo(7L);
         assertThat(saved.getProductId()).isNull();
+        // Alerte commune : visible par tous les rôles
+        assertThat(saved.getTargetRole()).isNull();
     }
 
     @Test
@@ -157,19 +160,20 @@ class NotificationServiceTest {
     @Test
     void markAsRead_isIdempotent() {
         Notification notification = Notification.forProduct(NotificationType.THRESHOLD_REACHED, "Message", 1L, NOW);
-        when(notificationRepository.findById(3L)).thenReturn(Optional.of(notification));
+        when(notificationRepository.findVisibleById(3L, Role.MAGASINIER)).thenReturn(Optional.of(notification));
 
-        notificationService.markAsRead(3L);
-        NotificationResponse response = notificationService.markAsRead(3L);
+        notificationService.markAsRead(3L, Role.MAGASINIER);
+        NotificationResponse response = notificationService.markAsRead(3L, Role.MAGASINIER);
 
         assertThat(response.read()).isTrue();
     }
 
     @Test
     void markAsRead_unknownNotification_throwsResourceNotFoundException() {
-        when(notificationRepository.findById(99L)).thenReturn(Optional.empty());
+        // Absente ou destinée à l'autre rôle : la lecture filtrée ne la trouve pas
+        when(notificationRepository.findVisibleById(99L, Role.MAGASINIER)).thenReturn(Optional.empty());
 
-        assertThatThrownBy(() -> notificationService.markAsRead(99L))
+        assertThatThrownBy(() -> notificationService.markAsRead(99L, Role.MAGASINIER))
                 .isInstanceOf(ResourceNotFoundException.class)
                 .hasMessage("Notification introuvable (id 99)");
     }

@@ -32,7 +32,8 @@ const DEFAULT_PAGE_SIZE = 20;
 
 /**
  * Page « Notifications » (deux rôles) : historique paginé par le serveur des alertes métier (seuil atteint,
- * rupture prévue, livraison en retard), filtrable « Non lues / Toutes », avec lecture, lecture de toutes,
+ * rupture prévue, livraison en retard, étapes de l'approbation d'un bon — le serveur ne renvoie que celles
+ * du rôle connecté), filtrable « Non lues / Toutes », avec lecture, lecture de toutes,
  * et vérification à la demande. Les actions passent par NotificationStore : la cloche suit donc aussitôt.
  */
 @Component({

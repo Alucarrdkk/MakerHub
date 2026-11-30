@@ -8,6 +8,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import java.lang.reflect.Field;
 import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Instant;
@@ -16,6 +17,7 @@ import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.stream.IntStream;
 import java.util.stream.LongStream;
@@ -41,8 +43,10 @@ import be.makerhub.forecast.ProductForecast;
 import be.makerhub.forecast.dto.ForecastResponse;
 import be.makerhub.order.OrderProposalService;
 import be.makerhub.order.ProposalPreview;
+import be.makerhub.order.PurchaseOrderApprovalService;
 import be.makerhub.order.PurchaseOrderService;
 import be.makerhub.order.PurchaseOrderStatus;
+import be.makerhub.order.ReceptionService;
 import be.makerhub.order.dto.ProposalResponse;
 import be.makerhub.order.dto.PurchaseOrderDetail;
 import be.makerhub.order.dto.PurchaseOrderLineResponse;
@@ -54,6 +58,7 @@ import be.makerhub.stock.StockMovementService;
 import be.makerhub.supplier.Supplier;
 import be.makerhub.supplier.SupplierService;
 import be.makerhub.supplier.dto.SupplierResponse;
+import be.makerhub.user.Role;
 
 /**
  * Tests unitaires des outils de l'assistant (services simulés) : liste exacte des outils exposés au modèle,
@@ -90,7 +95,7 @@ class AssistantToolsTest {
     void setUp() {
         tools = new AssistantTools(dashboardService, productService, supplierService, forecastService,
                 orderProposalService, purchaseOrderService, stockMovementService, CLOCK);
-        turn = new AssistantTurn("magasinier");
+        turn = new AssistantTurn("magasinier", Role.MAGASINIER);
         context = new ToolContext(Map.of(AssistantTurn.CONTEXT_KEY, turn));
     }
 
@@ -124,6 +129,34 @@ class AssistantToolsTest {
                 .findFirst().orElseThrow();
         assertThat(prepare.getToolDefinition().inputSchema()).contains("supplierId");
         assertThat(prepare.getToolDefinition().description()).contains("BROUILLON", "n'est PAS validé");
+    }
+
+    /**
+     * Le circuit d'approbation reste hors de portée de l'IA : aucun outil ne valide, soumet, approuve, refuse,
+     * retire, annule, supprime, réceptionne ni solde un bon, et les outils n'ont même pas accès aux services qui
+     * le font (garantie par construction, pas seulement par les consignes).
+     */
+    @Test
+    void exposedTools_canNeverDecideOnAnOrder() {
+        assertThat(Arrays.stream(ToolCallbacks.from(tools)).map(callback -> callback.getToolDefinition().name()))
+                .noneMatch(name -> name.toLowerCase(Locale.ROOT)
+                        .matches(".*(validat|submit|approv|reject|withdraw|cancel|delete|receiv|close).*"));
+        assertThat(Arrays.stream(AssistantTools.class.getDeclaredFields()).map(Field::getType))
+                .doesNotContain(PurchaseOrderApprovalService.class, ReceptionService.class);
+        assertThat(Arrays.stream(AssistantTools.class.getDeclaredConstructors())
+                .flatMap(constructor -> Arrays.stream(constructor.getParameterTypes())))
+                .doesNotContain(PurchaseOrderApprovalService.class, ReceptionService.class);
+    }
+
+    /** La description de getOpenOrders annonce les bons à approuver, pour que le modèle sache où les trouver. */
+    @Test
+    void getOpenOrdersDescription_mentionsOrdersWaitingForApproval() {
+        ToolCallback openOrders = Arrays.stream(ToolCallbacks.from(tools))
+                .filter(callback -> callback.getToolDefinition().name().equals("getOpenOrders"))
+                .findFirst().orElseThrow();
+
+        assertThat(openOrders.getToolDefinition().description())
+                .contains("attendent l'approbation d'un responsable", "10 bons à approuver");
     }
 
     // ---------- Listes bornées et totaux ----------
@@ -229,15 +262,24 @@ class AssistantToolsTest {
         verify(stockMovementService, never()).search(any(), any(), anyInt(), anyInt());
     }
 
-    /** 25 bons attendus (dont 5 en retard en tête) et 14 brouillons : 20 et 10 au plus, avec les totaux. */
+    /**
+     * 25 bons attendus (dont 5 en retard en tête), 12 bons à approuver et 14 brouillons : 20, 10 et 10 au plus,
+     * avec les totaux.
+     */
     @Test
-    void getOpenOrders_boundsBothListsAndCountsLateDays() {
+    void getOpenOrders_boundsAllListsAndCountsLateDays() {
         List<PurchaseOrderSummary> awaiting = IntStream.rangeClosed(1, 25)
                 .mapToObj(id -> summary(id, PurchaseOrderStatus.VALIDATED, TODAY.plusDays(id - 6), id <= 5))
                 .toList();
+        // Soumis à 23 h 30 UTC le 29 = 0 h 30 le 30 à Bruxelles
+        List<PurchaseOrderSummary> pendingApproval = IntStream.rangeClosed(200, 209)
+                .mapToObj(id -> summary(id, PurchaseOrderStatus.PENDING_APPROVAL, null, false,
+                        Instant.parse("2026-11-29T23:30:00Z"))).toList();
         List<PurchaseOrderSummary> drafts = IntStream.rangeClosed(100, 109)
                 .mapToObj(id -> summary(id, PurchaseOrderStatus.DRAFT, null, false)).toList();
         when(purchaseOrderService.findAwaitingDelivery()).thenReturn(awaiting);
+        when(purchaseOrderService.findPendingApproval(AssistantTools.MAX_PENDING_APPROVAL_ORDERS))
+                .thenReturn(new PageResponse<>(pendingApproval, 0, 10, 12, 2));
         when(purchaseOrderService.search(PurchaseOrderStatus.DRAFT, null, 0, AssistantTools.MAX_DRAFT_ORDERS))
                 .thenReturn(new PageResponse<>(drafts, 0, 10, 14, 2));
 
@@ -253,6 +295,12 @@ class AssistantToolsTest {
             assertThat(order.status()).isEqualTo("validé");
         });
         assertThat(result.awaiting().get(5).daysLate()).isZero();
+        assertThat(result.pendingApprovalCount()).isEqualTo(12);
+        assertThat(result.pendingApproval()).hasSize(10).allSatisfy(order -> {
+            assertThat(order.status()).isEqualTo("à approuver");
+            assertThat(order.submittedAt()).isEqualTo("2026-11-30");
+            assertThat(order.expectedDeliveryDate()).isNull();
+        });
         assertThat(result.draftCount()).isEqualTo(14);
         assertThat(result.drafts()).hasSize(10)
                 .allSatisfy(draft -> assertThat(draft.expectedDeliveryDate()).isNull());
@@ -269,7 +317,9 @@ class AssistantToolsTest {
         PurchaseOrderDetail detail = new PurchaseOrderDetail(1L, "BC-2026-0001", 3L, "Visserie Express",
                 PurchaseOrderStatus.PARTIALLY_RECEIVED, Instant.parse("2026-11-29T23:30:00Z"),
                 Instant.parse("2026-11-29T23:30:00Z"), TODAY.plusDays(2), false, 35, new BigDecimal("525.00"),
-                "Marc Magasinier", null, 2, lines);
+                Instant.parse("2026-11-28T23:30:00Z"), "Marc Magasinier", null, 2, "Marc Magasinier",
+                "Rita Responsable", Instant.parse("2026-11-28T10:00:00Z"), "Rita Responsable",
+                "Trop de panneaux pour ce projet", true, new BigDecimal("500.00"), lines);
         when(purchaseOrderService.findByReference("bc-2026-0001")).thenReturn(detail);
 
         OrderDetail result = tools.getOrderDetail("bc-2026-0001", context);
@@ -278,6 +328,9 @@ class AssistantToolsTest {
         assertThat(result.lines()).hasSize(AssistantTools.MAX_ORDER_LINES);
         assertThat(result.createdAt()).isEqualTo("2026-11-30");
         assertThat(result.validatedAt()).isEqualTo("2026-11-30");
+        assertThat(result.submittedAt()).isEqualTo("2026-11-29");
+        assertThat(result.approvalRequired()).isTrue();
+        assertThat(result.rejectionReason()).isEqualTo("Trop de panneaux pour ce projet");
         assertThat(result.expectedDeliveryDate()).isEqualTo("2026-12-02");
         assertThat(result.status()).isEqualTo("partiellement reçu");
         assertThat(result.lines().getFirst().remainingQuantity()).isEqualTo(6);
@@ -382,7 +435,8 @@ class AssistantToolsTest {
         assertThat(result.reference()).isEqualTo("BC-2026-0042");
         assertThat(result.addedLineCount()).isEqualTo(2);
         assertThat(result.lineCount()).isEqualTo(draft.lineCount());
-        assertThat(result.message()).contains("validé par le magasinier");
+        assertThat(result.message()).isEqualTo(AssistantTools.DRAFT_READY)
+                .contains("vérifié puis validé", "au-delà du seuil d'approbation, il est soumis à un responsable");
         assertThat(turn.draftOrders()).containsExactly(draft);
     }
 
@@ -399,7 +453,7 @@ class AssistantToolsTest {
         assertThat(Arrays.stream(ForecastStatus.values()).map(StatusLabels::of))
                 .containsExactly("rupture", "critique", "à commander", "OK");
         assertThat(Arrays.stream(PurchaseOrderStatus.values()).map(StatusLabels::of))
-                .containsExactly("brouillon", "validé", "partiellement reçu", "reçu", "annulé", "soldé");
+                .containsExactly("brouillon", "à approuver", "validé", "partiellement reçu", "reçu", "annulé", "soldé");
     }
 
     // ---------- Données ----------
@@ -424,7 +478,12 @@ class AssistantToolsTest {
     }
 
     private static PurchaseOrderSummary summary(int id, PurchaseOrderStatus status, LocalDate expected, boolean late) {
+        return summary(id, status, expected, late, null);
+    }
+
+    private static PurchaseOrderSummary summary(int id, PurchaseOrderStatus status, LocalDate expected, boolean late,
+                                                Instant submittedAt) {
         return new PurchaseOrderSummary((long) id, "BC-2026-%04d".formatted(id), 3L, "Visserie Express", status,
-                Instant.parse("2026-11-20T09:00:00Z"), null, expected, late, 2, new BigDecimal("12.00"));
+                Instant.parse("2026-11-20T09:00:00Z"), null, expected, late, 2, new BigDecimal("12.00"), submittedAt);
     }
 }

@@ -86,6 +86,21 @@ class ProposalPreviewIntegrationTest extends IntegrationTest {
         assertThat(generated).isNotEmpty().allSatisfy(productId -> assertThat(inDraft.get(productId)).isTrue());
     }
 
+    /**
+     * Seed : BOI-PEU-3MM (au seuil ou dessous, donc jamais OK) est dans le bon à approuver de démo. L'aperçu le
+     * marque « déjà prévu » (alreadyInDraft = déjà dans un brouillon OU un bon à approuver).
+     */
+    @Test
+    void preview_marksTheProductOfThePendingOrderAsAlreadyPlanned() {
+        Long poplarId = jdbcTemplate.queryForObject("SELECT id FROM products WHERE sku = 'BOI-PEU-3MM'", Long.class);
+
+        ProposalPreview poplar = orderProposalService.previewProposals().stream()
+                .filter(preview -> preview.productId().equals(poplarId))
+                .findFirst().orElseThrow(() -> new AssertionError("BOI-PEU-3MM absent de l'aperçu"));
+
+        assertThat(poplar.alreadyInDraft()).isTrue();
+    }
+
     @Test
     void generateForSupplier_proposesOnlyThatSupplierProducts() {
         long supplierId = supplierId("Filaments Benelux");

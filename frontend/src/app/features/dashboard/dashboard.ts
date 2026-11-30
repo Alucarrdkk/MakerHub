@@ -10,8 +10,8 @@ import { EmptyState, ErrorState, LoadingState } from '../../shared/components/st
 import { StockoutEstimate } from '../../shared/components/stockout-estimate/stockout-estimate';
 import { getErrorMessage } from '../../shared/models/api-error';
 import {
-  COUNTER_CARDS,
   CounterCard,
+  counterCardsFor,
   counterClass,
   DashboardOverview,
 } from '../../shared/models/dashboard';
@@ -63,7 +63,8 @@ export class Dashboard {
 
   readonly user = inject(AuthService).currentUser;
   readonly today = new Date();
-  readonly counterCards = COUNTER_CARDS;
+  /** Cartes adaptées au rôle : « Bons à approuver » est mise en évidence pour le responsable. */
+  readonly counterCards = computed(() => counterCardsFor(this.user()?.role));
 
   readonly overview = signal<DashboardOverview | null>(null);
   readonly loading = signal(false);

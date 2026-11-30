@@ -40,7 +40,9 @@
 --      les produits d'un même fournisseur commandés le même jour sont donc regroupés dans un même bon.
 --      Quelques bons anciens sont livrés en deux fois, soldés (CLOSED) ou annulés (CANCELLED).
 --
---   d) Les deux bons ouverts de la démo (ESP32 en retard, vis M4 en cours) sont ajoutés tels quels.
+--   d) Les deux bons ouverts de la démo (ESP32 en retard, vis M4 en cours) sont ajoutés tels quels,
+--      ainsi qu'un bon « à approuver » (Matériaux Laser Wallonie, au-delà du seuil d'approbation de
+--      500 €) et la notification qui le signale au responsable.
 --
 -- Aucune fonction random() : un « aléa » déterministe est tiré de l'empreinte md5 d'un texte
 -- (référence du produit + jour...). Deux bases créées le même jour sont donc identiques.
@@ -91,6 +93,7 @@ DECLARE
     v_first_number bigint;
     v_order_count  int;
     v_errors       int;
+    v_pending_total numeric;  -- montant du bon de démo à approuver (contrôle final)
 BEGIN
     -- Idempotence : le jeu de démonstration n'est chargé que dans une base sans aucun produit.
     -- Un rejeu (ou une base déjà utilisée) ne duplique donc rien et ne touche à aucune donnée.
@@ -193,6 +196,16 @@ BEGIN
     VALUES
         ('ElectroComposants', 'ELE-ESP32', 10,  12, -2),
         ('Visserie Express',  'VIS-M4-16', 200, 1,  1);
+
+    -- Bon soumis à l'approbation du responsable (étape 8b) : le gros projet client (consommation inhabituelle
+    -- du peuplier) a poussé le magasinier à préparer une grosse commande, au-delà du seuil d'approbation
+    -- (500 € par défaut) : 150 × 3,20 € + 10 × 8,90 € = 569,00 €. Quantités en multiples du conditionnement.
+    -- Aucune réception ni date de livraison : il n'a pas encore été envoyé au fournisseur, il ne change donc
+    -- ni le stock, ni les quantités « déjà en commande », ni les livraisons en retard.
+    CREATE TEMP TABLE demo_pending_orders (supplier_name, sku, quantity) ON COMMIT DROP AS
+    VALUES
+        ('Matériaux Laser Wallonie', 'BOI-PEU-3MM', 150),
+        ('Matériaux Laser Wallonie', 'ACR-3MM-CLR', 10);
 
     -- ---------------------------------------------------------------------------------------------
     -- 4. Calendrier : un jour par ligne, du 1er janvier N-2 à hier.
@@ -412,6 +425,8 @@ BEGIN
         validated_at           timestamptz,
         created_at             timestamptz,
         created_by             bigint,
+        submitted_at           timestamptz,  -- soumission à approbation (bon PENDING_APPROVAL uniquement)
+        submitted_by           bigint,
         reference              text
     ) ON COMMIT DROP;
     CREATE TEMP TABLE demo_lines (order_key int, product_id bigint, quantity_ordered int, quantity_received int,
@@ -492,6 +507,25 @@ BEGIN
     FROM inserted i
     JOIN suppliers s ON s.id = i.supplier_id
     JOIN demo_open_orders o ON lower(o.supplier_name) = lower(s.name)
+    JOIN products p ON p.sku = o.sku;
+
+    -- Bon à approuver de la démo. Inséré APRÈS la mise à jour des dates des bons historiques (qui le
+    -- rendrait « validé »). Créé avant-hier, soumis hier par le magasinier ; ni validation ni livraison
+    -- prévue (contrainte ck_purchase_orders_validation_dates). Lignes au prix actuel, sans justification.
+    -- order_day reste NULL : ce bon n'a pas de jour de validation.
+    WITH inserted AS (
+        INSERT INTO demo_orders (supplier_id, status, created_at, created_by, submitted_at, submitted_by)
+        SELECT DISTINCT s.id, 'PENDING_APPROVAL', now() - interval '2 days', v_magasinier,
+               now() - interval '1 day', v_magasinier
+        FROM demo_pending_orders o
+        JOIN suppliers s ON lower(s.name) = lower(o.supplier_name)
+        RETURNING order_key, supplier_id
+    )
+    INSERT INTO demo_lines (order_key, product_id, quantity_ordered, quantity_received, unit_price)
+    SELECT i.order_key, p.id, o.quantity, 0, p.unit_price
+    FROM inserted i
+    JOIN suppliers s ON s.id = i.supplier_id
+    JOIN demo_pending_orders o ON lower(o.supplier_name) = lower(s.name)
     JOIN products p ON p.sku = o.sku;
 
     -- Prix figés des lignes historiques (2 décimales, jamais 0)
@@ -603,8 +637,11 @@ BEGIN
     -- ---------------------------------------------------------------------------------------------
     -- 11. Écriture dans les vraies tables.
     -- ---------------------------------------------------------------------------------------------
-    INSERT INTO purchase_orders (reference, supplier_id, status, created_at, created_by, validated_at, expected_delivery_date)
-    SELECT reference, supplier_id, status, created_at, created_by, validated_at, expected_delivery_date
+    -- validated_by reste NULL pour tout l'historique : aucune règle d'approbation n'existait encore
+    INSERT INTO purchase_orders (reference, supplier_id, status, created_at, created_by, validated_at, expected_delivery_date,
+                                 submitted_at, submitted_by)
+    SELECT reference, supplier_id, status, created_at, created_by, validated_at, expected_delivery_date,
+           submitted_at, submitted_by
     FROM demo_orders
     ORDER BY created_at;
 
@@ -615,6 +652,26 @@ BEGIN
     JOIN demo_orders o ON o.order_key = l.order_key
     JOIN purchase_orders po ON po.reference = o.reference
     ORDER BY po.id, l.product_id;
+
+    -- Demande d'approbation du bon de démo, destinée aux seuls responsables, non lue, datée de la soumission.
+    -- Même texte que NotificationMessages.approvalRequested (même principe que le motif « Réception du bon … »
+    -- recopié de ReceptionService) : à garder en phase si le message du backend change.
+    -- Montant au format de FrenchFormat.amount (« 1 234,50 € ») : to_char produit « 1,234.50 », translate
+    -- remplace la virgule des milliers par une espace insécable (chr(160)) et le point par une virgule ;
+    -- l'euro est lui aussi précédé d'une espace insécable.
+    INSERT INTO notifications (type, message, purchase_order_id, target_role, is_read, created_at)
+    SELECT 'APPROVAL_REQUESTED',
+           format('Bon %s de %s à approuver (%s), soumis par %s.',
+                  po.reference, s.name,
+                  translate(to_char(t.total, 'FM999,999,990.00'), ',.', chr(160) || ',') || chr(160) || '€',
+                  coalesce(u.full_name, 'un utilisateur')),
+           po.id, 'RESPONSABLE', false, po.submitted_at
+    FROM purchase_orders po
+    JOIN suppliers s ON s.id = po.supplier_id
+    LEFT JOIN users u ON u.id = po.submitted_by
+    CROSS JOIN LATERAL (SELECT sum(l.unit_price * l.quantity_ordered) AS total
+                        FROM purchase_order_lines l WHERE l.purchase_order_id = po.id) t
+    WHERE po.status = 'PENDING_APPROVAL';
 
     -- stock_after = cumul chronologique des entrées (+) et sorties (−) du produit
     INSERT INTO stock_movements (product_id, type, quantity, stock_after, reason, created_by, created_at)
@@ -649,6 +706,18 @@ BEGIN
                                   WHERE m.product_id = l.product_id AND m.reason = 'Réception du bon ' || po.reference);
     IF v_errors > 0 THEN
         RAISE EXCEPTION 'Seed incohérent : % ligne(s) de bon dont la quantité reçue ne correspond pas aux réceptions', v_errors;
+    END IF;
+
+    -- Le bon à approuver n'illustre la règle que s'il dépasse le seuil par défaut (500 €) : un changement
+    -- de prix ou de quantité dans ce fichier qui le ferait passer sous le seuil est détecté ici.
+    SELECT sum(l.unit_price * l.quantity_ordered) INTO v_pending_total
+    FROM purchase_order_lines l
+    JOIN purchase_orders po ON po.id = l.purchase_order_id
+    WHERE po.status = 'PENDING_APPROVAL';
+    IF v_pending_total IS NULL OR v_pending_total <= 500
+       OR NOT EXISTS (SELECT 1 FROM notifications WHERE type = 'APPROVAL_REQUESTED' AND target_role = 'RESPONSABLE') THEN
+        RAISE EXCEPTION 'Seed incohérent : bon à approuver absent, sans notification ou sous le seuil de 500 € (montant : %)',
+            v_pending_total;
     END IF;
 
     RAISE NOTICE 'Données de démonstration chargées : % bons de commande, % mouvements de stock.',

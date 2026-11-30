@@ -16,8 +16,9 @@ $compact-layout: 1099.98px;
 /* Tableau de bord : les blocs passent sur une seule colonne. */
 $dashboard-panels: 1199.98px;
 
-/* Tableau de bord : six indicateurs sur une ligne au-delà, deux lignes de trois en dessous. */
-$six-counters: 1279.98px;
+/* Tableau de bord : sept indicateurs sur une ligne au-delà, une ligne de quatre et une de trois en dessous
+   (avec le menu latéral, chaque tuile garde ainsi assez de largeur pour son libellé). */
+$seven-counters: 1439.98px;
 
 /* Applique le contenu sous la largeur donnée (écrans plus étroits). */
 @mixin below($breakpoint) {

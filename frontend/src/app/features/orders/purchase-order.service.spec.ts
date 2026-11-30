@@ -6,7 +6,7 @@ import { firstValueFrom } from 'rxjs';
 import { getErrorMessage } from '../../shared/models/api-error';
 import { PurchaseOrderService } from './purchase-order.service';
 
-/** Liste paginée (statut, recherche), actions sur les lignes, réception, solde et téléchargement du PDF (nom de fichier et erreurs). */
+/** Liste paginée (statut, recherche), actions sur les lignes, circuit d'approbation, réception, solde et téléchargement du PDF (nom de fichier et erreurs). */
 describe('PurchaseOrderService', () => {
   let service: PurchaseOrderService;
   let http: HttpTestingController;
@@ -64,6 +64,33 @@ describe('PurchaseOrderService', () => {
     expect(request.request.method).toBe('POST');
     expect(request.request.body).toBeNull();
     request.flush({});
+  });
+
+  it('soumet, retire et approuve un bon avec POST, sans corps', () => {
+    service.submit(3).subscribe();
+    service.withdraw(3).subscribe();
+    service.approve(3).subscribe();
+    for (const action of ['submit', 'withdraw', 'approve']) {
+      const request = http.expectOne(`/api/purchase-orders/3/${action}`);
+      expect(request.request.method).toBe('POST');
+      expect(request.request.body).toBeNull();
+      request.flush({});
+    }
+  });
+
+  it('refuse un bon avec POST et le motif dans le corps', () => {
+    service.reject(3, { reason: 'Quantité trop élevée.' }).subscribe();
+    const request = http.expectOne('/api/purchase-orders/3/reject');
+    expect(request.request.method).toBe('POST');
+    expect(request.request.body).toEqual({ reason: 'Quantité trop élevée.' });
+    request.flush({});
+  });
+
+  it('demande la liste des bons à approuver avec le filtre de statut', () => {
+    service.getPage({ status: 'PENDING_APPROVAL', search: '', page: 0, size: 20 }).subscribe();
+    const request = http.expectOne((req) => req.url === '/api/purchase-orders');
+    expect(request.request.params.get('status')).toBe('PENDING_APPROVAL');
+    request.flush(emptyPage);
   });
 
   it('reprend le nom du PDF annoncé par le serveur', async () => {

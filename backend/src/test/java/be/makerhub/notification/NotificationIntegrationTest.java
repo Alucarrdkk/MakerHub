@@ -19,21 +19,26 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
 
 import be.makerhub.IntegrationTest;
 
 /**
  * Notifications sur une vraie base : seuil franchi lors d'une sortie de stock, vérification des ruptures prévues
  * et des retards sur les données de démonstration, anti-doublon, lecture, pagination, sécurité, suppression
- * d'un produit qui a des notifications.
+ * d'un produit qui a des notifications, visibilité selon le rôle (notifications ciblées du circuit d'approbation).
  *
  * La vérification au démarrage est désactivée dans les tests (src/test/resources/application.properties) :
- * la table est vide au début de chaque test, qui est annulé à la fin (rollback).
+ * au début de chaque test, la table ne contient que la notification de démo du seed (demande d'approbation
+ * APPROVAL_REQUESTED, visible par le responsable seulement) ; chaque test est annulé à la fin (rollback).
  */
 class NotificationIntegrationTest extends IntegrationTest {
 
     @Autowired
     private EntityManager entityManager;
+
+    @Autowired
+    private JdbcTemplate jdbcTemplate;
 
     @Test
     void endpoints_withoutToken_return401() throws Exception {
@@ -103,7 +108,16 @@ class NotificationIntegrationTest extends IntegrationTest {
         // Seed : TPU rouge en rupture, ESP32 critique, bon ElectroComposants en retard
         assertThat(created).isGreaterThanOrEqualTo(3);
         List<Map<String, Object>> all = allNotifications(bearer);
-        assertThat(all).hasSize(created);
+        // Le responsable voit aussi la demande d'approbation du seed (bon à approuver), qui ne vient pas de la
+        // vérification : on compte à part les types que la vérification crée
+        List<Map<String, Object>> fromCheck = all.stream()
+                .filter(notification -> List.of("STOCKOUT_FORECAST", "LATE_DELIVERY").contains(notification.get("type")))
+                .toList();
+        assertThat(fromCheck).hasSize(created);
+        long approvalRequests = all.stream()
+                .filter(notification -> "APPROVAL_REQUESTED".equals(notification.get("type")))
+                .count();
+        assertThat(all).hasSize(created + (int) approvalRequests);
         assertThat(messageFor(all, "STOCKOUT_FORECAST", "productId", tpuId))
                 .isEqualTo("« Filament TPU flexible rouge 1,75 mm (500 g) » est en rupture de stock "
                         + "(délai du fournisseur : 4 jours).");
@@ -121,10 +135,11 @@ class NotificationIntegrationTest extends IntegrationTest {
 
         // Rien de nouveau tant que les notifications ne sont pas lues
         assertThat(check(bearer)).isZero();
-        // Une fois lues, la vérification suivante les rappelle (la situation dure)
+        // Une fois lues, la vérification suivante les rappelle (la situation dure). « Tout marquer comme lu »
+        // porte sur tout ce que voit le responsable, demande d'approbation du seed comprise
         mockMvc.perform(post("/api/notifications/read-all").header(HttpHeaders.AUTHORIZATION, bearer))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.count").value(created));
+                .andExpect(jsonPath("$.count").value(created + (int) approvalRequests));
         assertThat(check(bearer)).isEqualTo(created);
     }
 
@@ -225,6 +240,142 @@ class NotificationIntegrationTest extends IntegrationTest {
 
         mockMvc.perform(delete("/api/purchase-orders/{id}", orderId).header(HttpHeaders.AUTHORIZATION, bearer))
                 .andExpect(status().isNoContent());
+    }
+
+    // ---------- Visibilité selon le rôle ----------
+
+    /** Seed : la demande d'approbation du bon à approuver est destinée aux seuls responsables. */
+    @Test
+    void approvalRequest_isListedAndCountedOnlyForResponsibles() throws Exception {
+        String storekeeper = bearerTokenFor(MAGASINIER, MAGASINIER_PASSWORD);
+        String responsible = bearerTokenFor(RESPONSABLE, RESPONSABLE_PASSWORD);
+
+        assertThat(allNotifications(responsible)).extracting(notification -> notification.get("type"))
+                .contains("APPROVAL_REQUESTED");
+        assertThat(allNotifications(storekeeper)).extracting(notification -> notification.get("type"))
+                .doesNotContain("APPROVAL_REQUESTED");
+        long requests = unreadOfType(responsible, "APPROVAL_REQUESTED");
+        assertThat(requests).isPositive();
+        assertThat(unreadCount(responsible)).isEqualTo(unreadCount(storekeeper) + requests);
+    }
+
+    /** Une notification destinée au magasinier n'apparaît pas chez le responsable. */
+    @Test
+    void decisionForStorekeepers_isListedAndCountedOnlyForThem() throws Exception {
+        String storekeeper = bearerTokenFor(MAGASINIER, MAGASINIER_PASSWORD);
+        String responsible = bearerTokenFor(RESPONSABLE, RESPONSABLE_PASSWORD);
+        long storekeeperBefore = unreadCount(storekeeper);
+        long responsibleBefore = unreadCount(responsible);
+
+        long id = insertTargetedNotification("ORDER_APPROVED", "MAGASINIER");
+
+        assertThat(unreadCount(storekeeper)).isEqualTo(storekeeperBefore + 1);
+        assertThat(unreadCount(responsible)).isEqualTo(responsibleBefore);
+        assertThat(idsOf(allNotifications(storekeeper))).contains(id);
+        assertThat(idsOf(allNotifications(responsible))).doesNotContain(id);
+    }
+
+    /** Marquer la notification de l'autre rôle : 404, comme si elle n'existait pas ; elle reste non lue. */
+    @Test
+    void markAsRead_notificationOfTheOtherRole_returns404AndLeavesItUnread() throws Exception {
+        String storekeeper = bearerTokenFor(MAGASINIER, MAGASINIER_PASSWORD);
+        String responsible = bearerTokenFor(RESPONSABLE, RESPONSABLE_PASSWORD);
+        long requestId = idOfType(responsible, "APPROVAL_REQUESTED");
+        long decisionId = insertTargetedNotification("ORDER_REJECTED", "MAGASINIER");
+
+        mockMvc.perform(post("/api/notifications/{id}/read", requestId).header(HttpHeaders.AUTHORIZATION, storekeeper))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.message").value("Notification introuvable (id " + requestId + ")"));
+        mockMvc.perform(post("/api/notifications/{id}/read", decisionId).header(HttpHeaders.AUTHORIZATION, responsible))
+                .andExpect(status().isNotFound());
+
+        assertThat(isRead(requestId)).isFalse();
+        assertThat(isRead(decisionId)).isFalse();
+        // Le bon destinataire, lui, peut la marquer
+        mockMvc.perform(post("/api/notifications/{id}/read", requestId).header(HttpHeaders.AUTHORIZATION, responsible))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.read").value(true));
+    }
+
+    /** « Tout marquer comme lu » du magasinier n'efface pas la demande destinée au responsable, et inversement. */
+    @Test
+    void readAll_onlyMarksTheNotificationsVisibleByTheRole() throws Exception {
+        String storekeeper = bearerTokenFor(MAGASINIER, MAGASINIER_PASSWORD);
+        String responsible = bearerTokenFor(RESPONSABLE, RESPONSABLE_PASSWORD);
+        long requestId = idOfType(responsible, "APPROVAL_REQUESTED");
+        long decisionId = insertTargetedNotification("ORDER_APPROVED", "MAGASINIER");
+
+        mockMvc.perform(post("/api/notifications/read-all").header(HttpHeaders.AUTHORIZATION, storekeeper))
+                .andExpect(status().isOk());
+
+        assertThat(unreadCount(storekeeper)).isZero();
+        assertThat(isRead(decisionId)).isTrue();
+        assertThat(isRead(requestId)).isFalse();
+        assertThat(unreadCount(responsible)).isPositive();
+
+        long otherDecisionId = insertTargetedNotification("ORDER_REJECTED", "MAGASINIER");
+        mockMvc.perform(post("/api/notifications/read-all").header(HttpHeaders.AUTHORIZATION, responsible))
+                .andExpect(status().isOk());
+
+        assertThat(isRead(requestId)).isTrue();
+        assertThat(isRead(otherDecisionId)).isFalse();
+        assertThat(unreadCount(storekeeper)).isEqualTo(1);
+    }
+
+    /** Les alertes existantes (sans destinataire) restent communes : mêmes notifications pour les deux rôles. */
+    @Test
+    void commonNotifications_areVisibleByBothRoles() throws Exception {
+        String storekeeper = bearerTokenFor(MAGASINIER, MAGASINIER_PASSWORD);
+        String responsible = bearerTokenFor(RESPONSABLE, RESPONSABLE_PASSWORD);
+        assertThat(check(storekeeper)).isPositive();
+
+        List<Long> commonForStorekeeper = idsOf(commonOnly(allNotifications(storekeeper)));
+        List<Long> commonForResponsible = idsOf(commonOnly(allNotifications(responsible)));
+
+        assertThat(commonForStorekeeper).isNotEmpty().isEqualTo(commonForResponsible);
+    }
+
+    /** Notification ciblée insérée en SQL sur un bon validé du seed ; renvoie son id. */
+    private long insertTargetedNotification(String type, String targetRole) {
+        return jdbcTemplate.queryForObject("""
+                INSERT INTO notifications (type, message, purchase_order_id, target_role)
+                VALUES (?, 'Notification ciblée de test',
+                        (SELECT id FROM purchase_orders WHERE status = 'VALIDATED' ORDER BY id LIMIT 1), ?)
+                RETURNING id
+                """, Long.class, type, targetRole);
+    }
+
+    /** Relu en SQL : « tout marquer comme lu » est une mise à jour en masse. */
+    private boolean isRead(long id) {
+        entityManager.flush();
+        return jdbcTemplate.queryForObject("SELECT is_read FROM notifications WHERE id = ?", Boolean.class, id);
+    }
+
+    private long unreadOfType(String bearer, String type) throws Exception {
+        return allNotifications(bearer).stream()
+                .filter(notification -> type.equals(notification.get("type"))
+                        && Boolean.FALSE.equals(notification.get("read")))
+                .count();
+    }
+
+    /** Première notification de ce type visible par le rôle connecté. */
+    private long idOfType(String bearer, String type) throws Exception {
+        List<Map<String, Object>> ofType = allNotifications(bearer).stream()
+                .filter(notification -> type.equals(notification.get("type")))
+                .toList();
+        assertThat(ofType).as("notifications " + type).isNotEmpty();
+        return idsOf(ofType).getFirst();
+    }
+
+    private static List<Map<String, Object>> commonOnly(List<Map<String, Object>> notifications) {
+        return notifications.stream()
+                .filter(notification -> List.of("THRESHOLD_REACHED", "STOCKOUT_FORECAST", "LATE_DELIVERY")
+                        .contains(notification.get("type")))
+                .toList();
+    }
+
+    private static List<Long> idsOf(List<Map<String, Object>> notifications) {
+        return notifications.stream().map(notification -> ((Number) notification.get("id")).longValue()).toList();
     }
 
     private int check(String bearer) throws Exception {

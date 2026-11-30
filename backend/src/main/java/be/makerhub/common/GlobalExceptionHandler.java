@@ -95,6 +95,15 @@ public class GlobalExceptionHandler {
     }
 
     /**
+     * Action refusée à ce rôle en fonction des données (ex. bon au-delà du seuil d'approbation) : 403 avec le
+     * message précis de la règle, plus utile que le message générique des refus de route (SecurityErrorHandler).
+     */
+    @ExceptionHandler(ForbiddenActionException.class)
+    public ResponseEntity<ApiError> handleForbiddenAction(ForbiddenActionException exception) {
+        return build(HttpStatus.FORBIDDEN, exception.getMessage());
+    }
+
+    /**
      * Contrainte de la base violée (ex. deux créations simultanées du même username : les deux passent
      * la vérification du service, mais l'index UNIQUE refuse la seconde).
      */

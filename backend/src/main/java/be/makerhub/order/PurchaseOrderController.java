@@ -29,10 +29,13 @@ import be.makerhub.order.dto.ProposalResponse;
 import be.makerhub.order.dto.PurchaseOrderDetail;
 import be.makerhub.order.dto.PurchaseOrderSummary;
 import be.makerhub.order.dto.ReceptionRequest;
+import be.makerhub.order.dto.RejectPurchaseOrderRequest;
 import be.makerhub.order.dto.UpdateLineRequest;
 
 /**
  * Bons de commande fournisseurs, accessibles à tout utilisateur connecté (magasinier et responsable).
+ * Exceptions, vérifiées par SecurityConfig : approuver, refuser et annuler sont réservés au responsable.
+ * La validation au-delà du seuil d'approbation est refusée au magasinier par l'entité PurchaseOrder (403).
  */
 @Tag(name = "Bons de commande", description = """
         Propositions automatiques, brouillons modifiables, validation, annulation, réception, solde et export PDF. \
@@ -42,7 +45,13 @@ import be.makerhub.order.dto.UpdateLineRequest;
         Statuts : DRAFT (seul modifiable / supprimable) → VALIDATED → (PARTIALLY_RECEIVED →) RECEIVED par les \
         réceptions (une livraison complète fait passer directement de VALIDATED à RECEIVED) ; \
         VALIDATED → CANCELLED tant que rien n'a été reçu ; PARTIALLY_RECEIVED → CLOSED (soldé) quand le reste \
-        ne sera jamais livré ; toute autre transition → 409.""")
+        ne sera jamais livré ; toute autre transition → 409. \
+        Circuit d'approbation : au-delà du seuil d'approbation (montant total strictement supérieur, voir \
+        approvalThreshold dans le détail), un magasinier ne valide pas lui-même (403) : il SOUMET le bon \
+        (DRAFT → PENDING_APPROVAL, plus modifiable), qu'un responsable APPROUVE (→ VALIDATED) ou REFUSE avec un \
+        motif (→ DRAFT). Le demandeur peut RETIRER sa demande (→ DRAFT). Un responsable valide directement un bon \
+        au-delà du seuil. Approuver, refuser et annuler sont réservés au responsable (403 pour un magasinier, \
+        avant toute lecture du bon). Un bon à approuver n'est ni attendu, ni en retard, ni exportable en PDF.""")
 @RestController
 @RequestMapping("/api/purchase-orders")
 public class PurchaseOrderController {
@@ -51,15 +60,18 @@ public class PurchaseOrderController {
     private final OrderProposalService orderProposalService;
     private final PurchaseOrderPdfService purchaseOrderPdfService;
     private final ReceptionService receptionService;
+    private final PurchaseOrderApprovalService purchaseOrderApprovalService;
 
     public PurchaseOrderController(PurchaseOrderService purchaseOrderService,
                                    OrderProposalService orderProposalService,
                                    PurchaseOrderPdfService purchaseOrderPdfService,
-                                   ReceptionService receptionService) {
+                                   ReceptionService receptionService,
+                                   PurchaseOrderApprovalService purchaseOrderApprovalService) {
         this.purchaseOrderService = purchaseOrderService;
         this.orderProposalService = orderProposalService;
         this.purchaseOrderPdfService = purchaseOrderPdfService;
         this.receptionService = receptionService;
+        this.purchaseOrderApprovalService = purchaseOrderApprovalService;
     }
 
     @Operation(summary = "Lister les bons de commande (les plus récents d'abord), avec filtres facultatifs et pagination",
@@ -89,7 +101,7 @@ public class PurchaseOrderController {
     @Operation(summary = "Générer les propositions de commande",
             description = "Produits dont la prévision n'est pas OK, regroupés par fournisseur dans le brouillon "
                     + "existant le plus récent ou dans un nouveau brouillon. Un produit déjà présent dans un "
-                    + "brouillon est ignoré : relancer la génération ne crée pas de doublon. Chaque ligne "
+                    + "brouillon ou un bon à approuver est ignoré : relancer la génération ne crée pas de doublon. Chaque ligne "
                     + "proposée porte sa justification chiffrée.")
     @PostMapping("/proposals")
     public ProposalResponse generateProposals(@AuthenticationPrincipal UserDetails currentUser) {
@@ -126,14 +138,55 @@ public class PurchaseOrderController {
         return purchaseOrderService.removeLine(id, lineId);
     }
 
+    // L'utilisateur connecté est transmis : son rôle décide au-delà du seuil, et il est enregistré comme validateur
     @Operation(summary = "Valider un brouillon (au moins une ligne)",
-            description = "Fixe la date de validation et la livraison prévue (aujourd'hui + délai du fournisseur).")
+            description = "Fixe la date de validation, le validateur et la livraison prévue (aujourd'hui + délai du "
+                    + "fournisseur). 409 si le bon n'est pas un brouillon, s'il est vide ou si un produit n'est plus "
+                    + "fourni par le fournisseur du bon ; 403 pour un magasinier si le total dépasse le seuil "
+                    + "d'approbation (il doit soumettre le bon).")
     @PostMapping("/{id}/validate")
-    public PurchaseOrderDetail validate(@PathVariable Long id) {
-        return purchaseOrderService.validate(id);
+    public PurchaseOrderDetail validate(@PathVariable Long id, @AuthenticationPrincipal UserDetails currentUser) {
+        return purchaseOrderApprovalService.validate(id, currentUser.getUsername());
     }
 
-    @Operation(summary = "Annuler un bon validé (rien n'a encore été reçu)")
+    @Operation(summary = "Soumettre un brouillon à l'approbation d'un responsable",
+            description = "Bon dont le total dépasse le seuil d'approbation. Il passe au statut PENDING_APPROVAL et "
+                    + "n'est plus modifiable ; les responsables sont notifiés. 409 si le bon n'est pas un brouillon, "
+                    + "s'il est vide, si un produit n'est plus fourni par le fournisseur du bon ou si le total ne "
+                    + "dépasse pas le seuil (le valider directement).")
+    @PostMapping("/{id}/submit")
+    public PurchaseOrderDetail submit(@PathVariable Long id, @AuthenticationPrincipal UserDetails currentUser) {
+        return purchaseOrderApprovalService.submit(id, currentUser.getUsername());
+    }
+
+    @Operation(summary = "Retirer une demande d'approbation (le bon redevient un brouillon modifiable)",
+            description = "409 si le bon n'est pas à approuver.")
+    @PostMapping("/{id}/withdraw")
+    public PurchaseOrderDetail withdraw(@PathVariable Long id) {
+        return purchaseOrderApprovalService.withdraw(id);
+    }
+
+    @Operation(summary = "Approuver un bon à approuver (responsable uniquement)",
+            description = "Le bon est validé : date de validation, validateur et livraison prévue (aujourd'hui + délai "
+                    + "du fournisseur) ; les magasiniers sont notifiés. 403 pour un magasinier ; 409 si le bon n'est "
+                    + "pas à approuver, s'il est vide ou si un produit n'est plus fourni par le fournisseur du bon.")
+    @PostMapping("/{id}/approve")
+    public PurchaseOrderDetail approve(@PathVariable Long id, @AuthenticationPrincipal UserDetails currentUser) {
+        return purchaseOrderApprovalService.approve(id, currentUser.getUsername());
+    }
+
+    @Operation(summary = "Refuser un bon à approuver, avec un motif (responsable uniquement)",
+            description = "Le bon redevient un brouillon ; le motif (1 à 500 caractères) est affiché au magasinier, "
+                    + "qui est notifié. 403 pour un magasinier ; 400 si le motif est absent, blanc ou trop long ; "
+                    + "409 si le bon n'est pas à approuver.")
+    @PostMapping("/{id}/reject")
+    public PurchaseOrderDetail reject(@PathVariable Long id, @Valid @RequestBody RejectPurchaseOrderRequest request,
+                                      @AuthenticationPrincipal UserDetails currentUser) {
+        return purchaseOrderApprovalService.reject(id, currentUser.getUsername(), request.reason());
+    }
+
+    @Operation(summary = "Annuler un bon validé (rien n'a encore été reçu ; responsable uniquement)",
+            description = "403 pour un magasinier ; 409 pour tout autre statut que VALIDATED.")
     @PostMapping("/{id}/cancel")
     public PurchaseOrderDetail cancel(@PathVariable Long id) {
         return purchaseOrderService.cancel(id);

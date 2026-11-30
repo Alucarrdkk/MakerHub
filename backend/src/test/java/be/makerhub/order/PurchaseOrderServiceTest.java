@@ -1,5 +1,6 @@
 package be.makerhub.order;
 
+import static be.makerhub.order.OrderTestData.APPROVAL_THRESHOLD;
 import static be.makerhub.order.OrderTestData.AUTHOR;
 import static be.makerhub.order.OrderTestData.NOW;
 import static be.makerhub.order.OrderTestData.addLine;
@@ -33,6 +34,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 
 import be.makerhub.common.BusinessRuleException;
 import be.makerhub.common.ResourceNotFoundException;
+import be.makerhub.notification.NotificationService;
 import be.makerhub.order.dto.PurchaseOrderDetail;
 import be.makerhub.order.dto.PurchaseOrderSummary;
 import be.makerhub.product.Product;
@@ -43,8 +45,9 @@ import be.makerhub.user.UserService;
 
 /**
  * Tests unitaires de PurchaseOrderService et des règles portées par l'entité PurchaseOrder :
- * transitions de statut, lignes (fournisseur, doublon, justification), numérotation.
- * Repositories et services simulés ; horloge FIXE au 10/11/2026.
+ * transitions de statut, lignes (fournisseur, doublon, justification), numérotation, seuil d'approbation.
+ * La validation passe par le vrai PurchaseOrderApprovalService, branché sur ce PurchaseOrderService : verrou
+ * et règles sont ainsi vérifiés de bout en bout. Repositories et services simulés ; horloge FIXE au 10/11/2026.
  */
 @ExtendWith(MockitoExtension.class)
 class PurchaseOrderServiceTest {
@@ -71,12 +74,22 @@ class PurchaseOrderServiceTest {
     @Mock
     private UserService userService;
 
+    @Mock
+    private NotificationService notificationService;
+
     private PurchaseOrderService purchaseOrderService;
+
+    private PurchaseOrderApprovalService purchaseOrderApprovalService;
 
     @BeforeEach
     void setUp() {
+        Clock clock = Clock.fixed(NOW, ZoneOffset.UTC);
         purchaseOrderService = new PurchaseOrderService(purchaseOrderRepository, purchaseOrderLineRepository,
-                supplierService, productService, userService, Clock.fixed(NOW, ZoneOffset.UTC));
+                supplierService, productService, userService, clock, APPROVAL_THRESHOLD);
+        purchaseOrderApprovalService = new PurchaseOrderApprovalService(purchaseOrderService, userService,
+                notificationService, clock);
+        // lenient : seules la création et la validation lisent l'utilisateur connecté
+        lenient().when(userService.getByUsername("magasinier")).thenReturn(AUTHOR);
     }
 
     // ---------- Création et numérotation ----------
@@ -98,6 +111,57 @@ class PurchaseOrderServiceTest {
         assertThat(detail.totalAmount()).isEqualByComparingTo("0.00");
         assertThat(detail.validatedAt()).isNull();
         assertThat(detail.late()).isFalse();
+    }
+
+    /** Même verrou que la génération, pris AVANT de chercher un bon en préparation (double clic, génération). */
+    @Test
+    void create_takesTheDraftCreationLockBeforeLookingForAnOrderInPreparation() {
+        when(supplierService.getSupplier(1L)).thenReturn(supplier);
+        when(purchaseOrderRepository.save(any(PurchaseOrder.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        purchaseOrderService.create(1L, "magasinier");
+
+        InOrder calls = inOrder(purchaseOrderRepository);
+        calls.verify(purchaseOrderRepository).acquireTransactionLock(OrderProposalService.PROPOSAL_LOCK_KEY);
+        calls.verify(purchaseOrderRepository).findBySupplierIdAndStatusInOrderByCreatedAtDescIdDesc(
+                1L, PurchaseOrderStatus.IN_PREPARATION);
+        calls.verify(purchaseOrderRepository).save(any(PurchaseOrder.class));
+    }
+
+    /** Un brouillon ET un bon à approuver (cas laissé par la génération) : c'est le brouillon qui est cité. */
+    @Test
+    void create_forASupplierWithAnOrderInPreparation_isRefusedAndCitesTheDraftFirst() {
+        PurchaseOrder pending = draft(7L, supplier);
+        addLine(pending, 1L, mdf, 300, null);
+        pending.submitForApproval(AUTHOR, NOW, APPROVAL_THRESHOLD);
+        PurchaseOrder existingDraft = draft(6L, supplier);
+        when(supplierService.getSupplier(1L)).thenReturn(supplier);
+        when(purchaseOrderRepository.findBySupplierIdAndStatusInOrderByCreatedAtDescIdDesc(
+                1L, PurchaseOrderStatus.IN_PREPARATION)).thenReturn(List.of(pending, existingDraft));
+
+        assertThatThrownBy(() -> purchaseOrderService.create(1L, "magasinier"))
+                .isInstanceOf(BusinessRuleException.class)
+                .hasMessage("Le fournisseur Atelier Fournitures a déjà un bon en préparation (BC-2026-0006, brouillon) : "
+                        + "complétez-le plutôt que d'en créer un second.");
+        verify(purchaseOrderRepository, never()).save(any());
+        verify(purchaseOrderRepository, never()).nextReferenceNumber();
+    }
+
+    @Test
+    void create_forASupplierWithOnlyAPendingOrder_isRefusedAndCitesIt() {
+        PurchaseOrder pending = draft(7L, supplier);
+        addLine(pending, 1L, mdf, 300, null);
+        pending.submitForApproval(AUTHOR, NOW, APPROVAL_THRESHOLD);
+        when(supplierService.getSupplier(1L)).thenReturn(supplier);
+        when(purchaseOrderRepository.findBySupplierIdAndStatusInOrderByCreatedAtDescIdDesc(
+                1L, PurchaseOrderStatus.IN_PREPARATION)).thenReturn(List.of(pending));
+
+        assertThatThrownBy(() -> purchaseOrderService.create(1L, "magasinier"))
+                .isInstanceOf(BusinessRuleException.class)
+                .hasMessage("Le fournisseur Atelier Fournitures a déjà un bon en préparation (BC-2026-0007, à approuver) : "
+                        + "attendez la décision du responsable ou retirez la demande pour le compléter, plutôt que "
+                        + "d'en créer un second.");
+        verify(purchaseOrderRepository, never()).save(any());
     }
 
     @Test
@@ -211,10 +275,11 @@ class PurchaseOrderServiceTest {
         PurchaseOrder order = givenOrder(draft(5L, supplier));
         addLine(order, 1L, mdf, 10, null);
 
-        PurchaseOrderDetail detail = purchaseOrderService.validate(5L);
+        PurchaseOrderDetail detail = purchaseOrderApprovalService.validate(5L, "magasinier");
 
         assertThat(detail.status()).isEqualTo(PurchaseOrderStatus.VALIDATED);
         assertThat(detail.validatedAt()).isEqualTo(NOW);
+        assertThat(detail.validatedByName()).isEqualTo("Marc Magasinier");
         // Aujourd'hui + délai du fournisseur (6 jours)
         assertThat(detail.expectedDeliveryDate()).isEqualTo(TODAY.plusDays(6));
         assertThat(detail.late()).isFalse();
@@ -225,7 +290,7 @@ class PurchaseOrderServiceTest {
         PurchaseOrder order = givenOrder(draft(5L, supplier));
         addLine(order, 1L, mdf, 10, null);
 
-        purchaseOrderService.validate(5L);
+        purchaseOrderApprovalService.validate(5L, "magasinier");
 
         InOrder calls = inOrder(purchaseOrderRepository);
         calls.verify(purchaseOrderRepository).findByIdForUpdate(5L);
@@ -248,7 +313,7 @@ class PurchaseOrderServiceTest {
         // Le produit a été rattaché à un autre fournisseur après son ajout au brouillon
         mdf.setSupplier(otherSupplier);
 
-        assertThatThrownBy(() -> purchaseOrderService.validate(5L))
+        assertThatThrownBy(() -> purchaseOrderApprovalService.validate(5L, "magasinier"))
                 .isInstanceOf(BusinessRuleException.class)
                 .hasMessage("Le produit « Panneau MDF » n'est pas fourni par Atelier Fournitures : il ne peut pas figurer dans ce bon");
         assertThat(order.getStatus()).isEqualTo(PurchaseOrderStatus.DRAFT);
@@ -274,7 +339,7 @@ class PurchaseOrderServiceTest {
     void validate_draftWithoutLine_isRefused() {
         PurchaseOrder order = givenOrder(draft(5L, supplier));
 
-        assertThatThrownBy(() -> purchaseOrderService.validate(5L))
+        assertThatThrownBy(() -> purchaseOrderApprovalService.validate(5L, "magasinier"))
                 .isInstanceOf(BusinessRuleException.class)
                 .hasMessage("Le bon BC-2026-0005 ne contient aucune ligne : il ne peut pas être validé");
         assertThat(order.getStatus()).isEqualTo(PurchaseOrderStatus.DRAFT);
@@ -284,9 +349,38 @@ class PurchaseOrderServiceTest {
     void validate_alreadyValidatedOrder_isRefused() {
         givenOrder(validatedOrder());
 
-        assertThatThrownBy(() -> purchaseOrderService.validate(5L))
+        assertThatThrownBy(() -> purchaseOrderApprovalService.validate(5L, "magasinier"))
                 .isInstanceOf(BusinessRuleException.class)
                 .hasMessage("Le bon BC-2026-0005 a le statut « validé » : seul un brouillon peut être validé");
+    }
+
+    // ---------- Seuil d'approbation (configuration) ----------
+
+    /** Le seuil est ramené aux centimes : « 500 » s'affiche et se compare comme « 500,00 € ». */
+    @Test
+    void approvalThreshold_isExposedWithTwoDecimalsAndInTheDetail() {
+        PurchaseOrderService service = serviceWithThreshold(new BigDecimal("500"));
+        givenOrder(draft(5L, supplier));
+
+        assertThat(service.approvalThreshold()).isEqualTo(new BigDecimal("500.00"));
+        PurchaseOrderDetail detail = service.findById(5L);
+        assertThat(detail.approvalThreshold()).isEqualTo(new BigDecimal("500.00"));
+        assertThat(detail.approvalRequired()).isFalse();
+    }
+
+    @Test
+    void negativeApprovalThreshold_preventsTheStartWithAClearMessage() {
+        assertThatThrownBy(() -> serviceWithThreshold(new BigDecimal("-1")))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("app.orders.approval-threshold")
+                .hasMessageContaining("ORDER_APPROVAL_THRESHOLD");
+    }
+
+    @Test
+    void countPendingApproval_countsOrdersWaitingForApproval() {
+        when(purchaseOrderRepository.countByStatus(PurchaseOrderStatus.PENDING_APPROVAL)).thenReturn(3L);
+
+        assertThat(purchaseOrderService.countPendingApproval()).isEqualTo(3);
     }
 
     // ---------- Annulation ----------
@@ -408,11 +502,16 @@ class PurchaseOrderServiceTest {
         assertThat(purchaseOrderService.quantityOnOrder(12L)).isZero();
     }
 
+    private PurchaseOrderService serviceWithThreshold(BigDecimal threshold) {
+        return new PurchaseOrderService(purchaseOrderRepository, purchaseOrderLineRepository, supplierService,
+                productService, userService, Clock.fixed(NOW, ZoneOffset.UTC), threshold);
+    }
+
     /** Bon n° 5 validé aujourd'hui avec une ligne (livraison prévue dans 6 jours). */
     private PurchaseOrder validatedOrder() {
         PurchaseOrder order = draft(5L, supplier);
         addLine(order, 1L, mdf, 10, null);
-        order.validate(NOW, TODAY.plusDays(6));
+        order.validate(AUTHOR, NOW, TODAY.plusDays(6), APPROVAL_THRESHOLD);
         return order;
     }
 

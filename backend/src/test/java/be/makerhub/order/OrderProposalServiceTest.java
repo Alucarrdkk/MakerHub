@@ -172,11 +172,14 @@ class OrderProposalServiceTest {
 
         orderProposalService.generateProposals("magasinier");
 
-        // Le verrou de génération est pris AVANT toute lecture des brouillons et des commandes en cours
+        // Le verrou de génération est pris AVANT toute lecture, puis les bons en préparation sont verrouillés
+        // (SELECT … FOR UPDATE) avant les commandes en cours : leur statut ne peut plus changer pendant la génération
         InOrder calls = inOrder(purchaseOrderRepository, purchaseOrderLineRepository);
         calls.verify(purchaseOrderRepository).acquireTransactionLock(OrderProposalService.PROPOSAL_LOCK_KEY);
+        calls.verify(purchaseOrderRepository).lockByStatuses(PurchaseOrderStatus.IN_PREPARATION);
         calls.verify(purchaseOrderLineRepository).sumQuantityOnOrderByProduct(PurchaseOrderStatus.AWAITING_DELIVERY);
-        calls.verify(purchaseOrderRepository).findDraftsNewestFirst();
+        // La génération ne lit jamais les bons en préparation sans verrou
+        verify(purchaseOrderRepository, never()).findByStatusesNewestFirst(any());
         assertThat(PurchaseOrderStatus.AWAITING_DELIVERY)
                 .containsExactlyInAnyOrder(PurchaseOrderStatus.VALIDATED, PurchaseOrderStatus.PARTIALLY_RECEIVED);
     }
@@ -255,8 +258,17 @@ class OrderProposalServiceTest {
                 .thenReturn(List.of(quantities));
     }
 
+    /**
+     * Bons en préparation existants, du plus récent au plus ancien. La génération les lit verrouillés (puis avec
+     * leurs lignes), l'aperçu sans verrou : lenient, chaque test n'emprunte qu'un des deux chemins.
+     */
     private void givenDrafts(PurchaseOrder... drafts) {
-        when(purchaseOrderRepository.findDraftsNewestFirst()).thenReturn(List.of(drafts));
+        List<PurchaseOrder> orders = List.of(drafts);
+        lenient().when(purchaseOrderRepository.lockByStatuses(PurchaseOrderStatus.IN_PREPARATION)).thenReturn(orders);
+        lenient().when(purchaseOrderRepository.findByIdsNewestFirst(orders.stream().map(PurchaseOrder::getId).toList()))
+                .thenReturn(orders);
+        lenient().when(purchaseOrderRepository.findByStatusesNewestFirst(PurchaseOrderStatus.IN_PREPARATION))
+                .thenReturn(orders);
     }
 
     private static ProductForecast forecast(Product product, double averageDailyConsumption, ForecastStatus status) {

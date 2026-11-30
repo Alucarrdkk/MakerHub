@@ -40,6 +40,6 @@ final class NotificationTestData {
 
     static PurchaseOrderSummary order(Long id, String reference, LocalDate expectedDeliveryDate, boolean late) {
         return new PurchaseOrderSummary(id, reference, 1L, "ElectroComposants", PurchaseOrderStatus.VALIDATED,
-                NOW, NOW, expectedDeliveryDate, late, 1, new BigDecimal("79.00"));
+                NOW, NOW, expectedDeliveryDate, late, 1, new BigDecimal("79.00"), null);
     }
 }

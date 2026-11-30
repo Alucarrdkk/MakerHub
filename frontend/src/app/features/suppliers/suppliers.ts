@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatDialog } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
@@ -6,6 +6,7 @@ import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { MatTableModule } from '@angular/material/table';
 import { MatTooltipModule } from '@angular/material/tooltip';
 
+import { AuthService } from '../../core/auth/auth.service';
 import {
   ConfirmDialog,
   ConfirmDialogData,
@@ -22,8 +23,10 @@ import {
 import { SupplierService } from './supplier.service';
 
 /**
- * Page des fournisseurs (deux rôles) : liste, et accès à la création, la modification
- * et la suppression. Le formulaire lui-même vit dans SupplierFormDialog.
+ * Page des fournisseurs (deux rôles) : liste, et pour le responsable seulement, accès à la création,
+ * la modification et la suppression (le formulaire lui-même vit dans SupplierFormDialog).
+ * Le magasinier consulte : les boutons sont absents (pas seulement désactivés) ; le serveur refuse de
+ * toute façon ces écritures (403) à un magasinier.
  */
 @Component({
   selector: 'app-suppliers',
@@ -46,8 +49,23 @@ export class Suppliers {
   private readonly dialog = inject(MatDialog);
   private readonly toast = inject(ToastService);
 
-  /** Ordre des colonnes affichées par mat-table. */
-  readonly columns = ['name', 'email', 'phone', 'leadTimeDays', 'actions'];
+  /** Créer, modifier et supprimer un fournisseur sont réservés au responsable. */
+  readonly canManage = inject(AuthService).isResponsable;
+
+  /** Ordre des colonnes affichées par mat-table ; la colonne des actions n'existe que pour le responsable. */
+  readonly columns = computed(() => [
+    'name',
+    'email',
+    'phone',
+    'leadTimeDays',
+    ...(this.canManage() ? ['actions'] : []),
+  ]);
+
+  readonly subtitle = computed(() =>
+    this.canManage()
+      ? 'Coordonnées et délais de livraison, utilisés par les prévisions.'
+      : 'Consultation seule : la gestion des fournisseurs est réservée au responsable.',
+  );
 
   readonly suppliers = signal<Supplier[]>([]);
   readonly loading = signal(false);

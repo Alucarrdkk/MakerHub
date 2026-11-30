@@ -56,7 +56,8 @@ import be.makerhub.supplier.dto.SupplierResponse;
  * exactement ceux des pages Prévisions et Bons de commande.
  *
  * 8 outils lisent ; un seul écrit (prepareDraftOrder), et uniquement un BROUILLON, avec le moteur de
- * propositions existant. Aucun outil ne valide, n'annule, ne supprime, ne réceptionne ni ne crée de mouvement.
+ * propositions existant. Aucun outil ne valide, ne soumet, n'approuve, ne refuse, n'annule, ne supprime,
+ * ne réceptionne ni ne crée de mouvement : le circuit d'approbation reste entre les mains des utilisateurs.
  *
  * Règles communes : descriptions en français (c'est le modèle qui les lit) ; résultats en records compacts,
  * sérialisés en JSON, avec des listes bornées et leur total ; nombres déjà arrondis ; statuts en français.
@@ -75,14 +76,15 @@ public class AssistantTools {
     static final int DEFAULT_MOVEMENTS = 10;
     static final int MAX_MOVEMENTS = 20;
     static final int MAX_AWAITING_ORDERS = 20;
+    static final int MAX_PENDING_APPROVAL_ORDERS = 10;
     static final int MAX_DRAFT_ORDERS = 10;
     static final int MAX_ORDER_LINES = 30;
     static final int MIN_QUERY_LENGTH = 2;
     static final int MAX_QUERY_LENGTH = 50;
 
     static final String NOTHING_TO_ORDER = "Aucun produit de ce fournisseur n'est à commander";
-    static final String DRAFT_READY = "Brouillon prêt : il doit être vérifié puis validé par le magasinier "
-            + "dans la page « Bons de commande ».";
+    static final String DRAFT_READY = "Brouillon prêt : il doit être vérifié puis validé dans la page "
+            + "« Bons de commande » (au-delà du seuil d'approbation, il est soumis à un responsable).";
 
     private static final DateTimeFormatter DATE_TIME = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm");
 
@@ -112,14 +114,16 @@ public class AssistantTools {
     // ---------- 1. Vue d'ensemble ----------
 
     @Tool(description = "Vue d'ensemble du stock et des achats : nombre de produits en rupture, critiques, à commander, "
-            + "bons en brouillon, bons attendus, livraisons en retard, notifications non lues. À utiliser pour une "
-            + "question générale (« comment va le stock ? »).")
+            + "bons en brouillon, bons à approuver, bons attendus, livraisons en retard, notifications non lues. "
+            + "À utiliser pour une question générale (« comment va le stock ? »).")
     public StockOverview getStockOverview(ToolContext toolContext) {
-        turn(toolContext).addSource("Vue d'ensemble du stock");
-        DashboardCounters counters = dashboardService.getDashboard().counters();
+        AssistantTurn turn = turn(toolContext);
+        turn.addSource("Vue d'ensemble du stock");
+        // Rôle de l'utilisateur connecté : mêmes notifications non lues que sur son tableau de bord
+        DashboardCounters counters = dashboardService.getDashboard(turn.role()).counters();
         return new StockOverview(counters.outOfStock(), counters.critical(), counters.toOrder(),
-                counters.draftOrders(), counters.ordersAwaitingDelivery(), counters.lateDeliveries(),
-                counters.unreadNotifications());
+                counters.draftOrders(), counters.pendingApprovalOrders(), counters.ordersAwaitingDelivery(),
+                counters.lateDeliveries(), counters.unreadNotifications());
     }
 
     // ---------- 2. et 3. Recherches ----------
@@ -228,18 +232,23 @@ public class AssistantTools {
 
     // ---------- 7. et 8. Bons de commande ----------
 
-    @Tool(description = "Bons de commande en cours : bons attendus (validés ou partiellement reçus), par date de livraison "
-            + "prévue, avec les retards en tête, et brouillons à valider. Renvoie au plus 20 bons attendus et 10 brouillons.")
+    @Tool(description = "Bons de commande en cours : bons attendus (validés ou partiellement reçus) avec les retards en "
+            + "tête, bons soumis qui attendent l'approbation d'un responsable (« Quels bons attendent mon "
+            + "approbation ? ») et brouillons. Renvoie au plus 20 bons attendus, 10 bons à approuver et 10 brouillons.")
     public OpenOrders getOpenOrders(ToolContext toolContext) {
         turn(toolContext).addSource("Bons de commande en cours");
         LocalDate today = LocalDate.now(clock);
         List<PurchaseOrderSummary> awaiting = purchaseOrderService.findAwaitingDelivery();
+        PageResponse<PurchaseOrderSummary> pendingApproval =
+                purchaseOrderService.findPendingApproval(MAX_PENDING_APPROVAL_ORDERS);
         PageResponse<PurchaseOrderSummary> drafts =
                 purchaseOrderService.search(PurchaseOrderStatus.DRAFT, null, 0, MAX_DRAFT_ORDERS);
         return new OpenOrders(
                 awaiting.size(),
                 awaiting.stream().filter(PurchaseOrderSummary::late).count(),
                 awaiting.stream().limit(MAX_AWAITING_ORDERS).map(order -> toOpenOrder(order, today)).toList(),
+                pendingApproval.totalElements(),
+                pendingApproval.content().stream().map(order -> toOpenOrder(order, today)).toList(),
                 drafts.totalElements(),
                 drafts.content().stream().map(order -> toOpenOrder(order, today)).toList());
     }
@@ -254,8 +263,9 @@ public class AssistantTools {
         PurchaseOrderDetail order = purchaseOrderService.findByReference(reference);
         return new OrderDetail(
                 order.reference(), StatusLabels.of(order.status()), order.supplierName(),
-                localDate(order.createdAt()), localDate(order.validatedAt()), isoDate(order.expectedDeliveryDate()),
-                order.late(), order.totalAmount(), order.lineCount(),
+                localDate(order.createdAt()), localDate(order.submittedAt()), localDate(order.validatedAt()),
+                isoDate(order.expectedDeliveryDate()), order.late(), order.totalAmount(),
+                order.approvalRequired(), order.rejectionReason(), order.lineCount(),
                 order.lines().stream().limit(MAX_ORDER_LINES).map(AssistantTools::toOrderLine).toList());
     }
 
@@ -263,8 +273,9 @@ public class AssistantTools {
 
     @Tool(description = "Prépare un bon de commande en BROUILLON pour UN fournisseur, avec les quantités calculées par "
             + "MakerHub pour ses produits à commander (le brouillon existant du fournisseur est complété ; un produit "
-            + "déjà présent dans un brouillon est ignoré). N'appeler que si l'utilisateur le demande explicitement. "
-            + "Le bon n'est PAS validé : le magasinier doit le vérifier et le valider lui-même.")
+            + "déjà présent dans un brouillon ou un bon à approuver est ignoré). N'appeler que si l'utilisateur le "
+            + "demande explicitement. Le bon n'est PAS validé : l'utilisateur doit le vérifier puis le valider "
+            + "lui-même (au-delà du seuil d'approbation, il est soumis à un responsable).")
     public DraftPreparation prepareDraftOrder(
             @ToolParam(description = "Identifiant du fournisseur (obtenu avec findSuppliers)") Long supplierId,
             ToolContext toolContext) {
@@ -297,10 +308,11 @@ public class AssistantTools {
                 forecast.unusualConsumption());
     }
 
-    private static OpenOrder toOpenOrder(PurchaseOrderSummary order, LocalDate today) {
+    private OpenOrder toOpenOrder(PurchaseOrderSummary order, LocalDate today) {
         long daysLate = order.late() ? ChronoUnit.DAYS.between(order.expectedDeliveryDate(), today) : 0;
         return new OpenOrder(order.reference(), order.supplierName(), StatusLabels.of(order.status()),
-                isoDate(order.expectedDeliveryDate()), order.late(), daysLate, order.lineCount(), order.totalAmount());
+                isoDate(order.expectedDeliveryDate()), order.late(), daysLate, order.lineCount(), order.totalAmount(),
+                localDate(order.submittedAt()));
     }
 
     private static OrderLine toOrderLine(PurchaseOrderLineResponse line) {

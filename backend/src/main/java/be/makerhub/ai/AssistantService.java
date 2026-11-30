@@ -19,6 +19,7 @@ import be.makerhub.ai.dto.AssistantRole;
 import be.makerhub.ai.dto.AssistantStatusResponse;
 import be.makerhub.ai.tool.AssistantTools;
 import be.makerhub.common.InvalidRequestException;
+import be.makerhub.order.PurchaseOrderService;
 import be.makerhub.user.User;
 import be.makerhub.user.UserService;
 
@@ -42,14 +43,17 @@ public class AssistantService {
     private final AiStatus aiStatus;
     private final AssistantTools assistantTools;
     private final UserService userService;
+    // Seuil d'approbation des bons, rappelé dans les consignes (lu dans la configuration par ce service)
+    private final PurchaseOrderService purchaseOrderService;
     private final Clock clock;
 
     public AssistantService(AiClient aiClient, AiStatus aiStatus, AssistantTools assistantTools,
-                            UserService userService, Clock clock) {
+                            UserService userService, PurchaseOrderService purchaseOrderService, Clock clock) {
         this.aiClient = aiClient;
         this.aiStatus = aiStatus;
         this.assistantTools = assistantTools;
         this.userService = userService;
+        this.purchaseOrderService = purchaseOrderService;
         this.clock = clock;
     }
 
@@ -69,9 +73,9 @@ public class AssistantService {
         List<AssistantChatMessage> history = request.history() == null ? List.of() : request.history();
         requireWellFormed(history);
         User user = userService.getByUsername(username);
-        AssistantTurn turn = new AssistantTurn(username);
-        String systemPrompt = AssistantPrompts.systemPrompt(
-                LocalDate.now(clock), clock.getZone(), user.getFullName(), user.getRole());
+        AssistantTurn turn = new AssistantTurn(username, user.getRole());
+        String systemPrompt = AssistantPrompts.systemPrompt(LocalDate.now(clock), clock.getZone(),
+                user.getFullName(), user.getRole(), purchaseOrderService.approvalThreshold());
         try {
             AiAnswer answer = aiClient.generate(new AiPrompt(systemPrompt, toMessages(history), request.message(),
                     assistantTools, Map.of(AssistantTurn.CONTEXT_KEY, turn), username));

@@ -7,7 +7,8 @@ package be.makerhub.order;
  * @param quantityOnOrder  quantité déjà commandée et pas encore livrée
  * @param proposedQuantity quantité proposée, multiple du conditionnement ; 0 si le besoin est déjà couvert
  * @param justification    explication chiffrée du calcul (même texte que celui enregistré avec une ligne proposée)
- * @param alreadyInDraft   le produit figure déjà dans un brouillon : la génération l'ignorerait
+ * @param alreadyInDraft   le produit figure déjà dans un brouillon ou un bon à approuver : la génération
+ *                         l'ignorerait (nom du champ conservé depuis l'étape 5)
  */
 public record ProposalPreview(
         Long productId,

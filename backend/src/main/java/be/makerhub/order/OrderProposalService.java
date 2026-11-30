@@ -29,18 +29,24 @@ import be.makerhub.user.UserService;
  * Pour chaque produit dont la prévision n'est pas OK (rupture, critique, à commander), on calcule la quantité
  * à commander (OrderQuantityCalculator) en déduisant ce qui est déjà en commande. Les lignes sont regroupées
  * par fournisseur : dans le brouillon le plus récent du fournisseur s'il en a un, sinon dans un nouveau brouillon.
- * Un produit déjà présent dans un brouillon est ignoré : le magasinier ajuste ce brouillon, et relancer
- * la génération ne crée jamais de doublon.
+ * Un produit déjà présent dans un brouillon OU dans un bon à approuver est ignoré : le magasinier ajuste ce
+ * bon, et relancer la génération ne crée jamais de doublon. Un bon à approuver n'est jamais complété.
  *
  * Trois points d'entrée, un seul moteur : la génération pour tous les fournisseurs (page Bons de commande),
  * la génération pour UN fournisseur (seule écriture permise à l'assistant IA), et l'aperçu en lecture seule
  * (assistant IA, rapport hebdomadaire), qui calcule les mêmes quantités sans rien enregistrer.
  *
  * Deux générations simultanées (deux magasiniers, double clic, assistant IA) sont exécutées l'une après
- * l'autre grâce à un verrou PostgreSQL pris en tout début de transaction (voir PROPOSAL_LOCK_KEY).
+ * l'autre grâce à un verrou PostgreSQL pris en tout début de transaction (voir PROPOSAL_LOCK_KEY). Les bons en
+ * préparation sont ensuite verrouillés eux aussi (SELECT … FOR UPDATE) : aucune validation ni soumission ne peut
+ * les modifier pendant la génération. Ce même verrou sert à la création manuelle d'un bon (PurchaseOrderService).
  *
- * Lectures en nombre constant, quel que soit le nombre de produits : verrou (1), quantités en commande (1),
- * brouillons existants (1), auteur (1), prévisions (3 : produits, sorties sur 30 jours, sorties sur 7 jours).
+ * Un fournisseur qui n'a qu'un bon à approuver reçoit un NOUVEAU brouillon pour ses autres produits à commander :
+ * la génération répond à un besoin calculé et ne doit pas attendre la décision du responsable. La création
+ * manuelle, elle, est refusée dans ce cas (pas de découpage volontaire d'une commande en petits bons).
+ *
+ * Lectures en nombre constant, quel que soit le nombre de produits : verrou (1), bons en préparation verrouillés
+ * puis leurs lignes (2), quantités en commande (1), auteur (1), prévisions (3 : produits, sorties sur 30 jours, sorties sur 7 jours).
  * S'y ajoutent les écritures : par nouveau brouillon, un numéro de séquence et un INSERT ; un INSERT par ligne.
  */
 @Service
@@ -108,11 +114,11 @@ public class OrderProposalService {
     @Transactional(readOnly = true)
     public List<ProposalPreview> previewProposals() {
         Map<Long, Long> quantitiesOnOrder = quantitiesOnOrder();
-        Set<Long> productsInDrafts = productsIn(purchaseOrderRepository.findDraftsNewestFirst());
+        Set<Long> plannedProducts = productsIn(ordersInPreparation());
         return candidates().stream()
                 .map(candidate -> toPreview(candidate,
                         quantitiesOnOrder.getOrDefault(candidate.product().getId(), 0L),
-                        productsInDrafts.contains(candidate.product().getId())))
+                        plannedProducts.contains(candidate.product().getId())))
                 .toList();
     }
 
@@ -125,18 +131,21 @@ public class OrderProposalService {
         // EN PREMIER : tout ce qui est lu ensuite (brouillons, commandes en cours) inclut donc le travail
         // d'une génération concurrente terminée entre-temps
         purchaseOrderRepository.acquireTransactionLock(PROPOSAL_LOCK_KEY);
+        // Puis les bons en préparation eux-mêmes, AVANT de les lire : sinon un autre poste pourrait valider ou
+        // soumettre un brouillon pendant le calcul des prévisions, et la génération y ajouterait quand même ses
+        // lignes (bon validé au-delà du seuil sans approbation, ou bon à approuver dont le montant change)
+        List<PurchaseOrder> ordersInPreparation = lockOrdersInPreparation();
         User author = userService.getByUsername(username);
         Map<Long, Long> quantitiesOnOrder = quantitiesOnOrder();
-        List<PurchaseOrder> drafts = purchaseOrderRepository.findDraftsNewestFirst();
-        Map<Long, PurchaseOrder> draftBySupplier = mostRecentDraftBySupplier(drafts);
-        Set<Long> productsInDrafts = productsIn(drafts);
+        Map<Long, PurchaseOrder> draftBySupplier = mostRecentDraftBySupplier(ordersInPreparation);
+        Set<Long> plannedProducts = productsIn(ordersInPreparation);
 
         // LinkedHashSet : chaque bon une seule fois, dans l'ordre où il a reçu sa première ligne
         Set<PurchaseOrder> touchedOrders = new LinkedHashSet<>();
         int createdLineCount = 0;
         for (ProductForecast candidate : candidates()) {
             Product product = candidate.product();
-            if (!scope.test(candidate) || productsInDrafts.contains(product.getId())) {
+            if (!scope.test(candidate) || plannedProducts.contains(product.getId())) {
                 continue;
             }
             long onOrder = quantitiesOnOrder.getOrDefault(product.getId(), 0L);
@@ -195,19 +204,46 @@ public class OrderProposalService {
                 .collect(Collectors.toMap(QuantityOnOrder::productId, QuantityOnOrder::quantity));
     }
 
-    /** Les brouillons arrivent du plus récent au plus ancien : putIfAbsent garde le plus récent de chaque fournisseur. */
-    private static Map<Long, PurchaseOrder> mostRecentDraftBySupplier(List<PurchaseOrder> drafts) {
+    /**
+     * Bons pas encore envoyés au fournisseur (brouillons et bons à approuver), du plus récent au plus ancien :
+     * leurs produits sont déjà prévus, la génération ne les propose donc pas une seconde fois (une requête).
+     */
+    private List<PurchaseOrder> ordersInPreparation() {
+        return purchaseOrderRepository.findByStatusesNewestFirst(PurchaseOrderStatus.IN_PREPARATION);
+    }
+
+    /**
+     * Mêmes bons, mais VERROUILLÉS jusqu'à la fin de la génération (même principe que getOrderForUpdate) :
+     * leur statut, lu après le verrou, est le statut réel et ne peut plus changer pendant la génération.
+     * Deux requêtes : le verrou (sans jointure, refusée par PostgreSQL), puis les lignes de ces seuls bons.
+     * Un brouillon créé par un autre poste entre les deux n'est pas repris (il n'est pas verrouillé).
+     */
+    private List<PurchaseOrder> lockOrdersInPreparation() {
+        List<Long> lockedIds = purchaseOrderRepository.lockByStatuses(PurchaseOrderStatus.IN_PREPARATION).stream()
+                .map(PurchaseOrder::getId)
+                .toList();
+        return lockedIds.isEmpty() ? List.of() : purchaseOrderRepository.findByIdsNewestFirst(lockedIds);
+    }
+
+    /**
+     * Brouillon à compléter de chaque fournisseur : le plus récent (les bons arrivent du plus récent au plus
+     * ancien, putIfAbsent garde donc le premier). Seul un DRAFT est retenu : un bon à approuver n'est plus
+     * modifiable ; si un fournisseur n'a qu'un bon à approuver, un nouveau brouillon sera créé pour ses autres produits.
+     */
+    private static Map<Long, PurchaseOrder> mostRecentDraftBySupplier(List<PurchaseOrder> orders) {
         Map<Long, PurchaseOrder> draftBySupplier = new HashMap<>();
-        for (PurchaseOrder draft : drafts) {
-            draftBySupplier.putIfAbsent(draft.getSupplier().getId(), draft);
+        for (PurchaseOrder order : orders) {
+            if (order.getStatus() == PurchaseOrderStatus.DRAFT) {
+                draftBySupplier.putIfAbsent(order.getSupplier().getId(), order);
+            }
         }
         return draftBySupplier;
     }
 
-    private static Set<Long> productsIn(List<PurchaseOrder> drafts) {
+    private static Set<Long> productsIn(List<PurchaseOrder> orders) {
         Set<Long> productIds = new HashSet<>();
-        for (PurchaseOrder draft : drafts) {
-            draft.getLines().forEach(line -> productIds.add(line.getProduct().getId()));
+        for (PurchaseOrder order : orders) {
+            order.getLines().forEach(line -> productIds.add(line.getProduct().getId()));
         }
         return productIds;
     }

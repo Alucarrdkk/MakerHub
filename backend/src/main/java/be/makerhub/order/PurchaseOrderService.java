@@ -2,6 +2,8 @@ package be.makerhub.order;
 
 import static be.makerhub.common.TextNormalizer.blankToNull;
 
+import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -11,10 +13,12 @@ import java.util.Map;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.domain.Page;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import be.makerhub.common.BusinessRuleException;
 import be.makerhub.common.PageResponse;
 import be.makerhub.common.Pagination;
 import be.makerhub.common.ResourceNotFoundException;
@@ -29,12 +33,15 @@ import be.makerhub.user.UserService;
 
 /**
  * Consultation et gestion manuelle des bons de commande : création d'un brouillon, lignes,
- * validation, annulation, suppression.
+ * annulation, suppression. Le circuit validation / approbation est dans PurchaseOrderApprovalService.
  *
  * Les règles (statut requis, produit du bon fournisseur, pas de doublon…) sont vérifiées par l'entité
  * PurchaseOrder elle-même ; ce service charge les données, appelle l'entité et renvoie le DTO.
  * Ses méthodes publiques sont prévues pour être réutilisées (propositions automatiques, réception,
- * tableau de bord, assistant IA).
+ * approbation, tableau de bord, assistant IA).
+ *
+ * C'est aussi le SEUL endroit qui lit le seuil d'approbation dans la configuration
+ * (app.orders.approval-threshold) : les autres classes le reçoivent par approvalThreshold().
  */
 @Service
 @Transactional(readOnly = true)
@@ -47,17 +54,38 @@ public class PurchaseOrderService {
     private final ProductService productService;
     private final UserService userService;
     private final Clock clock;
+    private final BigDecimal approvalThreshold;
 
     public PurchaseOrderService(PurchaseOrderRepository purchaseOrderRepository,
                                 PurchaseOrderLineRepository purchaseOrderLineRepository,
                                 SupplierService supplierService, ProductService productService,
-                                UserService userService, Clock clock) {
+                                UserService userService, Clock clock,
+                                @Value("${app.orders.approval-threshold}") BigDecimal approvalThreshold) {
         this.purchaseOrderRepository = purchaseOrderRepository;
         this.purchaseOrderLineRepository = purchaseOrderLineRepository;
         this.supplierService = supplierService;
         this.productService = productService;
         this.userService = userService;
         this.clock = clock;
+        this.approvalThreshold = checkedThreshold(approvalThreshold);
+    }
+
+    /**
+     * Seuil contrôlé dès le démarrage : une valeur négative est une erreur de configuration, on refuse de
+     * démarrer avec un message clair plutôt que de laisser passer des bons sans contrôle.
+     * Ramené à 2 décimales (centimes) : « 500 » s'affiche et se compare comme « 500,00 € ».
+     */
+    private static BigDecimal checkedThreshold(BigDecimal threshold) {
+        if (threshold == null || threshold.signum() < 0) {
+            throw new IllegalStateException("Configuration invalide : app.orders.approval-threshold "
+                    + "(variable ORDER_APPROVAL_THRESHOLD) doit être un montant positif ou nul, reçu : " + threshold);
+        }
+        return threshold.setScale(2, RoundingMode.HALF_UP);
+    }
+
+    /** Montant total (euros, hors taxes) au-delà duquel un bon doit être approuvé par un responsable. */
+    public BigDecimal approvalThreshold() {
+        return approvalThreshold;
     }
 
     /**
@@ -91,6 +119,19 @@ public class PurchaseOrderService {
     /** Nombre de bons en brouillon (compteur du tableau de bord), sans les charger. */
     public long countDrafts() {
         return purchaseOrderRepository.countByStatus(PurchaseOrderStatus.DRAFT);
+    }
+
+    /** Nombre de bons à approuver (compteur du tableau de bord), sans les charger. */
+    public long countPendingApproval() {
+        return purchaseOrderRepository.countByStatus(PurchaseOrderStatus.PENDING_APPROVAL);
+    }
+
+    /**
+     * Les bons à approuver les plus récents (au plus limit), avec leur nombre total : utilisé par l'assistant IA.
+     * Même lecture que la liste filtrée sur PENDING_APPROVAL, donc mêmes chiffres que la page Bons de commande.
+     */
+    public PageResponse<PurchaseOrderSummary> findPendingApproval(int limit) {
+        return search(PurchaseOrderStatus.PENDING_APPROVAL, null, 0, limit);
     }
 
     public PurchaseOrderDetail findById(Long id) {
@@ -132,10 +173,44 @@ public class PurchaseOrderService {
                 .sum();
     }
 
-    /** Crée à la main un brouillon vide pour un fournisseur ; l'utilisateur connecté en est l'auteur. */
+    /**
+     * Crée à la main un brouillon vide pour un fournisseur ; l'utilisateur connecté en est l'auteur.
+     * Refusé (409) si le fournisseur a déjà un bon en préparation (brouillon ou à approuver) : le seuil
+     * d'approbation s'applique par bon, et deux bons en préparation permettraient de découper une grosse
+     * commande en petits bons validés sans approbation.
+     *
+     * Même verrou que la génération des propositions : deux créations simultanées (double clic), ou une
+     * création pendant une génération, s'exécutent l'une après l'autre, et la seconde voit le bon de la première.
+     */
     @Transactional
     public PurchaseOrderDetail create(Long supplierId, String username) {
-        return toDetail(createDraft(supplierService.getSupplier(supplierId), userService.getByUsername(username)));
+        Supplier supplier = supplierService.getSupplier(supplierId);
+        purchaseOrderRepository.acquireTransactionLock(OrderProposalService.PROPOSAL_LOCK_KEY);
+        requireNoOrderInPreparation(supplier);
+        return toDetail(createDraft(supplier, userService.getByUsername(username)));
+    }
+
+    /**
+     * Le bon cité est le brouillon s'il y en a un (c'est lui qu'on complète), sinon le bon à approuver.
+     * La génération des propositions, elle, peut ajouter un brouillon à côté d'un bon à approuver (voir
+     * OrderProposalService) : elle ne passe pas par cette méthode.
+     */
+    private void requireNoOrderInPreparation(Supplier supplier) {
+        List<PurchaseOrder> inPreparation = purchaseOrderRepository.findBySupplierIdAndStatusInOrderByCreatedAtDescIdDesc(
+                supplier.getId(), PurchaseOrderStatus.IN_PREPARATION);
+        if (inPreparation.isEmpty()) {
+            return;
+        }
+        PurchaseOrder existing = inPreparation.stream()
+                .filter(order -> order.getStatus() == PurchaseOrderStatus.DRAFT)
+                .findFirst()
+                .orElse(inPreparation.getFirst());
+        String advice = existing.getStatus() == PurchaseOrderStatus.DRAFT
+                ? "complétez-le plutôt que d'en créer un second."
+                : "attendez la décision du responsable ou retirez la demande pour le compléter, plutôt que d'en "
+                        + "créer un second.";
+        throw new BusinessRuleException("Le fournisseur " + supplier.getName() + " a déjà un bon en préparation ("
+                + existing.getReference() + ", " + existing.getStatus().getLabel() + ") : " + advice);
     }
 
     /**
@@ -169,19 +244,7 @@ public class PurchaseOrderService {
         return toDetail(order);
     }
 
-    /**
-     * Valide un brouillon (au moins une ligne) : il devient le document envoyé au fournisseur.
-     * La livraison est attendue après le délai du fournisseur, compté à partir d'aujourd'hui.
-     */
-    @Transactional
-    public PurchaseOrderDetail validate(Long id) {
-        PurchaseOrder order = getOrderForUpdate(id);
-        LocalDate expectedDeliveryDate = today().plusDays(order.getSupplier().getLeadTimeDays());
-        order.validate(clock.instant(), expectedDeliveryDate);
-        return toDetail(order);
-    }
-
-    /** Annule un bon validé dont rien n'a encore été reçu. */
+    /** Annule un bon validé dont rien n'a encore été reçu (route réservée au responsable, voir SecurityConfig). */
     @Transactional
     public PurchaseOrderDetail cancel(Long id) {
         PurchaseOrder order = getOrderForUpdate(id);
@@ -218,7 +281,8 @@ public class PurchaseOrderService {
      * est chargé. Toutes les écritures passent par ici AVANT de vérifier le statut : deux modifications
      * simultanées du même bon (ex. validation et changement de quantité) s'exécutent ainsi l'une après
      * l'autre, et la seconde voit le statut laissé par la première.
-     * Utilisée aussi par ReceptionService (réception et solde), qui modifie le bon dans sa propre transaction.
+     * Utilisée aussi par ReceptionService (réception et solde) et PurchaseOrderApprovalService (validation,
+     * soumission, approbation, refus, retrait), qui modifient le bon dans leur propre transaction.
      */
     @Transactional
     public PurchaseOrder getOrderForUpdate(Long id) {
@@ -258,8 +322,12 @@ public class PurchaseOrderService {
         return "%" + escaped + "%";
     }
 
-    private PurchaseOrderDetail toDetail(PurchaseOrder order) {
-        return PurchaseOrderMapper.toDetail(order, today());
+    /**
+     * Détail d'un bon déjà chargé, avec le seuil d'approbation. Public : la réception et le circuit
+     * d'approbation construisent leur réponse ici, le seuil n'est ainsi transmis qu'à un seul endroit.
+     */
+    public PurchaseOrderDetail toDetail(PurchaseOrder order) {
+        return PurchaseOrderMapper.toDetail(order, today(), approvalThreshold);
     }
 
     private static ResourceNotFoundException orderNotFound(Long id) {

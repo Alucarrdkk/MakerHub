@@ -3,6 +3,7 @@ package be.makerhub.ai;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
@@ -30,6 +31,7 @@ import be.makerhub.ai.dto.AssistantRole;
 import be.makerhub.ai.dto.AssistantStatusResponse;
 import be.makerhub.ai.tool.AssistantTools;
 import be.makerhub.common.InvalidRequestException;
+import be.makerhub.order.PurchaseOrderService;
 import be.makerhub.order.PurchaseOrderStatus;
 import be.makerhub.order.dto.PurchaseOrderSummary;
 import be.makerhub.user.Role;
@@ -55,12 +57,18 @@ class AssistantServiceTest {
     @Mock
     private UserService userService;
 
+    @Mock
+    private PurchaseOrderService purchaseOrderService;
+
     private AssistantService assistantService;
 
     @BeforeEach
     void setUp() {
         AiStatus status = new AiStatus("anthropic", "test-key", "claude-opus-5-5", "not-set", "gemini-3.5-flash");
-        assistantService = new AssistantService(aiClient, status, assistantTools, userService, CLOCK);
+        assistantService = new AssistantService(aiClient, status, assistantTools, userService, purchaseOrderService,
+                CLOCK);
+        // lenient : seules les questions envoyées au modèle lisent le seuil (pas le statut ni un historique refusé)
+        lenient().when(purchaseOrderService.approvalThreshold()).thenReturn(new BigDecimal("500.00"));
     }
 
     @Test
@@ -132,7 +140,9 @@ class AssistantServiceTest {
 
         assertThat(sentPrompt().systemPrompt())
                 .contains("Nous sommes le lundi 30/11/2026 (fuseau Europe/Brussels)")
-                .contains("Utilisateur connecté : Rita Responsable (responsable)");
+                .contains("Utilisateur connecté : Rita Responsable (responsable)")
+                // Seuil lu dans la configuration (via PurchaseOrderService), jamais écrit dans les consignes
+                .contains("Seuil d'approbation des bons de commande : 500,00");
     }
 
     /** L'utilisateur qui deviendra l'auteur d'un brouillon passe par le toolContext, que le modèle ne voit pas. */
@@ -146,6 +156,8 @@ class AssistantServiceTest {
         Object turn = sentPrompt().toolContext().get(AssistantTurn.CONTEXT_KEY);
         assertThat(turn).isInstanceOfSatisfying(AssistantTurn.class, assistantTurn -> {
             assertThat(assistantTurn.username()).isEqualTo("magasinier");
+            // Rôle transmis aux outils : les compteurs de notifications dépendent du rôle connecté
+            assertThat(assistantTurn.role()).isEqualTo(Role.MAGASINIER);
             assertThat(assistantTurn.sources()).isEmpty();
         });
     }
@@ -158,7 +170,7 @@ class AssistantServiceTest {
         givenUser("magasinier", "Marc Magasinier", Role.MAGASINIER);
         PurchaseOrderSummary draft = new PurchaseOrderSummary(12L, "BC-2026-0012", 3L, "Visserie Express",
                 PurchaseOrderStatus.DRAFT, Instant.parse("2026-11-30T09:00:00Z"), null, null, false, 2,
-                new BigDecimal("84.50"));
+                new BigDecimal("84.50"), null);
         when(aiClient.generate(any())).thenAnswer(invocation -> {
             AiPrompt prompt = invocation.getArgument(0);
             AssistantTurn turn = (AssistantTurn) prompt.toolContext().get(AssistantTurn.CONTEXT_KEY);

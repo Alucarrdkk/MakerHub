@@ -1,4 +1,4 @@
-import { CurrencyPipe, DatePipe, DecimalPipe } from '@angular/common';
+import { CurrencyPipe, DatePipe, DecimalPipe, formatCurrency, formatDate } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import {
   afterNextRender,
@@ -8,6 +8,7 @@ import {
   ElementRef,
   inject,
   Injector,
+  LOCALE_ID,
   signal,
   viewChild,
 } from '@angular/core';
@@ -24,6 +25,7 @@ import { MatTooltipModule } from '@angular/material/tooltip';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { filter, Observable } from 'rxjs';
 
+import { AuthService } from '../../../core/auth/auth.service';
 import {
   ConfirmDialog,
   ConfirmDialogData,
@@ -32,10 +34,10 @@ import { PageHeader } from '../../../shared/components/page-header/page-header';
 import { EmptyState, ErrorState, LoadingState } from '../../../shared/components/states/states';
 import { getErrorMessage } from '../../../shared/models/api-error';
 import {
+  availableActions,
   hasReception,
-  isExportable,
   isPackMultiple,
-  isReceivable,
+  isRejectionLatestDecision,
   linesToReceive,
   ORDER_QUANTITY_MAX,
   ORDER_QUANTITY_MIN,
@@ -50,14 +52,20 @@ import { integer } from '../../../shared/validators/number-validators';
 import { openAddLineDialog } from '../add-line-dialog/add-line-dialog';
 import { PurchaseOrderService } from '../purchase-order.service';
 import { openReceptionDialog } from '../reception-dialog/reception-dialog';
+import { openRejectDialog } from '../reject-dialog/reject-dialog';
 
 /**
- * Page de détail d'un bon de commande (deux rôles). Ce qui est proposé dépend du statut :
- * - brouillon : lignes modifiables (quantité, ajout, retrait), validation ou suppression du brouillon ;
- * - validé : réception de la livraison, export PDF et annulation ;
+ * Page de détail d'un bon de commande (deux rôles). Ce qui est proposé dépend du statut et du rôle
+ * (règles réunies dans availableActions) :
+ * - brouillon : lignes modifiables (quantité, ajout, retrait), suppression du brouillon, et validation ;
+ *   au-delà du seuil d'approbation, le magasinier soumet le bon au lieu de le valider ;
+ * - à approuver : le responsable approuve ou refuse (motif obligatoire), le magasinier peut retirer sa demande ;
+ * - validé : réception de la livraison, export PDF et annulation (responsable) ;
  * - reçu partiellement : nouvelle réception, export PDF, ou solde du bon si le reste ne viendra jamais ;
  * - reçu ou soldé : consultation et export PDF ;
  * - annulé : consultation seule (le backend refuse aussi son PDF).
+ * Des bandeaux expliquent l'étape du circuit d'approbation : motif d'un refus sur le brouillon renvoyé,
+ * attente de la décision sur un bon soumis. Le seuil affiché est celui renvoyé par le serveur.
  * Dès qu'une livraison a été reçue, le tableau montre par ligne le commandé, le reçu et le reste.
  * Chaque action renvoie le bon à jour, qui remplace simplement celui affiché.
  * La justification des lignes proposées est affichée sous le produit : elle explique la quantité au magasinier.
@@ -92,6 +100,8 @@ export class OrderDetail {
   private readonly toast = inject(ToastService);
   private readonly router = inject(Router);
   private readonly injector = inject(Injector);
+  private readonly locale = inject(LOCALE_ID);
+  private readonly authService = inject(AuthService);
 
   /** Identifiant lu dans l'URL /orders/:id ; NaN si l'URL est fantaisiste (traité comme « introuvable »). */
   private readonly orderId = Number(inject(ActivatedRoute).snapshot.paramMap.get('id'));
@@ -105,19 +115,25 @@ export class OrderDetail {
 
   readonly limits = { ORDER_QUANTITY_MIN, ORDER_QUANTITY_MAX };
 
-  readonly isDraft = computed(() => this.order()?.status === 'DRAFT');
-  readonly canCancel = computed(() => this.order()?.status === 'VALIDATED');
-  readonly canReceive = computed(() => {
-    const status = this.order()?.status;
-    return !!status && isReceivable(status);
+  /** Le texte des bandeaux d'approbation diffère selon que l'on décide (responsable) ou que l'on attend. */
+  readonly isResponsable = this.authService.isResponsable;
+
+  /**
+   * Boutons à afficher pour ce bon et ce rôle. Sans utilisateur chargé (cas théorique sous authGuard),
+   * on retient le rôle le moins privilégié : au pire un bouton manque, jamais un bouton de trop.
+   */
+  readonly actions = computed(() => {
+    const order = this.order();
+    const role = this.authService.currentUser()?.role ?? 'MAGASINIER';
+    return order ? availableActions(order, role) : null;
   });
-  /** Solder n'a de sens que si une partie est arrivée et que le reste ne viendra plus. */
-  readonly canClose = computed(() => this.order()?.status === 'PARTIALLY_RECEIVED');
-  /** PDF disponible pour un bon validé, reçu (en partie ou non) ou soldé : même règle que le backend. */
-  readonly canExportPdf = computed(() => {
-    const status = this.order()?.status;
-    return !!status && isExportable(status);
+  /** Bandeau de refus : brouillon dont le refus est la dernière décision (voir isRejectionLatestDecision). */
+  readonly showRejection = computed(() => {
+    const order = this.order();
+    return !!order && order.status === 'DRAFT' && isRejectionLatestDecision(order);
   });
+  /** Lignes modifiables : brouillon uniquement. */
+  readonly canEditLines = computed(() => this.actions()?.edit ?? false);
   /** Les quantités reçues et restantes n'ont de sens qu'après une première livraison. */
   readonly showReceived = computed(() => {
     const order = this.order();
@@ -132,7 +148,7 @@ export class OrderDetail {
     'packSize',
     'unitPrice',
     'lineTotal',
-    ...(this.isDraft() ? ['actions'] : []),
+    ...(this.canEditLines() ? ['actions'] : []),
   ]);
 
   /** Ligne dont la quantité est en cours de modification (une seule à la fois), ou null. */
@@ -249,16 +265,85 @@ export class OrderDetail {
 
   // --- Actions sur le bon ---
 
+  /**
+   * Un responsable peut valider directement un bon au-delà du seuil : la confirmation le prévient
+   * qu'il l'approuve ainsi (le magasinier, lui, n'a pas ce bouton dans ce cas : il soumet le bon).
+   */
   confirmValidate(order: PurchaseOrderDetail): void {
+    const approvalNote = order.approvalRequired
+      ? `Ce bon dépasse le seuil d'approbation (${this.amount(order.approvalThreshold)}) : ` +
+        `en le validant, vous l'approuvez. `
+      : '';
     this.confirm({
       title: 'Valider le bon',
       message:
+        approvalNote +
         `Le bon ${order.reference} (${order.lineCount} ligne(s)) ne sera plus modifiable. ` +
         `La livraison sera prévue dans ${order.supplierLeadTimeDays} jour(s), selon le délai du fournisseur.`,
       confirmLabel: 'Valider',
       danger: false,
     }).subscribe(() =>
       this.runAction(this.orderService.validate(order.id), `Bon ${order.reference} validé.`),
+    );
+  }
+
+  // --- Circuit d'approbation ---
+
+  confirmSubmit(order: PurchaseOrderDetail): void {
+    this.confirm({
+      title: 'Soumettre à approbation',
+      message:
+        `Le bon ${order.reference} s'élève à ${this.amount(order.totalAmount)}, au-delà du seuil ` +
+        `d'approbation de ${this.amount(order.approvalThreshold)} : il sera soumis à un responsable, ` +
+        `qui l'approuvera ou le refusera. En attendant sa décision, il ne sera plus modifiable.`,
+      confirmLabel: 'Soumettre',
+      danger: false,
+    }).subscribe(() =>
+      this.runAction(
+        this.orderService.submit(order.id),
+        `Bon ${order.reference} soumis à l'approbation d'un responsable.`,
+      ),
+    );
+  }
+
+  confirmWithdraw(order: PurchaseOrderDetail): void {
+    this.confirm({
+      title: 'Retirer la demande',
+      message:
+        `Le bon ${order.reference} redeviendra un brouillon modifiable ` +
+        `et n'attendra plus l'approbation d'un responsable.`,
+      confirmLabel: 'Retirer la demande',
+      cancelLabel: 'Garder la demande',
+      danger: false,
+    }).subscribe(() =>
+      this.runAction(
+        this.orderService.withdraw(order.id),
+        `Demande retirée : le bon ${order.reference} est de nouveau un brouillon.`,
+      ),
+    );
+  }
+
+  /** La date de livraison annoncée est indicative : c'est le serveur qui la fixe à l'approbation. */
+  confirmApprove(order: PurchaseOrderDetail): void {
+    this.confirm({
+      title: 'Approuver le bon',
+      message:
+        `Le bon ${order.reference} (${this.amount(order.totalAmount)}) sera validé et pourra être ` +
+        `envoyé au fournisseur. La livraison sera prévue le ${this.deliveryDateIfValidatedToday(order)}, ` +
+        `selon le délai du fournisseur (${order.supplierLeadTimeDays} jour(s)).`,
+      confirmLabel: 'Approuver',
+      danger: false,
+    }).subscribe(() =>
+      this.runAction(this.orderService.approve(order.id), `Bon ${order.reference} approuvé.`),
+    );
+  }
+
+  openReject(order: PurchaseOrderDetail): void {
+    openRejectDialog(this.dialog, order).subscribe((updated) =>
+      this.applyDialogResult(
+        updated,
+        `Bon ${order.reference} refusé : il est renvoyé en brouillon au magasinier.`,
+      ),
     );
   }
 
@@ -324,6 +409,18 @@ export class OrderDetail {
     });
   }
 
+  /** Montant au format français (« 1 234,50 € »), pour les textes des boîtes de confirmation. */
+  private amount(value: number): string {
+    return formatCurrency(value, this.locale, '€', 'EUR');
+  }
+
+  /** Aujourd'hui + délai du fournisseur, la règle appliquée par le serveur à la validation. */
+  private deliveryDateIfValidatedToday(order: PurchaseOrderDetail): string {
+    const date = new Date();
+    date.setDate(date.getDate() + order.supplierLeadTimeDays);
+    return formatDate(date, 'dd/MM/yyyy', this.locale);
+  }
+
   /** Ouvre la boîte de confirmation ; l'observable n'émet que si l'utilisateur confirme. */
   private confirm(data: ConfirmDialogData): Observable<true> {
     return this.dialog
@@ -365,14 +462,15 @@ export class OrderDetail {
   }
 
   /**
-   * Un 409 (bon validé ou annulé entre-temps) ou un 404 (ligne retirée, brouillon supprimé)
-   * signifie que le bon a changé depuis un autre poste : on le recharge pour afficher son état réel
-   * et les actions qui restent possibles. loadOrder affiche « introuvable » si le bon n'existe plus.
+   * Un 409 (bon validé, approuvé ou annulé entre-temps) ou un 404 (ligne retirée, brouillon supprimé)
+   * signifie que le bon a changé depuis un autre poste ; un 403 qu'un bouton affiché n'était plus permis
+   * (ex. seuil d'approbation modifié entre-temps). Dans les trois cas, on recharge le bon pour afficher
+   * son état réel et les actions qui restent possibles. loadOrder affiche « introuvable » s'il n'existe plus.
    */
   private handleActionError(error: unknown): void {
     this.busy.set(false);
     this.toast.error(error);
-    if (error instanceof HttpErrorResponse && (error.status === 409 || error.status === 404)) {
+    if (error instanceof HttpErrorResponse && [403, 404, 409].includes(error.status)) {
       this.editingLineId.set(null);
       this.loadOrder();
     }

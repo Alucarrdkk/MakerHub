@@ -1,7 +1,8 @@
 package be.makerhub.notification;
 
 /**
- * Nature d'une notification (mêmes valeurs que le CHECK de la migration V6).
+ * Nature d'une notification (mêmes valeurs que le CHECK des migrations V6 et V8).
+ * Les trois premiers types sont visibles par tous ; ceux du circuit d'approbation visent un seul rôle.
  */
 public enum NotificationType {
 
@@ -12,5 +13,14 @@ public enum NotificationType {
     STOCKOUT_FORECAST,
 
     /** Bon de commande attendu dont la date de livraison prévue est dépassée. */
-    LATE_DELIVERY
+    LATE_DELIVERY,
+
+    /** Un bon a été soumis à approbation : destinée aux responsables. */
+    APPROVAL_REQUESTED,
+
+    /** Un bon soumis a été approuvé : destinée aux magasiniers. */
+    ORDER_APPROVED,
+
+    /** Un bon soumis a été refusé (motif dans le bon) : destinée aux magasiniers. */
+    ORDER_REJECTED
 }
