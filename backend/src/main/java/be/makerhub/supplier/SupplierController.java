@@ -60,7 +60,8 @@ public class SupplierController {
         return supplierService.update(id, request);
     }
 
-    @Operation(summary = "Supprimer un fournisseur (refusé s'il a encore des produits)")
+    @Operation(summary = "Supprimer un fournisseur",
+            description = "409 si le fournisseur a encore des produits ou s'il a des bons de commande (historique).")
     @DeleteMapping("/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void delete(@PathVariable Long id) {

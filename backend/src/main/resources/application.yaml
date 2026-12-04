@@ -101,8 +101,8 @@ app:
     weekly-cron: "0 0 7 * * MON"
   # Jetons d'authentification (JWT)
   jwt:
-    # Clé de signature HS256 : au moins 32 caractères. La valeur par défaut ne sert qu'au développement,
-    # en production elle doit venir de la variable d'environnement JWT_SECRET.
-    secret: ${JWT_SECRET:change-me-this-is-a-development-secret-key}
+    # Clé de signature HS256 : au moins 32 caractères, à fournir en production par la variable JWT_SECRET.
+    # Absente ou vide : JwtService prend sa clé de développement et journalise un avertissement au démarrage.
+    secret: ${JWT_SECRET:}
     # Durée de validité d'un jeton : 480 min = une journée de travail, ensuite il faut se reconnecter
     expiration-minutes: 480

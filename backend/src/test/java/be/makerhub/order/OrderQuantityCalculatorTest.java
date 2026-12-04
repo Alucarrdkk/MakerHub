@@ -85,6 +85,31 @@ class OrderQuantityCalculatorTest {
         assertThat(result.quantity()).isEqualTo(31);
     }
 
+    // ---------- Valeurs démesurées : jamais de débordement ----------
+
+    @Test
+    void hugeNeed_isCappedToLargestWholePackWithinLimit() {
+        // Seuil d'un million et conditionnement de 300 000 : 4 colis (1 200 000) dépasseraient la borne,
+        // la proposition est ramenée à 3 colis (900 000)
+        OrderQuantity result = OrderQuantityCalculator.calculate(0, 4, 1_000_000, 0, 0, 300_000);
+
+        assertThat(result.quantity()).isEqualTo(900_000);
+    }
+
+    @Test
+    void needBeyondIntRange_doesNotOverflowNorThrow() {
+        // Besoin d'environ 3 milliards (au-delà d'un int) : ni erreur ni quantité négative
+        OrderQuantity result = OrderQuantityCalculator.calculate(100_000_000, 16, 0, 0, 0, 7);
+
+        assertThat(result.quantity()).isPositive().isLessThanOrEqualTo(1_000_000);
+        assertThat(result.quantity() % 7).isZero();
+    }
+
+    @Test
+    void packSizeAtLimit_proposesOnePack() {
+        assertThat(OrderQuantityCalculator.calculate(0, 4, 10, 0, 0, 1_000_000).quantity()).isEqualTo(1_000_000);
+    }
+
     @Test
     void coverage_isLeadTimePlusFourteenDays() {
         // 2 par jour × (3 + 14) = 34

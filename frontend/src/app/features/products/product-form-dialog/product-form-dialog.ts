@@ -10,6 +10,7 @@ import { MatSelectModule } from '@angular/material/select';
 
 import { getErrorMessage } from '../../../shared/models/api-error';
 import { Product, ProductRequest } from '../../../shared/models/product';
+import { QUANTITY_MAX } from '../../../shared/models/quantity-limits';
 import { Supplier } from '../../../shared/models/supplier';
 import { integer, maxDecimals } from '../../../shared/validators/number-validators';
 import { notBlank } from '../../../shared/validators/not-blank';
@@ -21,7 +22,9 @@ const SKU_MAX = 30;
 const NAME_MAX = 150;
 const UNIT_MAX = 20;
 const MIN_THRESHOLD_MIN = 0;
+const MIN_THRESHOLD_MAX = QUANTITY_MAX;
 const PACK_SIZE_MIN = 1;
+const PACK_SIZE_MAX = QUANTITY_MAX;
 const PRICE_MIN = 0;
 const PRICE_DECIMALS = 2;
 
@@ -65,7 +68,9 @@ export class ProductFormDialog {
     NAME_MAX,
     UNIT_MAX,
     MIN_THRESHOLD_MIN,
+    MIN_THRESHOLD_MAX,
     PACK_SIZE_MIN,
+    PACK_SIZE_MAX,
     PRICE_MIN,
     PRICE_DECIMALS,
   };
@@ -95,11 +100,13 @@ export class ProductFormDialog {
       Validators.required,
       integer,
       Validators.min(MIN_THRESHOLD_MIN),
+      Validators.max(MIN_THRESHOLD_MAX),
     ]),
     packSize: this.formBuilder.control<number | null>(this.editedProduct?.packSize ?? 1, [
       Validators.required,
       integer,
       Validators.min(PACK_SIZE_MIN),
+      Validators.max(PACK_SIZE_MAX),
     ]),
     unitPrice: this.formBuilder.control<number | null>(this.editedProduct?.unitPrice ?? null, [
       Validators.required,

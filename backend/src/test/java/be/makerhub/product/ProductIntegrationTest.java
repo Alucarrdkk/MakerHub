@@ -149,6 +149,37 @@ class ProductIntegrationTest extends IntegrationTest {
     }
 
     @Test
+    void create_withThresholdOrPackSizeAboveLimit_returns400() throws Exception {
+        // Au-delà d'un million, ces valeurs feraient déborder le calcul de la quantité proposée
+        String bearer = bearerTokenFor(MAGASINIER, MAGASINIER_PASSWORD);
+        long supplierId = supplierIdByName(bearer, "Filaments Benelux");
+
+        mockMvc.perform(post("/api/products").header(HttpHeaders.AUTHORIZATION, bearer)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"sku": "BIG-001", "name": "Produit démesuré", "unit": "pièce",
+                                 "minThreshold": 1000001, "packSize": 1000001, "unitPrice": 1, "supplierId": %d}
+                                """.formatted(supplierId)))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.fieldErrors.minThreshold").value("Le seuil minimum ne peut pas dépasser 1 000 000"))
+                .andExpect(jsonPath("$.fieldErrors.packSize").value("Le conditionnement ne peut pas dépasser 1 000 000"));
+    }
+
+    @Test
+    void create_withThresholdAndPackSizeAtLimit_returns201() throws Exception {
+        String bearer = bearerTokenFor(MAGASINIER, MAGASINIER_PASSWORD);
+        long supplierId = supplierIdByName(bearer, "Filaments Benelux");
+
+        mockMvc.perform(post("/api/products").header(HttpHeaders.AUTHORIZATION, bearer)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"sku": "BIG-002", "name": "Produit à la limite", "unit": "pièce",
+                                 "minThreshold": 1000000, "packSize": 1000000, "unitPrice": 1, "supplierId": %d}
+                                """.formatted(supplierId)))
+                .andExpect(status().isCreated());
+    }
+
+    @Test
     void create_withExistingSku_returns409() throws Exception {
         String bearer = bearerTokenFor(MAGASINIER, MAGASINIER_PASSWORD);
         long supplierId = supplierIdByName(bearer, "Filaments Benelux");

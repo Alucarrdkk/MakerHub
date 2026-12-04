@@ -14,9 +14,4 @@ public record ProductMovementTotals(
         long totalOut,
         long inCount,
         long outCount) {
-
-    /** Nombre total de mouvements du produit sur la période (entrées et sorties). */
-    public long movementCount() {
-        return inCount + outCount;
-    }
 }

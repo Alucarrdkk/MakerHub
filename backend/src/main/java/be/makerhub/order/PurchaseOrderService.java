@@ -252,7 +252,10 @@ public class PurchaseOrderService {
         return toDetail(order);
     }
 
-    /** Supprime un brouillon et ses lignes ; un bon validé reste dans l'historique (il s'annule). */
+    /**
+     * Supprime un brouillon et ses lignes. Un bon validé reste dans l'historique : il ne peut qu'être annulé
+     * (cancel), action réservée au responsable.
+     */
     @Transactional
     public void delete(Long id) {
         PurchaseOrder order = getOrderForUpdate(id);
@@ -262,7 +265,8 @@ public class PurchaseOrderService {
 
     /**
      * Crée et enregistre un brouillon vide, numéroté BC-AAAA-NNNN (année en cours, numéro de la séquence).
-     * Utilisé par la création manuelle et par les propositions automatiques (et plus tard par l'assistant IA).
+     * Utilisé par la création manuelle et par les propositions automatiques (OrderProposalService), y compris
+     * celles que l'assistant IA déclenche pour un fournisseur (generateProposalsForSupplier).
      * L'auteur est reçu déjà chargé : une génération qui crée plusieurs brouillons ne le relit qu'une fois.
      */
     @Transactional

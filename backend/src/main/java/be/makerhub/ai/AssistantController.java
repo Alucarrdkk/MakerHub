@@ -22,7 +22,8 @@ import be.makerhub.ai.dto.AssistantStatusResponse;
         Questions en langage naturel sur le stock, les prévisions et les bons de commande. Le modèle (Claude ou \
         Gemini, selon AI_PROVIDER) n'accède aux données que par des outils qui appellent les services de MakerHub \
         (jamais de SQL). Sa seule écriture possible : préparer un bon en BROUILLON pour un fournisseur, avec les \
-        quantités calculées par MakerHub ; il ne valide, n'annule ni ne réceptionne rien. Le serveur ne garde \
+        quantités calculées par MakerHub ; il ne soumet, n'approuve, ne refuse, ne valide, n'annule, ne supprime \
+        ni ne réceptionne aucun bon. Le serveur ne garde \
         aucune conversation : le client renvoie les derniers échanges à chaque question.""")
 @RestController
 @RequestMapping("/api/assistant")
