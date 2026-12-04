@@ -60,8 +60,9 @@ Les droits sont vérifiés par le serveur, pas seulement masqués dans l'interfa
 | `frontend/` | Interface — Angular, Angular Material |
 | `docs/` | Documentation : architecture, règles de calcul, parcours de démonstration |
 
-Toute la documentation (architecture, modèle de données, règles de calcul, parcours de démonstration,
-questions de défense) est indexée dans **[docs/README.md](docs/README.md)**.
+Pour une vue d'ensemble rapide : **[docs/MakerHub-documentation.pdf](docs/MakerHub-documentation.pdf)**
+(13 pages illustrées). Toute la documentation détaillée (architecture, modèle de données, règles de calcul,
+parcours de démonstration, questions de défense) est indexée dans **[docs/README.md](docs/README.md)**.
 
 ## Développer sans tout reconstruire
 

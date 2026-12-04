@@ -3,6 +3,9 @@
 Point d'entrée de la documentation. Chaque document répond à une question précise : choisissez selon
 ce que vous cherchez.
 
+> **Version courte à lire en premier** : [MakerHub-documentation.pdf](MakerHub-documentation.pdf) (13 pages) —
+> le projet, les rôles, l'architecture, les calculs, l'IA, la sécurité, les tests et le lancement, en résumé illustré.
+
 ## Je veux lancer l'application
 
 | Document | Contenu |
