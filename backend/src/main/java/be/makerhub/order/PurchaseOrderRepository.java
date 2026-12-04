@@ -48,22 +48,53 @@ public interface PurchaseOrderRepository extends JpaRepository<PurchaseOrder, Lo
             """)
     Page<PurchaseOrder> search(PurchaseOrderStatus status, String pattern, Pageable pageable);
 
-    /** Un bon avec tout son détail : fournisseur, auteur, lignes et produits des lignes. */
-    @EntityGraph(attributePaths = {"supplier", "createdBy", "lines", "lines.product"})
+    /**
+     * Un bon avec tout son détail : fournisseur, auteurs (création, soumission, validation, refus), lignes
+     * et produits des lignes.
+     */
+    @EntityGraph(attributePaths = {"supplier", "createdBy", "submittedBy", "validatedBy", "rejectedBy",
+            "lines", "lines.product"})
     @Query("select o from PurchaseOrder o where o.id = :id")
     Optional<PurchaseOrder> findDetailById(Long id);
 
     /**
-     * Brouillons, du plus récent au plus ancien, avec leurs lignes : les propositions automatiques
-     * y cherchent le brouillon à compléter de chaque fournisseur et les produits déjà prévus.
+     * Bons des statuts donnés, du plus récent au plus ancien, avec leurs lignes. Les propositions automatiques
+     * lisent ainsi les bons en préparation (PurchaseOrderStatus.IN_PREPARATION) : les produits déjà prévus,
+     * et le brouillon à compléter de chaque fournisseur.
      */
     @EntityGraph(attributePaths = {"supplier", "lines"})
     @Query("""
             select o from PurchaseOrder o
-            where o.status = be.makerhub.order.PurchaseOrderStatus.DRAFT
+            where o.status in :statuses
             order by o.createdAt desc, o.id desc
             """)
-    List<PurchaseOrder> findDraftsNewestFirst();
+    List<PurchaseOrder> findByStatusesNewestFirst(Collection<PurchaseOrderStatus> statuses);
+
+    /**
+     * VERROUILLE (SELECT … FOR UPDATE) les bons des statuts donnés jusqu'à la fin de la transaction, et les
+     * charge avec leur statut réel. Utilisé par la génération des propositions, AVANT toute autre lecture de ces
+     * bons : un brouillon validé ou soumis par un autre poste pendant la génération est donc soit déjà vu avec
+     * son nouveau statut, soit bloqué jusqu'à la fin de la génération (comme getOrderForUpdate pour un seul bon).
+     * PostgreSQL réévalue le filtre de statut après l'attente : un bon qui vient de changer de statut est exclu.
+     * Tri par id : les verrous sont toujours pris dans le même ordre. Sans @EntityGraph : PostgreSQL refuse de
+     * verrouiller les tables jointes en LEFT JOIN ; les lignes sont chargées ensuite par findByIdsNewestFirst.
+     */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select o from PurchaseOrder o where o.status in :statuses order by o.id")
+    List<PurchaseOrder> lockByStatuses(Collection<PurchaseOrderStatus> statuses);
+
+    /** Bons désignés, du plus récent au plus ancien, avec leur fournisseur et leurs lignes. */
+    @EntityGraph(attributePaths = {"supplier", "lines"})
+    @Query("""
+            select o from PurchaseOrder o
+            where o.id in :ids
+            order by o.createdAt desc, o.id desc
+            """)
+    List<PurchaseOrder> findByIdsNewestFirst(Collection<Long> ids);
+
+    /** Bons d'un fournisseur dans les statuts donnés, du plus récent au plus ancien (création manuelle d'un bon). */
+    List<PurchaseOrder> findBySupplierIdAndStatusInOrderByCreatedAtDescIdDesc(Long supplierId,
+                                                                             Collection<PurchaseOrderStatus> statuses);
 
     /**
      * Bons dont la livraison est attendue (statuts donnés par l'appelant : PurchaseOrderStatus.AWAITING_DELIVERY),

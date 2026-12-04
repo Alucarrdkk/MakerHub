@@ -13,6 +13,8 @@
 } @else if (loadError(); as message) {
   <app-error-state class="card" [message]="message" (retry)="loadOrder()" />
 } @else if (order(); as order) {
+  <!-- Boutons permis pour ce statut et ce rôle (availableActions, miroir des règles du serveur). -->
+  @let can = actions()!;
   <app-page-header [heading]="'Bon ' + order.reference" [subtitle]="order.supplierName">
     <span pageHeaderBadges class="badge-group">
       <span [class]="'badge ' + statusBadgeClass(order)">{{ statusLabel(order) }}</span>
@@ -22,7 +24,7 @@
     </span>
 
     <!-- Actions destructrices en rouge, à gauche ; l'action principale du statut en bouton plein, à droite. -->
-    @if (isDraft()) {
+    @if (can.delete) {
       <button
         mat-stroked-button
         type="button"
@@ -33,6 +35,8 @@
         <mat-icon>delete</mat-icon>
         Supprimer le brouillon
       </button>
+    }
+    @if (can.validate) {
       <button
         mat-flat-button
         type="button"
@@ -43,7 +47,37 @@
         Valider le bon
       </button>
     }
-    @if (canCancel()) {
+    @if (can.submit) {
+      <button mat-flat-button type="button" [disabled]="busy()" (click)="confirmSubmit(order)">
+        <mat-icon>send</mat-icon>
+        Soumettre à approbation
+      </button>
+    }
+    @if (can.withdraw) {
+      <button mat-stroked-button type="button" [disabled]="busy()" (click)="confirmWithdraw(order)">
+        <mat-icon>undo</mat-icon>
+        Retirer la demande
+      </button>
+    }
+    @if (can.reject) {
+      <button
+        mat-stroked-button
+        type="button"
+        class="danger-button"
+        [disabled]="busy()"
+        (click)="openReject(order)"
+      >
+        <mat-icon>thumb_down</mat-icon>
+        Refuser
+      </button>
+    }
+    @if (can.approve) {
+      <button mat-flat-button type="button" [disabled]="busy()" (click)="confirmApprove(order)">
+        <mat-icon>task_alt</mat-icon>
+        Approuver
+      </button>
+    }
+    @if (can.cancel) {
       <button
         mat-stroked-button
         type="button"
@@ -55,16 +89,16 @@
         Annuler le bon
       </button>
     }
-    @if (canClose()) {
+    @if (can.close) {
       <button mat-stroked-button type="button" [disabled]="busy()" (click)="confirmClose(order)">
         <mat-icon>done_all</mat-icon>
         Solder le bon
       </button>
     }
-    @if (canExportPdf()) {
+    @if (can.exportPdf) {
       <!-- Bouton plein seulement s'il est l'action principale : sinon, c'est la réception. -->
       <button
-        [matButton]="canReceive() ? 'outlined' : 'filled'"
+        [matButton]="can.receive ? 'outlined' : 'filled'"
         type="button"
         [disabled]="busy()"
         (click)="exportPdf(order)"
@@ -73,13 +107,64 @@
         Exporter en PDF
       </button>
     }
-    @if (canReceive()) {
+    @if (can.receive) {
       <button mat-flat-button type="button" [disabled]="busy()" (click)="openReception(order)">
         <mat-icon>move_to_inbox</mat-icon>
         Réceptionner la livraison
       </button>
     }
   </app-page-header>
+
+  <!-- Bandeaux du circuit d'approbation : où en est le bon et ce qu'il reste à faire. -->
+  <!-- Refus affiché seulement s'il est la dernière décision (pas après une nouvelle soumission retirée). -->
+  @if (showRejection()) {
+    <div class="notice notice--warning" role="status">
+      <mat-icon aria-hidden="true">assignment_return</mat-icon>
+      <p>
+        Refusé par {{ order.rejectedByName ?? 'un utilisateur' }} le
+        {{ order.rejectedAt | date: "dd/MM/yyyy 'à' HH:mm" }} : « {{ order.rejectionReason }} » —
+        @if (isResponsable()) {
+          le bon est revenu en brouillon pour être corrigé par le magasinier.
+        } @else {
+          corrigez le bon puis validez-le ou soumettez-le de nouveau.
+        }
+      </p>
+    </div>
+  }
+  @if (can.submit) {
+    <div class="notice notice--info" role="status">
+      <mat-icon aria-hidden="true">info</mat-icon>
+      <p>
+        Au-delà de {{ order.approvalThreshold | currency }}, un responsable doit approuver ce bon :
+        soumettez-le à son approbation.
+      </p>
+    </div>
+  }
+  @if (order.status === 'PENDING_APPROVAL') {
+    <div class="notice notice--info" role="status">
+      <mat-icon aria-hidden="true">hourglass_top</mat-icon>
+      <div>
+        @if (isResponsable()) {
+          <p>
+            Soumis par {{ order.submittedByName ?? 'un utilisateur' }} le
+            {{ order.submittedAt | date: "dd/MM/yyyy 'à' HH:mm" }} pour
+            {{ order.totalAmount | currency }} (seuil : {{ order.approvalThreshold | currency }}).
+          </p>
+        } @else {
+          <p>
+            Soumis le {{ order.submittedAt | date: "dd/MM/yyyy 'à' HH:mm" }} : en attente de
+            l'approbation d'un responsable. Le bon n'est plus modifiable ; retirez la demande pour le
+            corriger.
+          </p>
+        }
+        <!-- Sur un bon soumis, tout refus est antérieur à la soumission en cours : c'est le contexte
+             de la nouvelle demande (ce qui avait été reproché à la version précédente). -->
+        @if (order.rejectionReason) {
+          <p>Refus précédent : « {{ order.rejectionReason }} »</p>
+        }
+      </div>
+    </div>
+  }
 
   <dl class="card info-grid">
     <div>
@@ -102,10 +187,14 @@
       </dd>
     </div>
     <div>
-      <dt>Validé le</dt>
+      <dt>Validé</dt>
       <dd>
         @if (order.validatedAt; as validatedAt) {
-          {{ validatedAt | date: "dd/MM/yyyy 'à' HH:mm" }}
+          le {{ validatedAt | date: "dd/MM/yyyy 'à' HH:mm" }}
+          <!-- Auteur inconnu pour les bons validés avant le circuit d'approbation : ligne omise. -->
+          @if (order.validatedByName; as validatedBy) {
+            <div class="detail">par {{ validatedBy }}</div>
+          }
         } @else {
           <span class="muted">Pas encore validé</span>
         }
@@ -139,7 +228,7 @@
       <h2 id="lines-title" class="card-title">
         Lignes <span class="line-count">{{ order.lines.length }}</span>
       </h2>
-      @if (isDraft()) {
+      @if (can.edit) {
         <button mat-stroked-button type="button" [disabled]="busy()" (click)="openAddLine(order)">
           <mat-icon>add</mat-icon>
           Ajouter une ligne
@@ -334,7 +423,7 @@
         <tr mat-footer-row *matFooterRowDef="columns()"></tr>
         <tr class="mat-mdc-row no-data-row" *matNoDataRow>
           <td class="mat-mdc-cell empty-row" [attr.colspan]="columns().length">
-            @if (isDraft()) {
+            @if (can.edit) {
               <app-empty-state
                 icon="playlist_add"
                 message="Ce brouillon est vide. Ajoutez au moins une ligne pour pouvoir le valider."

@@ -240,7 +240,9 @@ class ReceptionIntegrationTest extends IntegrationTest {
         String bearer = bearerTokenFor(MAGASINIER, MAGASINIER_PASSWORD);
         String order = createValidatedOrder(bearer);
         long orderId = idOf(order);
-        mockMvc.perform(post("/api/purchase-orders/%d/cancel".formatted(orderId)).header(HttpHeaders.AUTHORIZATION, bearer))
+        // Annulation réservée au responsable
+        mockMvc.perform(post("/api/purchase-orders/%d/cancel".formatted(orderId))
+                        .header(HttpHeaders.AUTHORIZATION, bearerTokenFor(RESPONSABLE, RESPONSABLE_PASSWORD)))
                 .andExpect(status().isOk());
 
         receive(bearer, orderId, receptionJson(lineIdOf(order, MDF), 1))

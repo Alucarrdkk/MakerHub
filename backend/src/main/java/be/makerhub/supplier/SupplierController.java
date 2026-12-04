@@ -20,9 +20,11 @@ import be.makerhub.supplier.dto.SupplierRequest;
 import be.makerhub.supplier.dto.SupplierResponse;
 
 /**
- * Gestion des fournisseurs, accessible à tout utilisateur connecté (magasinier et responsable).
+ * Fournisseurs : lecture pour tout utilisateur connecté, écriture (création, modification, suppression)
+ * réservée au responsable, voir SecurityConfig. Changer la liste des fournisseurs engage l'atelier.
  */
-@Tag(name = "Fournisseurs", description = "Consultation et gestion des fournisseurs")
+@Tag(name = "Fournisseurs", description = "Consultation des fournisseurs (tous les utilisateurs) et gestion "
+        + "(création, modification, suppression : responsable uniquement, 403 pour un magasinier)")
 @RestController
 @RequestMapping("/api/suppliers")
 public class SupplierController {

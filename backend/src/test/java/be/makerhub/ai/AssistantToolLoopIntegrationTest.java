@@ -23,6 +23,7 @@ import tools.jackson.databind.json.JsonMapper;
 import be.makerhub.ai.tool.AssistantTools;
 import be.makerhub.order.PurchaseOrderService;
 import be.makerhub.order.dto.PurchaseOrderSummary;
+import be.makerhub.user.Role;
 
 /**
  * Une conversation où le modèle scripté appelle les 9 outils, par la vraie boucle de Spring AI, sur les données
@@ -129,7 +130,7 @@ class AssistantToolLoopIntegrationTest extends AiIntegrationTest {
     }
 
     private Map<String, String> expectedReadResults(Scenario scenario) {
-        ToolContext context = new ToolContext(Map.of(AssistantTurn.CONTEXT_KEY, new AssistantTurn(MAGASINIER)));
+        ToolContext context = new ToolContext(Map.of(AssistantTurn.CONTEXT_KEY, new AssistantTurn(MAGASINIER, Role.MAGASINIER)));
         Map<String, Object> results = new LinkedHashMap<>();
         results.put("getStockOverview", tools.getStockOverview(context));
         results.put("findProducts", tools.findProducts("PLA", context));

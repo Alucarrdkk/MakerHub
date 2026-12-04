@@ -1,0 +1,36 @@
+<form [formGroup]="form" (ngSubmit)="save()" novalidate>
+  <h2 mat-dialog-title>Refuser le bon {{ order.reference }}</h2>
+
+  <mat-dialog-content class="form-column">
+    @if (saveError(); as message) {
+      <div class="error-banner" role="alert">
+        <mat-icon aria-hidden="true">error_outline</mat-icon>
+        <span>{{ message }}</span>
+      </div>
+    }
+
+    <p class="muted">
+      Le bon redeviendra un brouillon. Le magasinier verra votre motif sur le bon pour le corriger.
+    </p>
+
+    <mat-form-field>
+      <mat-label>Motif du refus (visible par le magasinier)</mat-label>
+      <textarea matInput rows="4" formControlName="reason" [maxlength]="maxLength"></textarea>
+      <mat-hint align="end">{{ reasonLength() }} / {{ maxLength }}</mat-hint>
+      <mat-error>
+        @if (form.controls.reason.hasError('maxlength')) {
+          Le motif ne peut pas dépasser {{ maxLength }} caractères.
+        } @else {
+          Le motif du refus est obligatoire.
+        }
+      </mat-error>
+    </mat-form-field>
+  </mat-dialog-content>
+
+  <mat-dialog-actions align="end">
+    <button mat-button type="button" mat-dialog-close [disabled]="saving()">Annuler</button>
+    <button mat-flat-button type="submit" class="danger-button" [disabled]="saving()">
+      {{ saving() ? 'Refus…' : 'Refuser le bon' }}
+    </button>
+  </mat-dialog-actions>
+</form>

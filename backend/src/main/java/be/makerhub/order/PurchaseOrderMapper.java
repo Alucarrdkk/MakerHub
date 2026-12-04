@@ -1,5 +1,6 @@
 package be.makerhub.order;
 
+import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.util.List;
@@ -13,7 +14,7 @@ import be.makerhub.user.User;
 /**
  * Conversion entité → DTO, écrite à la main pour rester simple à lire.
  * Le résumé lit le fournisseur (et les lignes, sauf si leurs totaux sont fournis) ; le détail lit aussi
- * l'auteur et les produits des lignes :
+ * les auteurs (création, soumission, validation, refus) et les produits des lignes :
  * ils doivent être chargés avec le bon (@EntityGraph) ou lus dans une transaction.
  * « Aujourd'hui » est fourni par l'appelant (horloge de l'application) pour calculer le retard.
  */
@@ -43,11 +44,15 @@ public final class PurchaseOrderMapper {
                 order.getExpectedDeliveryDate(),
                 order.isLate(today),
                 Math.toIntExact(totals.lineCount()),
-                totals.totalAmount().setScale(2, RoundingMode.HALF_UP));
+                totals.totalAmount().setScale(2, RoundingMode.HALF_UP),
+                order.getSubmittedAt());
     }
 
-    public static PurchaseOrderDetail toDetail(PurchaseOrder order, LocalDate today) {
-        User author = order.getCreatedBy();
+    /**
+     * Détail complet. Le seuil d'approbation est fourni par l'appelant (PurchaseOrderService, qui le lit dans la
+     * configuration) : l'écran affiche le seuil et sait si le bon doit être approuvé sans connaître la règle.
+     */
+    public static PurchaseOrderDetail toDetail(PurchaseOrder order, LocalDate today, BigDecimal approvalThreshold) {
         List<PurchaseOrderLineResponse> lines = order.getLines().stream()
                 .sorted(PurchaseOrderLine.BY_PRODUCT_NAME)
                 .map(PurchaseOrderMapper::toLineResponse)
@@ -64,10 +69,23 @@ public final class PurchaseOrderMapper {
                 order.isLate(today),
                 lines.size(),
                 order.getTotalAmount(),
-                author == null ? null : author.getFullName(),
+                order.getSubmittedAt(),
+                fullNameOf(order.getCreatedBy()),
                 order.getSupplier().getEmail(),
                 order.getSupplier().getLeadTimeDays(),
+                fullNameOf(order.getSubmittedBy()),
+                fullNameOf(order.getValidatedBy()),
+                order.getRejectedAt(),
+                fullNameOf(order.getRejectedBy()),
+                order.getRejectionReason(),
+                order.requiresApproval(approvalThreshold),
+                approvalThreshold,
                 lines);
+    }
+
+    /** Nom affiché d'un auteur ; null si l'action n'a pas eu lieu ou si le compte a été supprimé. */
+    private static String fullNameOf(User user) {
+        return user == null ? null : user.getFullName();
     }
 
     private static PurchaseOrderLineResponse toLineResponse(PurchaseOrderLine line) {

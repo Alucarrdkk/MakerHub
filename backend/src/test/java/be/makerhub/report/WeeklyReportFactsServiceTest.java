@@ -264,7 +264,7 @@ class WeeklyReportFactsServiceTest {
                                               String amount) {
         return new PurchaseOrderSummary((long) id, "BC-2026-%04d".formatted(id), 3L, "Visserie Express", status,
                 Instant.parse("2026-11-20T09:00:00Z"), Instant.parse("2026-11-24T09:00:00Z"), expected, late, 1,
-                new BigDecimal(amount));
+                new BigDecimal(amount), null);
     }
 
     private static ForecastResponse forecast(int id, ForecastStatus status, int stock, LocalDate stockoutDate,

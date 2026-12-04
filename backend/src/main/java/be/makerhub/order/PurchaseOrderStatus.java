@@ -3,10 +3,13 @@ package be.makerhub.order;
 import java.util.Set;
 
 /**
- * Étapes de la vie d'un bon de commande (mêmes valeurs que le CHECK des migrations V4 et V5).
+ * Étapes de la vie d'un bon de commande (mêmes valeurs que le CHECK des migrations V4, V5 et V8).
  *
  * Transitions autorisées, contrôlées par PurchaseOrder :
- * DRAFT → VALIDATED → (PARTIALLY_RECEIVED →) RECEIVED par les réceptions,
+ * DRAFT → VALIDATED (validation directe : total ≤ seuil d'approbation, ou validation par un responsable),
+ * DRAFT → PENDING_APPROVAL (soumission : total > seuil) → VALIDATED (approbation)
+ *                                                       → DRAFT (refus avec motif, ou retrait de la demande),
+ * VALIDATED → (PARTIALLY_RECEIVED →) RECEIVED par les réceptions,
  * VALIDATED → CANCELLED tant que rien n'a été reçu,
  * PARTIALLY_RECEIVED → CLOSED quand le reste ne sera jamais livré.
  */
@@ -14,6 +17,12 @@ public enum PurchaseOrderStatus {
 
     /** Brouillon : seul état où le bon peut être modifié ou supprimé. */
     DRAFT("brouillon"),
+
+    /**
+     * Soumis à l'approbation d'un responsable (montant au-delà du seuil). Plus modifiable : pour le corriger,
+     * le magasinier retire sa demande. Pas encore envoyé au fournisseur : ni attendu, ni exportable.
+     */
+    PENDING_APPROVAL("à approuver"),
 
     /** Validé et envoyé au fournisseur : on attend la livraison. */
     VALIDATED("validé"),
@@ -44,6 +53,13 @@ public enum PurchaseOrderStatus {
      * Un bon soldé reste exportable : c'est un document de l'historique des achats.
      */
     public static final Set<PurchaseOrderStatus> EXPORTABLE = Set.of(VALIDATED, PARTIALLY_RECEIVED, RECEIVED, CLOSED);
+
+    /**
+     * Bons « en préparation », pas encore envoyés au fournisseur : leurs produits sont déjà prévus.
+     * Les propositions automatiques ignorent ces produits (sinon un produit d'un bon à approuver serait
+     * proposé une seconde fois) ; seul un DRAFT est complété, un bon à approuver n'étant plus modifiable.
+     */
+    public static final Set<PurchaseOrderStatus> IN_PREPARATION = Set.of(DRAFT, PENDING_APPROVAL);
 
     // Libellé français, utilisé dans les messages d'erreur
     private final String label;

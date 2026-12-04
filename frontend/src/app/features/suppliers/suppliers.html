@@ -1,11 +1,10 @@
-<app-page-header
-  heading="Fournisseurs"
-  subtitle="Coordonnées et délais de livraison, utilisés par les prévisions."
->
-  <button mat-flat-button type="button" (click)="openCreate()">
-    <mat-icon>add</mat-icon>
-    Nouveau fournisseur
-  </button>
+<app-page-header heading="Fournisseurs" [subtitle]="subtitle()">
+  @if (canManage()) {
+    <button mat-flat-button type="button" (click)="openCreate()">
+      <mat-icon>add</mat-icon>
+      Nouveau fournisseur
+    </button>
+  }
 </app-page-header>
 
 <div class="table-card">
@@ -84,18 +83,23 @@
         </td>
       </ng-container>
 
-      <tr mat-header-row *matHeaderRowDef="columns"></tr>
-      <tr mat-row *matRowDef="let row; columns: columns"></tr>
+      <tr mat-header-row *matHeaderRowDef="columns()"></tr>
+      <tr mat-row *matRowDef="let row; columns: columns()"></tr>
       <tr class="mat-mdc-row no-data-row" *matNoDataRow>
-        <td class="mat-mdc-cell empty-row" [attr.colspan]="columns.length">
+        <td class="mat-mdc-cell empty-row" [attr.colspan]="columns().length">
           @if (loading()) {
             <app-loading-state label="Chargement des fournisseurs…" />
           } @else if (loadError(); as message) {
             <app-error-state [message]="message" (retry)="loadSuppliers()" />
-          } @else {
+          } @else if (canManage()) {
             <app-empty-state
               icon="local_shipping"
               message="Aucun fournisseur pour le moment. Ajoutez-en un avec « Nouveau fournisseur »."
+            />
+          } @else {
+            <app-empty-state
+              icon="local_shipping"
+              message="Aucun fournisseur pour le moment. Un responsable peut en ajouter."
             />
           }
         </td>

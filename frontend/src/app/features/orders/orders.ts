@@ -11,7 +11,7 @@ import { MatInputModule } from '@angular/material/input';
 import { MatPaginatorModule, PageEvent } from '@angular/material/paginator';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { MatTableModule } from '@angular/material/table';
-import { Router, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { catchError, debounceTime, filter, map, of, switchMap, tap } from 'rxjs';
 
 import { PageHeader } from '../../shared/components/page-header/page-header';
@@ -21,6 +21,7 @@ import { emptyPage } from '../../shared/models/page';
 import {
   PURCHASE_ORDER_STATUS_BADGES,
   PURCHASE_ORDER_STATUS_LABELS,
+  parseStatusParam,
   proposalResultMessage,
   PurchaseOrderFilter,
   PurchaseOrderStatus,
@@ -42,6 +43,7 @@ type StatusFilter = PurchaseOrderStatus | 'ALL';
 const STATUS_FILTERS: { value: StatusFilter; label: string }[] = [
   { value: 'ALL', label: 'Tous' },
   { value: 'DRAFT', label: 'Brouillons' },
+  { value: 'PENDING_APPROVAL', label: 'À approuver' },
   { value: 'VALIDATED', label: 'Validés' },
   { value: 'PARTIALLY_RECEIVED', label: 'Reçus partiellement' },
   { value: 'RECEIVED', label: 'Reçus' },
@@ -53,7 +55,9 @@ const STATUS_FILTERS: { value: StatusFilter; label: string }[] = [
  * Page « Bons de commande » (deux rôles) : liste paginée par le serveur, filtrable par statut et
  * par recherche (référence ou fournisseur), génération automatique des propositions à partir des
  * prévisions, et création d'un bon à la main.
- * Le travail sur un bon (lignes, validation, réception, PDF) se fait sur sa page de détail.
+ * Le filtre de statut peut venir de l'URL (?status=PENDING_APPROVAL) : le compteur « Bons à approuver »
+ * du tableau de bord ouvre ainsi directement la liste filtrée.
+ * Le travail sur un bon (lignes, validation, approbation, réception, PDF) se fait sur sa page de détail.
  */
 @Component({
   selector: 'app-orders',
@@ -84,6 +88,7 @@ export class Orders {
   private readonly dialog = inject(MatDialog);
   private readonly toast = inject(ToastService);
   private readonly router = inject(Router);
+  private readonly route = inject(ActivatedRoute);
 
   /** Ordre des colonnes affichées par mat-table. */
   readonly columns = [
@@ -100,9 +105,13 @@ export class Orders {
 
   readonly searchControl = new FormControl('', { nonNullable: true });
 
-  /** Critères de la requête en cours : tout changement relance le chargement (voir le constructeur). */
+  /**
+   * Critères de la requête en cours : tout changement relance le chargement (voir le constructeur).
+   * Le statut de départ vient de l'URL (une valeur inconnue est ignorée) ; ensuite, URL et filtre
+   * restent synchronisés (voir watchStatusInUrl).
+   */
   readonly query = signal<PurchaseOrderFilter>({
-    status: null,
+    status: parseStatusParam(this.route.snapshot.queryParamMap.get('status')),
     search: '',
     page: 0,
     size: DEFAULT_PAGE_SIZE,
@@ -120,6 +129,7 @@ export class Orders {
 
   constructor() {
     this.watchSearch();
+    this.watchStatusInUrl();
 
     // switchMap annule la requête précédente encore en cours : une réponse lente
     // à d'anciens critères ne peut donc pas écraser le résultat des plus récents.
@@ -150,7 +160,7 @@ export class Orders {
   }
 
   filterByStatus(status: StatusFilter): void {
-    this.applyFilter({ status: status === 'ALL' ? null : status });
+    this.applyStatus(status === 'ALL' ? null : status);
   }
 
   clearSearch(): void {
@@ -185,7 +195,8 @@ export class Orders {
         // Dans les deux cas, retour à la première page, où apparaissent les bons les plus récents.
         if (result.createdLineCount > 0) {
           this.searchControl.setValue('', { emitEvent: false });
-          this.applyFilter({ status: 'DRAFT', search: '' });
+          this.applyFilter({ search: '' });
+          this.applyStatus('DRAFT');
         } else {
           this.applyFilter({});
         }
@@ -218,6 +229,36 @@ export class Orders {
         takeUntilDestroyed(),
       )
       .subscribe((search) => this.applyFilter({ search }));
+  }
+
+  /**
+   * Suit les changements de ?status= dans l'URL : lien du tableau de bord, menu « Bons de commande »
+   * (URL sans filtre), boutons Précédent / Suivant. Le filtre n'est appliqué que s'il diffère de celui
+   * en cours : pas de seconde requête au démarrage (le statut initial vient déjà de l'URL), et pas de
+   * boucle quand c'est la page elle-même qui vient de mettre l'URL à jour (applyStatus).
+   */
+  private watchStatusInUrl(): void {
+    this.route.queryParamMap
+      .pipe(
+        map((params) => parseStatusParam(params.get('status'))),
+        filter((status) => status !== this.query().status),
+        takeUntilDestroyed(),
+      )
+      .subscribe((status) => this.applyFilter({ status }));
+  }
+
+  /**
+   * Applique un statut choisi dans la page, puis le reporte dans l'URL (lien partageable, rechargement).
+   * replaceUrl : changer de filtre n'ajoute pas une entrée à l'historique du navigateur.
+   */
+  private applyStatus(status: PurchaseOrderStatus | null): void {
+    this.applyFilter({ status });
+    this.router.navigate([], {
+      relativeTo: this.route,
+      queryParams: { status },
+      queryParamsHandling: 'merge',
+      replaceUrl: true,
+    });
   }
 
   /** Changer un filtre revient à la première page : l'ancienne page n'existe peut-être plus. */

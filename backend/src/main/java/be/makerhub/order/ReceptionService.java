@@ -1,7 +1,5 @@
 package be.makerhub.order;
 
-import java.time.Clock;
-import java.time.LocalDate;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -30,13 +28,10 @@ public class ReceptionService {
 
     private final PurchaseOrderService purchaseOrderService;
     private final StockMovementService stockMovementService;
-    private final Clock clock;
 
-    public ReceptionService(PurchaseOrderService purchaseOrderService, StockMovementService stockMovementService,
-                            Clock clock) {
+    public ReceptionService(PurchaseOrderService purchaseOrderService, StockMovementService stockMovementService) {
         this.purchaseOrderService = purchaseOrderService;
         this.stockMovementService = stockMovementService;
-        this.clock = clock;
     }
 
     /**
@@ -57,7 +52,7 @@ public class ReceptionService {
         order.receive(quantitiesByLineId);
 
         recordStockEntries(order, quantitiesByLineId, username);
-        return toDetail(order);
+        return purchaseOrderService.toDetail(order);
     }
 
     /**
@@ -79,7 +74,7 @@ public class ReceptionService {
     public PurchaseOrderDetail close(Long orderId) {
         PurchaseOrder order = purchaseOrderService.getOrderForUpdate(orderId);
         order.close();
-        return toDetail(order);
+        return purchaseOrderService.toDetail(order);
     }
 
     /**
@@ -96,9 +91,5 @@ public class ReceptionService {
             }
         }
         return quantitiesByLineId;
-    }
-
-    private PurchaseOrderDetail toDetail(PurchaseOrder order) {
-        return PurchaseOrderMapper.toDetail(order, LocalDate.now(clock));
     }
 }

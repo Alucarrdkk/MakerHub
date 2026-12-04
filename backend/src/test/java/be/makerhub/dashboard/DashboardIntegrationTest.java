@@ -13,12 +13,14 @@ import java.util.Map;
 import com.jayway.jsonpath.JsonPath;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
 
 import be.makerhub.IntegrationTest;
 
 /**
  * Tableau de bord sur les données de démonstration : ses chiffres doivent être exactement ceux des pages
- * Prévisions, Bons de commande et Notifications (il ne fait qu'assembler leurs données).
+ * Prévisions, Bons de commande et Notifications (il ne fait qu'assembler leurs données), y compris le compteur
+ * des bons à approuver et les notifications non lues visibles par chaque rôle.
  */
 class DashboardIntegrationTest extends IntegrationTest {
 
@@ -51,6 +53,8 @@ class DashboardIntegrationTest extends IntegrationTest {
 
         // Compteurs des bons de commande
         assertThat(counter(dashboard, "draftOrders")).isEqualTo(drafts.size());
+        assertThat(counter(dashboard, "pendingApprovalOrders"))
+                .isEqualTo(ordersWithStatus(bearer, "PENDING_APPROVAL").size());
         assertThat(counter(dashboard, "ordersAwaitingDelivery")).isEqualTo(awaiting.size());
         long lateCount = awaiting.stream().filter(order -> Boolean.TRUE.equals(order.get("late"))).count();
         assertThat(counter(dashboard, "lateDeliveries")).isEqualTo(lateCount).isGreaterThanOrEqualTo(1);
@@ -81,6 +85,64 @@ class DashboardIntegrationTest extends IntegrationTest {
                 .allMatch(order -> Boolean.TRUE.equals(order.get("late")));
         assertThat(late).extracting(order -> (String) order.get("expectedDeliveryDate"))
                 .isSortedAccordingTo(Comparator.naturalOrder());
+    }
+
+    // ---------- Circuit d'approbation ----------
+
+    /** Même compteur de bons à approuver pour les deux rôles, égal au filtre de la liste ; il suit une soumission. */
+    @Test
+    void pendingApprovalOrders_isTheSameForBothRolesAndFollowsASubmission() throws Exception {
+        String storekeeper = bearerTokenFor(MAGASINIER, MAGASINIER_PASSWORD);
+        String responsible = bearerTokenFor(RESPONSABLE, RESPONSABLE_PASSWORD);
+        long before = counter(getJson(storekeeper, "/api/dashboard"), "pendingApprovalOrders");
+        assertThat(before).as("seed : un bon à approuver").isPositive()
+                .isEqualTo(ordersWithStatus(storekeeper, "PENDING_APPROVAL").size());
+        assertThat(counter(getJson(responsible, "/api/dashboard"), "pendingApprovalOrders")).isEqualTo(before);
+
+        submitOrderOf705Euros(storekeeper);
+
+        assertThat(counter(getJson(storekeeper, "/api/dashboard"), "pendingApprovalOrders")).isEqualTo(before + 1);
+        assertThat(counter(getJson(responsible, "/api/dashboard"), "pendingApprovalOrders")).isEqualTo(before + 1);
+    }
+
+    /** Une demande d'approbation en attente n'est comptée que chez le responsable : les compteurs diffèrent. */
+    @Test
+    void unreadNotifications_differByRoleWhileARequestIsPending() throws Exception {
+        String storekeeper = bearerTokenFor(MAGASINIER, MAGASINIER_PASSWORD);
+        String responsible = bearerTokenFor(RESPONSABLE, RESPONSABLE_PASSWORD);
+        List<Map<String, Object>> responsibleUnread = JsonPath.read(
+                getJson(responsible, "/api/notifications?unreadOnly=true&size=100"), "$.content");
+        long pendingRequests = responsibleUnread.stream()
+                .filter(notification -> "APPROVAL_REQUESTED".equals(notification.get("type"))).count();
+        assertThat(pendingRequests).as("seed : une demande non lue").isPositive();
+
+        long storekeeperUnread = counter(getJson(storekeeper, "/api/dashboard"), "unreadNotifications");
+        long responsibleUnreadCount = counter(getJson(responsible, "/api/dashboard"), "unreadNotifications");
+
+        assertThat(responsibleUnreadCount).isEqualTo(storekeeperUnread + pendingRequests);
+        // Chaque tableau de bord donne le même chiffre que la cloche de son rôle
+        assertThat(responsibleUnreadCount).isEqualTo(unreadCount(responsible));
+        assertThat(storekeeperUnread).isEqualTo(unreadCount(storekeeper));
+    }
+
+    /** Brouillon d'Atelier Fournitures de 300 panneaux MDF à 2,35 € (705,00 €), soumis à approbation. */
+    private void submitOrderOf705Euros(String bearer) throws Exception {
+        String created = mockMvc.perform(post("/api/purchase-orders").header(HttpHeaders.AUTHORIZATION, bearer)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"supplierId\": %d}".formatted(supplierIdByName(bearer, "Atelier Fournitures"))))
+                .andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString();
+        long orderId = ((Number) JsonPath.read(created, "$.id")).longValue();
+        mockMvc.perform(post("/api/purchase-orders/%d/lines".formatted(orderId)).header(HttpHeaders.AUTHORIZATION, bearer)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"productId\": %d, \"quantity\": 300}".formatted(productIdBySku(bearer, "CON-MDF-3MM"))))
+                .andExpect(status().isCreated());
+        mockMvc.perform(post("/api/purchase-orders/%d/submit".formatted(orderId)).header(HttpHeaders.AUTHORIZATION, bearer))
+                .andExpect(status().isOk());
+    }
+
+    private long unreadCount(String bearer) throws Exception {
+        return ((Number) JsonPath.read(getJson(bearer, "/api/notifications/unread-count"), "$.count")).longValue();
     }
 
     private String getJson(String bearer, String url) throws Exception {

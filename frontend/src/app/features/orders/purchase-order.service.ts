@@ -11,6 +11,7 @@ import {
   PurchaseOrderFilter,
   PurchaseOrderSummary,
   ReceptionRequest,
+  RejectPurchaseOrderRequest,
   UpdatePurchaseOrderLineRequest,
 } from '../../shared/models/purchase-order';
 import { fileNameFromContentDisposition } from '../../shared/utils/save-file';
@@ -48,9 +49,10 @@ async function readBlobError(error: unknown): Promise<never> {
 }
 
 /**
- * Accès à l'API des bons de commande (ouverte aux deux rôles).
+ * Accès à l'API des bons de commande (ouverte aux deux rôles, sauf approuver, refuser et annuler).
  * Toutes les actions sur un bon renvoient son détail à jour : la page n'a qu'à le réafficher.
- * Les règles (brouillon modifiable, validation, annulation, réception) sont vérifiées par le backend (409 sinon).
+ * Les règles (brouillon modifiable, validation, approbation, annulation, réception) sont vérifiées par
+ * le backend : 409 si le statut ne permet pas l'action, 403 si le rôle ne le permet pas.
  */
 @Injectable({ providedIn: 'root' })
 export class PurchaseOrderService {
@@ -107,8 +109,31 @@ export class PurchaseOrderService {
     return this.http.post<PurchaseOrderDetail>(`${API_URL}/${id}/validate`, null);
   }
 
+  /** Réservé au responsable (403 pour un magasinier). */
   cancel(id: number): Observable<PurchaseOrderDetail> {
     return this.http.post<PurchaseOrderDetail>(`${API_URL}/${id}/cancel`, null);
+  }
+
+  // --- Circuit d'approbation (bon au-delà du seuil) ---
+
+  /** Brouillon au-delà du seuil → « à approuver » (409 si le total ne dépasse pas le seuil). */
+  submit(id: number): Observable<PurchaseOrderDetail> {
+    return this.http.post<PurchaseOrderDetail>(`${API_URL}/${id}/submit`, null);
+  }
+
+  /** Retire la demande avant la décision : le bon redevient un brouillon modifiable. */
+  withdraw(id: number): Observable<PurchaseOrderDetail> {
+    return this.http.post<PurchaseOrderDetail>(`${API_URL}/${id}/withdraw`, null);
+  }
+
+  /** Réservé au responsable : le bon est validé (date de livraison prévue fixée par le backend). */
+  approve(id: number): Observable<PurchaseOrderDetail> {
+    return this.http.post<PurchaseOrderDetail>(`${API_URL}/${id}/approve`, null);
+  }
+
+  /** Réservé au responsable : le bon revient en brouillon, avec le motif affiché au magasinier. */
+  reject(id: number, request: RejectPurchaseOrderRequest): Observable<PurchaseOrderDetail> {
+    return this.http.post<PurchaseOrderDetail>(`${API_URL}/${id}/reject`, request);
   }
 
   /**

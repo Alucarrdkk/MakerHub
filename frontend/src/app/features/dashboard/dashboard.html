@@ -12,11 +12,15 @@
   <app-error-state class="card" [message]="message" (retry)="load()" />
 } @else if (overview(); as data) {
   <!-- Rien n'est affiché avant la réponse : des compteurs à zéro laisseraient croire que tout va bien. -->
-  <ul class="counters counters--six" aria-label="Indicateurs du jour">
-    @for (card of counterCards; track card.key) {
+  <ul class="counters counters--seven" aria-label="Indicateurs du jour">
+    @for (card of counterCards(); track card.key) {
       @let value = data.counters[card.key];
       <li>
-        <a [class]="'counter ' + counterClass(card, value)" [routerLink]="card.route">
+        <a
+          [class]="'counter ' + counterClass(card, value)"
+          [routerLink]="card.route"
+          [queryParams]="card.queryParams"
+        >
           <div class="counter-icon" aria-hidden="true">
             <mat-icon>{{ card.icon }}</mat-icon>
           </div>

@@ -86,6 +86,9 @@
           <span [class]="'badge ' + statusBadgeClass(order.status)">{{
             statusLabel(order.status)
           }}</span>
+          @if (order.status === 'PENDING_APPROVAL' && order.submittedAt) {
+            <div class="detail">soumis le {{ order.submittedAt | date: 'dd/MM' }}</div>
+          }
         </td>
       </ng-container>
 

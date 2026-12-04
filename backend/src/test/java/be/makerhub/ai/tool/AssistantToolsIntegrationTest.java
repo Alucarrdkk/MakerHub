@@ -31,6 +31,7 @@ import be.makerhub.forecast.ForecastStatus;
 import be.makerhub.forecast.dto.ForecastResponse;
 import be.makerhub.order.OrderProposalService;
 import be.makerhub.order.ProposalPreview;
+import be.makerhub.order.PurchaseOrderApprovalService;
 import be.makerhub.order.PurchaseOrderService;
 import be.makerhub.order.PurchaseOrderStatus;
 import be.makerhub.order.dto.PurchaseOrderDetail;
@@ -41,6 +42,7 @@ import be.makerhub.stock.StockMovementService;
 import be.makerhub.stock.dto.StockMovementResponse;
 import be.makerhub.supplier.SupplierService;
 import be.makerhub.supplier.dto.SupplierResponse;
+import be.makerhub.user.Role;
 
 /**
  * Les 9 outils appelés directement (avec un ToolContext) sur les données de démo : leurs valeurs doivent être
@@ -66,6 +68,8 @@ class AssistantToolsIntegrationTest extends IntegrationTest {
     @Autowired
     private PurchaseOrderService purchaseOrderService;
     @Autowired
+    private PurchaseOrderApprovalService purchaseOrderApprovalService;
+    @Autowired
     private StockMovementService stockMovementService;
     @Autowired
     private JdbcTemplate jdbcTemplate;
@@ -79,7 +83,7 @@ class AssistantToolsIntegrationTest extends IntegrationTest {
 
     @BeforeEach
     void setUp() {
-        turn = new AssistantTurn(MAGASINIER);
+        turn = new AssistantTurn(MAGASINIER, Role.MAGASINIER);
         context = new ToolContext(Map.of(AssistantTurn.CONTEXT_KEY, turn));
     }
 
@@ -87,11 +91,12 @@ class AssistantToolsIntegrationTest extends IntegrationTest {
 
     @Test
     void getStockOverview_returnsTheDashboardCounters() {
-        DashboardCounters counters = dashboardService.getDashboard().counters();
+        // Mêmes compteurs que le tableau de bord du rôle connecté (notifications non lues visibles par lui)
+        DashboardCounters counters = dashboardService.getDashboard(Role.MAGASINIER).counters();
 
         assertThat(tools.getStockOverview(context)).isEqualTo(new StockOverview(counters.outOfStock(),
-                counters.critical(), counters.toOrder(), counters.draftOrders(), counters.ordersAwaitingDelivery(),
-                counters.lateDeliveries(), counters.unreadNotifications()));
+                counters.critical(), counters.toOrder(), counters.draftOrders(), counters.pendingApprovalOrders(),
+                counters.ordersAwaitingDelivery(), counters.lateDeliveries(), counters.unreadNotifications()));
         assertThat(turn.sources()).containsExactly("Vue d'ensemble du stock");
     }
 
@@ -284,8 +289,14 @@ class AssistantToolsIntegrationTest extends IntegrationTest {
             assertThat(result.awaiting().get(index)).isEqualTo(new OpenOrders.OpenOrder(order.reference(),
                     order.supplierName(), StatusLabels.of(order.status()), order.expectedDeliveryDate().toString(),
                     order.late(), order.late() ? ChronoUnit.DAYS.between(order.expectedDeliveryDate(), today) : 0,
-                    order.lineCount(), order.totalAmount()));
+                    order.lineCount(), order.totalAmount(), null));
         }
+        // Données de démo : un bon soumis attend l'approbation d'un responsable
+        assertThat(result.pendingApprovalCount()).isEqualTo(purchaseOrderService.countPendingApproval()).isPositive();
+        assertThat(result.pendingApproval()).isNotEmpty().allSatisfy(order -> {
+            assertThat(order.status()).isEqualTo("à approuver");
+            assertThat(order.submittedAt()).isNotNull();
+        });
         assertThat(result.draftCount()).isEqualTo(purchaseOrderService.countDrafts()).isPositive();
         assertThat(result.drafts()).extracting(OpenOrders.OpenOrder::reference).contains(draft.reference());
         assertThat(result.drafts()).allSatisfy(order -> assertThat(order.status()).isEqualTo("brouillon"));
@@ -315,6 +326,60 @@ class AssistantToolsIntegrationTest extends IntegrationTest {
                         line.quantityReceived(), line.remainingQuantity(), line.unitPrice(), line.lineTotal(),
                         line.justification()))
                 .toList());
+    }
+
+    /** Seed : le bon de démo à approuver (Matériaux Laser Wallonie, 569,00 €) figure dans la liste, avec son total. */
+    @Test
+    void getOpenOrders_listsTheDemoPendingOrderWithItsTotal() {
+        PurchaseOrderSummary demo = purchaseOrderService
+                .search(PurchaseOrderStatus.PENDING_APPROVAL, "Matériaux Laser Wallonie", 0, 1).content().getFirst();
+
+        OpenOrders result = tools.getOpenOrders(context);
+
+        OpenOrders.OpenOrder pending = result.pendingApproval().stream()
+                .filter(order -> order.reference().equals(demo.reference()))
+                .findFirst().orElseThrow(() -> new AssertionError("Bon de démo absent de getOpenOrders"));
+        assertThat(pending.supplierName()).isEqualTo("Matériaux Laser Wallonie");
+        assertThat(pending.status()).isEqualTo("à approuver");
+        assertThat(pending.totalAmount()).isEqualByComparingTo("569.00");
+        assertThat(pending.lineCount()).isEqualTo(2);
+        assertThat(pending.expectedDeliveryDate()).isNull();
+        assertThat(pending.late()).isFalse();
+        assertThat(pending.submittedAt())
+                .isEqualTo(LocalDate.ofInstant(demo.submittedAt(), clock.getZone()).toString());
+        assertThat(result.pendingApproval()).hasSizeLessThanOrEqualTo(AssistantTools.MAX_PENDING_APPROVAL_ORDERS);
+        // Un bon à approuver n'est ni attendu ni brouillon
+        assertThat(result.awaiting()).extracting(OpenOrders.OpenOrder::reference).doesNotContain(demo.reference());
+        assertThat(result.drafts()).extracting(OpenOrders.OpenOrder::reference).doesNotContain(demo.reference());
+    }
+
+    /** Bon refusé : l'assistant donne le motif (une donnée), la date de soumission et le besoin d'approbation. */
+    @Test
+    void getOrderDetail_givesTheRejectionReasonOfARejectedOrder() {
+        PurchaseOrderSummary demo = purchaseOrderService
+                .search(PurchaseOrderStatus.PENDING_APPROVAL, "Matériaux Laser Wallonie", 0, 1).content().getFirst();
+        purchaseOrderApprovalService.reject(demo.id(), RESPONSABLE, "150 panneaux, c'est trop pour ce projet");
+
+        OrderDetail detail = tools.getOrderDetail(demo.reference(), context);
+
+        assertThat(detail.status()).isEqualTo("brouillon");
+        assertThat(detail.rejectionReason()).isEqualTo("150 panneaux, c'est trop pour ce projet");
+        assertThat(detail.approvalRequired()).isTrue();
+        assertThat(detail.submittedAt()).isEqualTo(LocalDate.ofInstant(demo.submittedAt(), clock.getZone()).toString());
+        assertThat(detail.validatedAt()).isNull();
+        assertThat(detail.totalAmount()).isEqualByComparingTo("569.00");
+    }
+
+    /** Un bon jamais soumis ni refusé : ni date de soumission ni motif. */
+    @Test
+    void getOrderDetail_ofANeverSubmittedDraft_hasNoSubmissionNorReason() {
+        PurchaseOrderDetail draft = purchaseOrderService.create(supplierId("Visserie Express"), MAGASINIER);
+
+        OrderDetail detail = tools.getOrderDetail(draft.reference(), context);
+
+        assertThat(detail.submittedAt()).isNull();
+        assertThat(detail.rejectionReason()).isNull();
+        assertThat(detail.approvalRequired()).isFalse();
     }
 
     @Test

@@ -23,6 +23,8 @@ export class AuthService {
 
   readonly currentUser = this.user.asReadonly();
   readonly isLoggedIn = computed(() => this.user() !== null);
+  /** Sert à masquer ce qui est réservé au responsable ; le serveur vérifie de toute façon les droits. */
+  readonly isResponsable = computed(() => this.user()?.role === 'RESPONSABLE');
 
   login(credentials: LoginRequest): Observable<User> {
     return this.http.post<LoginResponse>('/api/auth/login', credentials).pipe(

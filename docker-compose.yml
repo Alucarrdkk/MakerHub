@@ -37,6 +37,7 @@ services:
       GEMINI_API_KEY: ${GEMINI_API_KEY:-not-set}
       ANTHROPIC_MODEL: ${ANTHROPIC_MODEL:-claude-opus-5-5}
       GEMINI_MODEL: ${GEMINI_MODEL:-gemini-3.5-flash}
+      ORDER_APPROVAL_THRESHOLD: ${ORDER_APPROVAL_THRESHOLD:-500.00}
     ports:
       - "8080:8080"
     depends_on:

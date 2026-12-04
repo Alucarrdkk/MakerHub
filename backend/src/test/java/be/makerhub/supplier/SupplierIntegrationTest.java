@@ -16,7 +16,8 @@ import org.springframework.http.MediaType;
 import be.makerhub.IntegrationTest;
 
 /**
- * Fournisseurs : accès, données du seed, CRUD complet, validation et règles métier (doublon, suppression liée).
+ * Fournisseurs : accès (consultation pour tous, gestion réservée au responsable), données du seed, CRUD complet,
+ * validation et règles métier (doublon, suppression liée).
  */
 class SupplierIntegrationTest extends IntegrationTest {
 
@@ -44,9 +45,73 @@ class SupplierIntegrationTest extends IntegrationTest {
                 .andExpect(jsonPath("$[?(@.name == 'ElectroComposants' && @.leadTimeDays == 10)]").exists());
     }
 
+    // ---------- Droits : consultation pour tous, gestion par le responsable ----------
+
+    @Test
+    void findById_asMagasinier_returns200() throws Exception {
+        String bearer = bearerTokenFor(MAGASINIER, MAGASINIER_PASSWORD);
+        long id = supplierIdByName(bearer, "Visserie Express");
+
+        mockMvc.perform(get("/api/suppliers/" + id).header(HttpHeaders.AUTHORIZATION, bearer))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.name").value("Visserie Express"));
+    }
+
+    @Test
+    void create_asMagasinier_returns403AndCreatesNothing() throws Exception {
+        String bearer = bearerTokenFor(MAGASINIER, MAGASINIER_PASSWORD);
+
+        mockMvc.perform(post("/api/suppliers").header(HttpHeaders.AUTHORIZATION, bearer)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(NEW_SUPPLIER_JSON))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.message").value("Accès refusé : droits insuffisants"));
+        mockMvc.perform(get("/api/suppliers").header(HttpHeaders.AUTHORIZATION, bearer))
+                .andExpect(jsonPath("$[?(@.name == 'Nouveau Fournisseur')]").isEmpty());
+    }
+
+    @Test
+    void update_asMagasinier_returns403AndChangesNothing() throws Exception {
+        String bearer = bearerTokenFor(MAGASINIER, MAGASINIER_PASSWORD);
+        long id = supplierIdByName(bearer, "Visserie Express");
+
+        mockMvc.perform(put("/api/suppliers/" + id).header(HttpHeaders.AUTHORIZATION, bearer)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"name": "Visserie Express", "leadTimeDays": 30}
+                                """))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(get("/api/suppliers/" + id).header(HttpHeaders.AUTHORIZATION, bearer))
+                .andExpect(jsonPath("$.leadTimeDays").value(2));
+    }
+
+    /** Refusé avant toute lecture : même un fournisseur inconnu donne 403, pas 404. */
+    @Test
+    void delete_asMagasinier_returns403EvenForAnUnknownSupplier() throws Exception {
+        String bearer = bearerTokenFor(MAGASINIER, MAGASINIER_PASSWORD);
+        long id = supplierIdByName(bearer, "Visserie Express");
+
+        mockMvc.perform(delete("/api/suppliers/" + id).header(HttpHeaders.AUTHORIZATION, bearer))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(delete("/api/suppliers/999999").header(HttpHeaders.AUTHORIZATION, bearer))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(get("/api/suppliers/" + id).header(HttpHeaders.AUTHORIZATION, bearer))
+                .andExpect(status().isOk());
+    }
+
+    @Test
+    void writes_withoutToken_return401() throws Exception {
+        mockMvc.perform(post("/api/suppliers").contentType(MediaType.APPLICATION_JSON).content(NEW_SUPPLIER_JSON))
+                .andExpect(status().isUnauthorized());
+        mockMvc.perform(put("/api/suppliers/1").contentType(MediaType.APPLICATION_JSON).content(NEW_SUPPLIER_JSON))
+                .andExpect(status().isUnauthorized());
+        mockMvc.perform(delete("/api/suppliers/1")).andExpect(status().isUnauthorized());
+    }
+
     @Test
     void crud_createReadUpdateDelete() throws Exception {
-        String bearer = bearerTokenFor(MAGASINIER, MAGASINIER_PASSWORD);
+        // Création, modification et suppression réservées au responsable
+        String bearer = bearerTokenFor(RESPONSABLE, RESPONSABLE_PASSWORD);
 
         // Création : e-mail et téléphone vides deviennent null
         String body = mockMvc.perform(post("/api/suppliers").header(HttpHeaders.AUTHORIZATION, bearer)
@@ -95,7 +160,7 @@ class SupplierIntegrationTest extends IntegrationTest {
 
     @Test
     void create_withExistingName_returns409() throws Exception {
-        String bearer = bearerTokenFor(MAGASINIER, MAGASINIER_PASSWORD);
+        String bearer = bearerTokenFor(RESPONSABLE, RESPONSABLE_PASSWORD);
 
         mockMvc.perform(post("/api/suppliers").header(HttpHeaders.AUTHORIZATION, bearer)
                         .contentType(MediaType.APPLICATION_JSON)
@@ -108,7 +173,7 @@ class SupplierIntegrationTest extends IntegrationTest {
 
     @Test
     void create_withExistingNameInOtherCaseAndWithSpaces_returns409() throws Exception {
-        String bearer = bearerTokenFor(MAGASINIER, MAGASINIER_PASSWORD);
+        String bearer = bearerTokenFor(RESPONSABLE, RESPONSABLE_PASSWORD);
 
         mockMvc.perform(post("/api/suppliers").header(HttpHeaders.AUTHORIZATION, bearer)
                         .contentType(MediaType.APPLICATION_JSON)
@@ -121,7 +186,7 @@ class SupplierIntegrationTest extends IntegrationTest {
 
     @Test
     void update_toNameOfAnotherSupplier_returns409() throws Exception {
-        String bearer = bearerTokenFor(MAGASINIER, MAGASINIER_PASSWORD);
+        String bearer = bearerTokenFor(RESPONSABLE, RESPONSABLE_PASSWORD);
         long id = supplierIdByName(bearer, "Atelier Fournitures");
 
         mockMvc.perform(put("/api/suppliers/" + id).header(HttpHeaders.AUTHORIZATION, bearer)
@@ -134,7 +199,7 @@ class SupplierIntegrationTest extends IntegrationTest {
 
     @Test
     void delete_supplierWithProducts_returns409() throws Exception {
-        String bearer = bearerTokenFor(MAGASINIER, MAGASINIER_PASSWORD);
+        String bearer = bearerTokenFor(RESPONSABLE, RESPONSABLE_PASSWORD);
         long id = supplierIdByName(bearer, "Filaments Benelux");
 
         mockMvc.perform(delete("/api/suppliers/" + id).header(HttpHeaders.AUTHORIZATION, bearer))

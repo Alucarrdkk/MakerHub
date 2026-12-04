@@ -108,14 +108,29 @@ Swagger : http://localhost:8080/swagger-ui.html
   existant est complété). Chaque ligne proposée conserve sa justification chiffrée.
 - Bon de commande : seul un `DRAFT` est modifiable ou supprimable ; validation `DRAFT` → `VALIDATED`
   (au moins une ligne, livraison prévue = aujourd'hui + délai fournisseur) ; annulation `VALIDATED` →
-  `CANCELLED` ; PDF uniquement pour `VALIDATED`, `PARTIALLY_RECEIVED`, `RECEIVED`, `CLOSED`. Les règles de
-  statut sont dans l'entité `PurchaseOrder` ; toute écriture passe par `PurchaseOrderService.getOrderForUpdate`.
+  `CANCELLED` (responsable uniquement) ; PDF uniquement pour `VALIDATED`, `PARTIALLY_RECEIVED`, `RECEIVED`,
+  `CLOSED`. Les règles de statut sont dans l'entité `PurchaseOrder` ; toute écriture passe par
+  `PurchaseOrderService.getOrderForUpdate`.
+- Approbation (`PurchaseOrderApprovalService`, conception : `docs/architecture/approbation-des-bons.md`) :
+  seuil `app.orders.approval-threshold` (500 € par défaut, `ORDER_APPROVAL_THRESHOLD`), jamais écrit ailleurs.
+  Total ≤ seuil : le magasinier valide. Total > seuil (strictement) : le magasinier ne peut que **soumettre**
+  (`DRAFT` → `PENDING_APPROVAL`, plus modifiable ; valider renvoie 403) ; un responsable **approuve**
+  (→ `VALIDATED`) ou **refuse** avec un motif obligatoire (→ `DRAFT`, motif conservé) ; le magasinier peut
+  **retirer** sa demande (→ `DRAFT`). Le responsable peut valider directement un bon au-delà du seuil.
+  Un produit d'un bon `PENDING_APPROVAL` est ignoré par les propositions, comme celui d'un brouillon.
 - Réception (`ReceptionService`) : sur un bon `VALIDATED` ou `PARTIALLY_RECEIVED` ; quantité reçue ≤ reste
   à recevoir (un surplus se saisit par un mouvement manuel) ; chaque ligne reçue crée un mouvement `IN`
   « Réception du bon … » via `StockMovementService.recordMovement` ; tout ou rien dans une transaction ;
   statut `RECEIVED` si tout est reçu, sinon `PARTIALLY_RECEIVED`. Solde : `PARTIALLY_RECEIVED` → `CLOSED`
   (le reliquat n'est plus attendu, ni « en retard », ni compté comme « déjà en commande »).
-- Notifications (communes à tous les utilisateurs) : `THRESHOLD_REACHED` à la sortie de stock qui fait
+- Répartition des rôles (vérifiée par le serveur : `SecurityConfig` pour les routes, entité pour le montant) :
+  les deux rôles gèrent produits, mouvements, réceptions, soldes, brouillons, propositions, PDF et l'assistant ;
+  le **responsable seul** approuve / refuse, annule un bon validé, crée / modifie / supprime un fournisseur
+  (le magasinier les consulte) et gère les comptes.
+- Notifications : `target_role` NULL = communes à tous (cas ci-dessous), sinon visibles du seul rôle ciblé
+  (`APPROVAL_REQUESTED` → responsables ; `ORDER_APPROVED` / `ORDER_REJECTED` → magasiniers). Une notification
+  dont l'action est faite (demande traitée, bon resoumis) est marquée lue dans la même transaction.
+- Notifications communes à tous les utilisateurs : `THRESHOLD_REACHED` à la sortie de stock qui fait
   passer un produit d'au-dessus du seuil à « au seuil ou en dessous » (dans la transaction du mouvement) ;
   `STOCKOUT_FORECAST` pour les produits `CRITICAL` ou `OUT_OF_STOCK` ; `LATE_DELIVERY` pour les bons en
   retard. Pas de doublon tant qu'une notification non lue du même type existe pour le même produit ou bon
@@ -125,7 +140,8 @@ Swagger : http://localhost:8080/swagger-ui.html
 - Front : `ToastService` = messages éphémères en bas d'écran ; « notification » = alertes métier
   (`NotificationStore`, cloche, page `/notifications`).
 - L'IA ne fait jamais de SQL libre : elle appelle des outils (`@Tool`) qui utilisent les services.
-  Un bon créé par l'IA reste en `DRAFT` jusqu'à validation par le magasinier.
+  Un bon créé par l'IA reste en `DRAFT` jusqu'à sa validation (ou son approbation au-delà du seuil) par un
+  utilisateur ; l'IA ne soumet, n'approuve, ne refuse ni n'annule jamais un bon.
 
 ## Choix du LLM
 
@@ -162,5 +178,6 @@ Chaque étape est vérifiée (build, tests, navigateur) avant la suivante.
 | 6 | Réception des livraisons | fait |
 | 7 | Notifications et tableau de bord | fait |
 | 7b | Refonte visuelle du frontend (identité, thème, coquille, tableaux, dialogues) | fait |
-| 8 | Assistant IA et rapport hebdomadaire (conception : `docs/architecture/assistant-ia.md`) | fait — recette avec une vraie clé à faire |
+| 8 | Assistant IA et rapport hebdomadaire (conception : `docs/architecture/assistant-ia.md`) | fait — recette faite avec Gemini (`gemini-3.5-flash-lite`), Claude non testé |
+| 8b | Circuit d'approbation des bons au-delà d'un seuil et répartition des rôles (conception : `docs/architecture/approbation-des-bons.md`) | fait |
 | 9 | Finitions et documentation de défense | à faire |

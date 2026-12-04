@@ -23,7 +23,8 @@ import be.makerhub.IntegrationTest;
  * Repères du seed : ESP32 (ElectroComposants) est critique avec 10 pièces déjà en commande (bon validé en retard) ;
  * les vis M4 (Visserie Express) sont à commander, mais les 200 déjà en commande couvrent le besoin ;
  * le TPU rouge (Filaments Benelux) est en rupture. Les valeurs exactes dépendant du jour d'exécution,
- * les tests vérifient les règles (conditionnement, regroupement, déduction, absence de doublon).
+ * les tests vérifient les règles (conditionnement, regroupement, déduction, absence de doublon, produits déjà
+ * prévus dans un bon à approuver).
  */
 class OrderProposalIntegrationTest extends IntegrationTest {
 
@@ -110,6 +111,65 @@ class OrderProposalIntegrationTest extends IntegrationTest {
         assertThat(tpu.get("justification")).isNull();
         // Le PLA blanc, sous son seuil, a été ajouté au même brouillon
         assertThat((String) lineOf(lines, "FIL-PLA-WHT").get("justification")).isNotBlank();
+    }
+
+    // ---------- Bons à approuver ----------
+
+    /**
+     * Bon à approuver de Filaments Benelux contenant le TPU rouge (en rupture, 20 × 34,00 € = 680,00 €) :
+     * la génération ignore le TPU, ne complète PAS le bon à approuver et crée un NOUVEAU brouillon pour les
+     * autres produits du fournisseur (le PLA blanc, sous son seuil).
+     */
+    @Test
+    void generate_ignoresProductsOfAPendingOrder_andCreatesANewDraftForTheOthers() throws Exception {
+        String bearer = bearerTokenFor(MAGASINIER, MAGASINIER_PASSWORD);
+        long pendingId = pendingOrderOfRedTpu(bearer);
+
+        List<Map<String, Object>> orders = JsonPath.read(generate(bearer), "$.orders");
+
+        Map<String, Object> filaments = orders.stream()
+                .filter(order -> "Filaments Benelux".equals(order.get("supplierName")))
+                .findFirst().orElseThrow(() -> new AssertionError("Aucun brouillon pour Filaments Benelux"));
+        assertThat(((Number) filaments.get("id")).longValue()).isNotEqualTo(pendingId);
+        assertThat(filaments.get("status")).isEqualTo("DRAFT");
+        List<Map<String, Object>> lines = linesOf(bearer, orders);
+        assertThat(lines).extracting(line -> line.get("sku")).doesNotContain("FIL-TPU-RED").contains("FIL-PLA-WHT");
+
+        // Le bon à approuver est resté tel quel : même statut, une seule ligne
+        String pending = mockMvc.perform(get("/api/purchase-orders/" + pendingId).header(HttpHeaders.AUTHORIZATION, bearer))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("PENDING_APPROVAL"))
+                .andExpect(jsonPath("$.lineCount").value(1))
+                .andReturn().getResponse().getContentAsString();
+        assertThat((Integer) JsonPath.read(pending, "$.lines[0].quantityOrdered")).isEqualTo(20);
+    }
+
+    /** Seed : BOI-PEU-3MM (sous son seuil) figure dans le bon à approuver de démo : la génération ne le propose pas. */
+    @Test
+    void generate_neverProposesTheProductOfTheDemoPendingOrder() throws Exception {
+        String bearer = bearerTokenFor(MAGASINIER, MAGASINIER_PASSWORD);
+
+        List<Map<String, Object>> lines = linesOf(bearer, JsonPath.read(generate(bearer), "$.orders"));
+
+        assertThat(lines).extracting(line -> line.get("sku")).doesNotContain("BOI-PEU-3MM", "ACR-3MM-CLR");
+    }
+
+    /** Bon de Filaments Benelux : 20 TPU rouges à 34,00 € = 680,00 €, soumis à approbation ; renvoie son id. */
+    private long pendingOrderOfRedTpu(String bearer) throws Exception {
+        String created = mockMvc.perform(post("/api/purchase-orders").header(HttpHeaders.AUTHORIZATION, bearer)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"supplierId\": %d}".formatted(supplierIdByName(bearer, "Filaments Benelux"))))
+                .andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString();
+        long orderId = ((Number) JsonPath.read(created, "$.id")).longValue();
+        mockMvc.perform(post("/api/purchase-orders/%d/lines".formatted(orderId)).header(HttpHeaders.AUTHORIZATION, bearer)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"productId\": %d, \"quantity\": 20}".formatted(productIdBySku(bearer, "FIL-TPU-RED"))))
+                .andExpect(status().isCreated());
+        mockMvc.perform(post("/api/purchase-orders/%d/submit".formatted(orderId)).header(HttpHeaders.AUTHORIZATION, bearer))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("PENDING_APPROVAL"));
+        return orderId;
     }
 
     private String generate(String bearer) throws Exception {

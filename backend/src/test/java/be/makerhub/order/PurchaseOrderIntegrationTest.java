@@ -103,7 +103,10 @@ class PurchaseOrderIntegrationTest extends IntegrationTest {
                 .andExpect(status().isBadRequest());
     }
 
-    /** Parcours complet du magasinier, du brouillon vide jusqu'à l'annulation du bon validé. */
+    /**
+     * Parcours complet du magasinier, du brouillon vide jusqu'à l'annulation du bon validé
+     * (l'annulation est réservée au responsable depuis l'étape 8b).
+     */
     @Test
     void fullLifecycle_createEditValidateExportCancel() throws Exception {
         String bearer = bearerTokenFor(MAGASINIER, MAGASINIER_PASSWORD);
@@ -204,11 +207,13 @@ class PurchaseOrderIntegrationTest extends IntegrationTest {
         assertThat(text).contains("Bon de commande " + reference, "Atelier Fournitures",
                 "Alcool isopropylique", "Marc Magasinier", "129,30");
 
-        // 8. Annulation, une seule fois
-        postAction(bearer, orderId, "cancel")
+        // 8. Annulation, une seule fois, par le responsable (le magasinier reçoit 403 avant même la lecture du bon)
+        postAction(bearer, orderId, "cancel").andExpect(status().isForbidden());
+        String responsible = bearerTokenFor(RESPONSABLE, RESPONSABLE_PASSWORD);
+        postAction(responsible, orderId, "cancel")
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("CANCELLED"));
-        postAction(bearer, orderId, "cancel")
+        postAction(responsible, orderId, "cancel")
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.message", matchesPattern(".*a le statut « annulé ».*")));
 
@@ -297,7 +302,9 @@ class PurchaseOrderIntegrationTest extends IntegrationTest {
         long orderId = createDraft(bearer, "Atelier Fournitures");
         addLine(bearer, orderId, productIdBySku(bearer, "CON-MDF-3MM"), 10).andExpect(status().isCreated());
 
-        postAction(bearer, orderId, "cancel").andExpect(status().isConflict());
+        // Annuler est réservé au responsable : c'est lui qui reçoit le 409 (un magasinier reçoit 403)
+        postAction(bearerTokenFor(RESPONSABLE, RESPONSABLE_PASSWORD), orderId, "cancel")
+                .andExpect(status().isConflict());
 
         mockMvc.perform(delete("/api/purchase-orders/" + orderId).header(HttpHeaders.AUTHORIZATION, bearer))
                 .andExpect(status().isNoContent());
@@ -330,7 +337,8 @@ class PurchaseOrderIntegrationTest extends IntegrationTest {
 
     @Test
     void deleteSupplier_withAnOrder_returns409() throws Exception {
-        String bearer = bearerTokenFor(MAGASINIER, MAGASINIER_PASSWORD);
+        // Gestion des fournisseurs réservée au responsable
+        String bearer = bearerTokenFor(RESPONSABLE, RESPONSABLE_PASSWORD);
         // Fournisseur neuf, sans produit : seul son bon (vide) empêche la suppression
         String supplier = mockMvc.perform(post("/api/suppliers").header(HttpHeaders.AUTHORIZATION, bearer)
                         .contentType(MediaType.APPLICATION_JSON)
