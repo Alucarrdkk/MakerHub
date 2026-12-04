@@ -8,7 +8,8 @@ ruptures et préparation des bons de commande fournisseurs.
 Seul prérequis : **Docker Desktop**.
 
 1. Copier `.env.example` en `.env` et y placer une clé API pour l'assistant IA : `ANTHROPIC_API_KEY`
-   pour Claude (choix par défaut), ou `GEMINI_API_KEY` avec `AI_PROVIDER=google-genai` pour Gemini.
+   (Claude), `GEMINI_API_KEY` (Gemini), ou les deux. Avec les deux clés, on choisit le modèle à chaque
+   question sur la page Assistant ; `AI_PROVIDER` ne fixe que le choix par défaut (Claude si absent).
 2. Lancer :
 
 ```bash

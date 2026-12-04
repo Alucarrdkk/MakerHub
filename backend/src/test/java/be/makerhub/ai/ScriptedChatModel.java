@@ -12,6 +12,7 @@ import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Function;
+import java.util.function.Supplier;
 
 import org.springframework.ai.chat.messages.AssistantMessage;
 import org.springframework.ai.chat.messages.Message;
@@ -44,12 +45,19 @@ public final class ScriptedChatModel implements ChatModel {
     private final List<Prompt> prompts = new CopyOnWriteArrayList<>();
 
     /**
-     * Branche ce faux modèle derrière le ChatModel simulé par Mockito (@MockitoBean) du contexte Spring :
+     * Branche ce faux modèle derrière un ChatModel simulé par Mockito (@MockitoBean) du contexte Spring :
      * ChatClient appelle alors ce script. À refaire à chaque test (Mockito réinitialise le bean simulé).
+     *
+     * @param defaultOptions fabrique des options renvoyées par getOptions() (neuves à chaque appel, comme un vrai
+     *                       modèle), du type exact du modèle simulé : le simulé est une
+     *                       sous-classe de AnthropicChatModel ou GoogleGenAiChatModel, dont getOptions() renvoie un
+     *                       type plus précis (AnthropicChatOptions…) ; Java convertit vers ce type quand ChatClient
+     *                       appelle getOptions() par l'interface ChatModel, un autre type ferait échouer l'appel.
      */
-    public static ScriptedChatModel install(ChatModel mockedChatModel) {
+    public static ScriptedChatModel install(ChatModel mockedChatModel,
+                                            Supplier<? extends ToolCallingChatOptions> defaultOptions) {
         ScriptedChatModel scripted = new ScriptedChatModel();
-        when(mockedChatModel.getOptions()).thenAnswer(invocation -> scripted.getOptions());
+        when(mockedChatModel.getOptions()).thenAnswer(invocation -> defaultOptions.get());
         when(mockedChatModel.call(any(Prompt.class)))
                 .thenAnswer(invocation -> scripted.call(invocation.<Prompt>getArgument(0)));
         return scripted;

@@ -34,11 +34,16 @@ spring:
   flyway:
     locations: classpath:db/migration,classpath:db/seed
 
-  # Assistant IA : AI_PROVIDER choisit le fournisseur ("anthropic" pour Claude, "google-genai" pour Gemini).
-  # Sans clé (valeur "not-set"), l'application fonctionne normalement ; seul l'assistant répond « non configuré ».
+  # Assistant IA : Claude ET Gemini sont créés tous les deux (pas de spring.ai.model.chat : les deux
+  # autoconfigurations de Spring AI s'activent quand cette propriété est absente). L'utilisateur choisit son
+  # fournisseur à chaque question ; AI_PROVIDER ne fixe que le fournisseur par défaut (voir app.ai.default-provider).
+  # Un fournisseur sans clé (valeur "not-set") est « non configuré » ; sans aucune clé, l'application fonctionne
+  # normalement et seul l'assistant répond « non configuré ».
   ai:
-    model:
-      chat: ${AI_PROVIDER:anthropic}
+    chat:
+      client:
+        # Le ChatClient.Builder de Spring AI n'accepte qu'UN modèle : AiConfig construit un ChatClient par modèle
+        enabled: false
     anthropic:
       api-key: ${ANTHROPIC_API_KEY:not-set}
       # Délai d'une requête HTTP vers Anthropic, et nombre de nouvelles tentatives du SDK (2 par défaut)
@@ -51,7 +56,8 @@ spring:
         # NE JAMAIS définir temperature, top-p, top-k ni tool-choice : claude-opus-5-5 les refuse (erreur 400)
     google:
       genai:
-        # Jamais vide : une clé vide empêche le démarrage quand Gemini est choisi (garder "not-set")
+        # Sans clé Gemini : "not-set". Une clé vide est aussi tolérée (AiConfig fournit son propre client Google,
+        # celui de Spring AI refuserait de démarrer) : Gemini est alors simplement « non configuré ».
         api-key: ${GEMINI_API_KEY:not-set}
         chat:
           model: ${GEMINI_MODEL:gemini-3.5-flash}
@@ -93,6 +99,10 @@ app:
     # Vérification aussi au démarrage, pour que la démo affiche des alertes dès le lancement
     check-on-startup: true
   ai:
+    # Fournisseur utilisé quand l'utilisateur n'en choisit pas, et pour le rapport hebdomadaire :
+    # "anthropic" (Claude) ou "google-genai" (Gemini). S'il n'a pas de clé, le premier fournisseur qui en a une
+    # est pris à sa place (Claude puis Gemini).
+    default-provider: ${AI_PROVIDER:anthropic}
     # Échéance globale d'une question à l'assistant ou d'un rapport (appels d'outils compris) :
     # sous les 100 s du frontend et les 120 s de nginx. « 0 » = pas d'échéance (tests, même thread)
     request-timeout: 90s

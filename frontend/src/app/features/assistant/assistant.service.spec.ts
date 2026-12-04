@@ -28,19 +28,32 @@ describe('AssistantService', () => {
     service.getStatus().subscribe();
     const request = http.expectOne('/api/assistant/status');
     expect(request.request.method).toBe('GET');
-    request.flush({ configured: false, provider: 'anthropic', model: 'claude-opus-5-5' });
+    request.flush({
+      configured: false,
+      provider: 'anthropic',
+      model: 'claude-opus-5-5',
+      providers: [],
+    });
   });
 
-  it('envoie la question et l’historique en POST', () => {
+  it('envoie la question, l’historique et le fournisseur choisi en POST', () => {
     const body = {
       message: 'Et chez Visserie ?',
       history: [{ role: 'USER' as const, content: 'Bonjour' }],
+      provider: 'google-genai' as const,
     };
     service.chat(body).subscribe();
     const request = http.expectOne('/api/assistant/chat');
     expect(request.request.method).toBe('POST');
     expect(request.request.body).toEqual(body);
-    request.flush({ reply: 'Ok', draftOrders: [], sources: [], truncated: false });
+    request.flush({
+      reply: 'Ok',
+      draftOrders: [],
+      sources: [],
+      truncated: false,
+      provider: 'google-genai',
+      model: 'gemini-3.5-flash-lite',
+    });
   });
 
   it('abandonne la requête au bout du délai côté navigateur', () => {

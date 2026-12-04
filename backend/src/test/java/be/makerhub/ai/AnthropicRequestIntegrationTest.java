@@ -58,8 +58,9 @@ class AnthropicRequestIntegrationTest extends AiIntegrationTest {
                 .options(options.build())
                 .httpClientBuilderCustomizer(httpClient -> httpClient.interceptor(api))
                 .build();
-        when(chatModel.getOptions()).thenAnswer(invocation -> claude.getOptions());
-        when(chatModel.call(any(Prompt.class))).thenAnswer(invocation -> claude.call(invocation.<Prompt>getArgument(0)));
+        when(anthropicChatModel.getOptions()).thenAnswer(invocation -> claude.getOptions());
+        when(anthropicChatModel.call(any(Prompt.class)))
+                .thenAnswer(invocation -> claude.call(invocation.<Prompt>getArgument(0)));
     }
 
     // ---------- Configuration ----------

@@ -1,6 +1,6 @@
 # ADR 0004 — Choix des modèles et bascule par configuration
 
-- Statut : accepté (étape 8)
+- Statut : accepté (étape 8) ; **modifié à l'étape 9** : choix du fournisseur à chaque question (voir la dernière section)
 - Voir : `docs/architecture/assistant-ia.md` §1, §9, §10
 
 ## Contexte
@@ -45,3 +45,52 @@ forcé ; sa réflexion n'est pas désactivable (l'effort est le seul réglage) ;
 - Les tests tournent sans clé ni réseau (`ChatModel` simulé) ; la qualité réelle des réponses et la validité des
   noms de modèles se vérifient en recette avec une vraie clé.
 - Une mise à jour de Spring AI doit revérifier que la température et `tool_choice` ne sont toujours pas envoyés par défaut.
+
+## Mise à jour (étape 9, décembre 2026) : choix par question
+
+La décision ci-dessus (un seul fournisseur actif, choisi par `AI_PROVIDER`) reste l'historique de l'étape 8.
+Elle est remplacée sur un point : **Claude et Gemini sont disponibles en même temps** et l'utilisateur choisit
+le fournisseur **à chaque question**.
+
+**Contexte.** Basculer imposait de modifier `.env` puis de redémarrer le backend : impossible de comparer les
+deux modèles pendant une démonstration, ni de passer sur l'autre quand l'un est surchargé (cas vécu avec Gemini
+en recette).
+
+**Décision.**
+
+- `spring.ai.model.chat` n'est plus défini : les deux autoconfigurations de Spring AI s'activent et créent
+  chacune leur `ChatModel` (`AnthropicChatModel`, `GoogleGenAiChatModel`).
+- Le `ChatClient.Builder` de Spring AI n'accepte qu'un modèle : `ChatClientAutoConfiguration` est désactivée
+  (`spring.ai.chat.client.enabled: false`). `AiConfig` construit **un `ChatClient` par modèle** (classe
+  `AiChatClients`), avec le `ToolCallingManager` du contexte : les limites d'appels d'outils et le traitement des
+  erreurs d'outils s'appliquent aux deux fournisseurs.
+- Nouvelles classes : `AiProvider` (énumération `ANTHROPIC` / `GOOGLE_GEN_AI`, identifiants `anthropic` /
+  `google-genai`, libellés « Claude » / « Gemini »), `AiProviderStatus` (modèle et présence de la clé de chaque
+  fournisseur), `AiChatClients`, DTO `AssistantProviderStatus`. `AiStatus` lit l'état des deux fournisseurs ;
+  `AiPrompt` porte le fournisseur choisi ; `AiAnswer` renvoie le fournisseur et le modèle qui ont répondu.
+- API : `POST /api/assistant/chat` accepte un champ `provider` facultatif (`anthropic` | `google-genai` ; absent =
+  fournisseur par défaut ; valeur inconnue → 400). La réponse indique `provider` et `model`.
+  `GET /api/assistant/status` liste les fournisseurs (`providers: [{id, label, model, configured}]`).
+- `AI_PROVIDER` (propriété `app.ai.default-provider`) ne désigne plus que le **fournisseur par défaut** :
+  sélection initiale de la page Assistant et rapport hebdomadaire. Si sa clé manque, le premier autre fournisseur
+  configuré est pris (Claude puis Gemini).
+- Un fournisseur sans clé (`not-set` ou vide) est « non configuré » : grisé dans le sélecteur ; le choisir quand
+  même renvoie 503 en le nommant (« Claude n'est pas configuré : clé API absente (ANTHROPIC_API_KEY dans le
+  fichier .env). Choisissez un autre fournisseur. »).
+
+**Alternatives écartées.** Garder la bascule par redémarrage (simple, mais inutilisable en démonstration) ; un
+repli automatique silencieux vers l'autre fournisseur en cas d'erreur (l'utilisateur ne saurait plus qui a répondu,
+et une même question coûterait deux appels).
+
+**Conséquences (remplacent la première conséquence ci-dessus).**
+
+- Changer de fournisseur **ne demande plus de redémarrage** : un clic dans le sélecteur « Claude | Gemini » de la
+  page Assistant. Le choix est mémorisé dans le `localStorage` du navigateur. Sous chaque réponse, une mention
+  indique qui a répondu (ex. « Gemini · gemini-3.5-flash-lite »).
+- Changer de **modèle** (`ANTHROPIC_MODEL`, `GEMINI_MODEL`) ou de clé demande toujours de modifier `.env` puis de
+  redémarrer. Une seule clé suffit ; avec les deux, les deux fournisseurs sont proposés.
+- Le rapport hebdomadaire utilise le fournisseur par défaut et enregistre le fournisseur et le modèle
+  **réellement** utilisés.
+- Les deux `ChatModel` existent en mémoire même si un seul a une clé (aucun appel réseau tant qu'on ne l'utilise pas).
+- Les autres points de la décision initiale sont inchangés : modèles par défaut, paramètres interdits pour Claude,
+  traitement des refus, tests sans clé ni réseau.

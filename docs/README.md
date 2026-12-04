@@ -32,7 +32,7 @@ Chaque ADR explique un choix : contexte, décision, alternatives écartées, con
 | [0001](adr/0001-ia-par-outils-plutot-que-sql-libre.md) | L'IA passe par des outils métier, jamais par du SQL libre |
 | [0002](adr/0002-historique-de-conversation-cote-client.md) | Historique de conversation géré côté client |
 | [0003](adr/0003-donnees-du-rapport-calculees-en-java.md) | Données du rapport hebdomadaire calculées en Java, rédaction par le modèle |
-| [0004](adr/0004-choix-et-bascule-des-modeles.md) | Choix des modèles (Claude / Gemini) et bascule par configuration |
+| [0004](adr/0004-choix-et-bascule-des-modeles.md) | Choix des modèles (Claude / Gemini) ; depuis l'étape 9, choix du fournisseur à chaque question |
 | [0005](adr/0005-approbation-au-dela-d-un-seuil.md) | Validation par le responsable au-delà d'un seuil de montant |
 
 Les autres choix structurants (Angular Material au lieu de PrimeNG, JWT sans session, Flyway, monorepo)

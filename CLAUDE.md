@@ -147,8 +147,13 @@ Swagger : http://localhost:8080/swagger-ui.html
 
 ## Choix du LLM
 
-Variable `AI_PROVIDER` dans `.env` : `anthropic` (Claude) ou `google-genai` (Gemini), avec la clé
-correspondante (`ANTHROPIC_API_KEY` / `GEMINI_API_KEY`). Aucun changement de code.
+Les deux modèles (Claude et Gemini) sont disponibles en même temps : l'utilisateur choisit **à chaque question**
+sur la page Assistant (sélecteur « Claude | Gemini », champ `provider` de `POST /api/assistant/chat` ; un
+fournisseur sans clé est grisé). Clés dans `.env` : `ANTHROPIC_API_KEY` et/ou `GEMINI_API_KEY`.
+`AI_PROVIDER` (`anthropic` ou `google-genai`) ne fixe que le fournisseur **par défaut** (sélection initiale et
+rapport hebdomadaire) ; si sa clé manque, l'autre fournisseur configuré est pris. `spring.ai.model.chat` n'est
+plus utilisé et `ChatClientAutoConfiguration` est désactivée : `AiConfig` construit un `ChatClient` par modèle
+(classes `AiProvider`, `AiStatus`, `AiChatClients`). Aucun changement de code pour basculer.
 Modèles surchargeables par `ANTHROPIC_MODEL` (défaut `claude-opus-5-5`) et `GEMINI_MODEL` (défaut `gemini-3.5-flash`).
 Le `.env` est lu comme fichier de propriétés : une variable laissée vide vaut « vide », pas la valeur par défaut
 (clés à `not-set`, lignes de modèle commentées, voir `.env.example`). Sans clé (valeur `not-set`), l'application fonctionne et l'IA répond « assistant non configuré » (HTTP 503) ;

@@ -88,6 +88,8 @@ class WeeklyReportIntegrationTest extends AiIntegrationTest {
         assertThat(week.start().getDayOfWeek()).isEqualTo(DayOfWeek.MONDAY);
         assertThat(row).containsEntry("generation_mode", "MANUAL").containsEntry("ai_provider", "anthropic")
                 .containsEntry("ai_model", "claude-opus-5-5").containsEntry("username", MAGASINIER);
+        // Deux fournisseurs configurés : le rapport est rédigé par celui par défaut (AI_PROVIDER = anthropic)
+        assertThat(gemini.callCount()).isZero();
     }
 
     /**

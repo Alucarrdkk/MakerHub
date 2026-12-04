@@ -12,10 +12,14 @@ import be.makerhub.order.dto.PurchaseOrderSummary;
  *                    du serveur, jamais du texte du modèle
  * @param sources     libellés des données consultées (un par outil appelé, sans doublon, dans l'ordre)
  * @param truncated   réponse coupée par la limite de longueur du modèle
+ * @param provider    fournisseur qui a répondu (« anthropic » ou « google-genai ») : celui choisi, ou celui par défaut
+ * @param model       modèle qui a répondu (ex. claude-opus-5-5)
  */
 public record AssistantChatResponse(
         String reply,
         List<PurchaseOrderSummary> draftOrders,
         List<String> sources,
-        boolean truncated) {
+        boolean truncated,
+        String provider,
+        String model) {
 }

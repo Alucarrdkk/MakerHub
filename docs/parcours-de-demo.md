@@ -25,8 +25,9 @@ docker compose up --build
   et le seed recharge l'atelier de démonstration. L'historique (environ trois ans) est **daté par rapport au jour
   de création de la base** : une base recréée le jour même donne des prévisions « fraîches » (rupture,
   critique, retard…). Le seed n'est chargé que dans une base vide, donc une vieille base ne serait jamais rafraîchie.
-- Vérifier que le fichier `.env` contient une clé IA valide (`AI_PROVIDER` + `ANTHROPIC_API_KEY` ou
-  `GEMINI_API_KEY`). Sans clé, tout fonctionne sauf les étapes 9 et 10.
+- Vérifier que le fichier `.env` contient au moins une clé IA valide (`ANTHROPIC_API_KEY` et/ou
+  `GEMINI_API_KEY` ; idéalement les deux, pour montrer le choix du modèle). `AI_PROVIDER` ne fixe que le
+  fournisseur présélectionné. Sans clé, tout fonctionne sauf les étapes 9 et 10.
 - Attendre que le backend ait démarré (log « Started MakerHubApplication »), puis ouvrir http://localhost:4200.
 - Garder un onglet sur http://localhost:8080/swagger-ui.html pour l'étape 11.
 
@@ -133,7 +134,12 @@ du nombre de bons historiques générés, donc du jour de création de la base.
 
 ## 9. Assistant IA (3 min)
 
-Menu **Assistant IA**. Questions qui fonctionnent bien (une par message) :
+Menu **Assistant IA**. Montrer d'abord le **sélecteur « Claude | Gemini »** en haut de la page : on choisit le
+modèle à chaque question, sans redémarrer ; un fournisseur sans clé est grisé (infobulle « Clé API absente
+(fichier .env) »). Sous chaque réponse, une mention indique **qui a répondu** (ex. « Gemini ·
+gemini-3.5-flash-lite »). Si les deux clés sont présentes, poser la même question aux deux modèles.
+
+Questions qui fonctionnent bien (une par message) :
 
 | Question | Ce qu'elle montre |
 |---|---|
@@ -178,8 +184,9 @@ Menu **Assistant IA**. Questions qui fonctionnent bien (une par message) :
 | Le front affiche une erreur ou « serveur injoignable » juste après le lancement | Le backend démarre encore (compilation, Flyway, seed) | Attendre le log « Started MakerHubApplication », puis recharger. |
 | Pas de rupture / pas de critique / dates incohérentes | Base créée un autre jour ou avec une ancienne version du seed | `docker compose down -v` puis `docker compose up --build`. |
 | Ancien écran ou comportement après une mise à jour du front | Cache du navigateur | **Ctrl+F5** (rechargement forcé). |
-| Page Assistant : « assistant non configuré » (HTTP 503) | Pas de clé (valeur `not-set`) ou mauvais `AI_PROVIDER` | Renseigner la clé dans `.env`, puis `docker compose up -d --build backend`. Le reste de la démo fonctionne sans IA. |
-| Assistant : « Le service d'IA a renvoyé une erreur » (502), Gemini « high demand » | Modèle Gemini surchargé | Dans `.env` : `GEMINI_MODEL=gemini-3.5-flash-lite`, puis redémarrer le backend. |
+| Page Assistant : « assistant non configuré » (HTTP 503) | Aucune clé renseignée (valeur `not-set`) | Renseigner au moins une clé dans `.env`, puis `docker compose up -d --build backend`. Le reste de la démo fonctionne sans IA. |
+| Un fournisseur est grisé, ou « Claude n'est pas configuré : clé API absente… » (503) | Pas de clé pour ce fournisseur | Choisir l'autre fournisseur dans le sélecteur (aucun redémarrage), ou ajouter la clé dans `.env` puis redémarrer le backend. |
+| Assistant : « Le service d'IA a renvoyé une erreur » (502), Gemini « high demand » | Modèle Gemini surchargé | Basculer sur Claude dans le sélecteur si sa clé est présente ; sinon, dans `.env` : `GEMINI_MODEL=gemini-3.5-flash-lite`, puis redémarrer le backend. |
 | Assistant : « La question demande trop de recherches à la fois » (422) | Plus de 10 appels d'outils | Poser une question plus précise (un produit, un fournisseur, un bon). |
 | Assistant : délai dépassé (504) | Réponse du modèle trop lente (échéance de 90 s) | Reposer la question ; avec Claude, préférer une question courte. |
 | Le total Filaments Benelux reste sous 500 € | Étape 3 sautée ou consommation différente selon le jour | Augmenter une quantité du brouillon avant de soumettre. |

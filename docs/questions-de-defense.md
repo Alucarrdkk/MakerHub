@@ -50,9 +50,14 @@ répondent « non configuré » (503) mais le reste de l'application fonctionne.
 
 ### 5. Pourquoi deux fournisseurs (Claude et Gemini) ?
 
-Pour ne pas dépendre d'un seul fournisseur et pouvoir basculer en cas de panne ou de coût, **sans changer le
-code** : `AI_PROVIDER=anthropic` ou `google-genai` dans `.env` (Spring AI fournit la même abstraction
-`ChatClient`). [ADR 0004](adr/0004-choix-et-bascule-des-modeles.md). La recette réelle a été faite avec Gemini
+Pour ne pas dépendre d'un seul fournisseur : si l'un est surchargé, en panne ou trop cher, on passe sur l'autre.
+Les deux sont disponibles **en même temps** : l'utilisateur choisit Claude ou Gemini **à chaque question** sur la
+page Assistant, sans redémarrage, et chaque réponse indique qui a répondu (« Gemini · gemini-3.5-flash-lite »).
+Un fournisseur sans clé est grisé ; `AI_PROVIDER` ne fixe que le choix par défaut (et le modèle du rapport
+hebdomadaire). Le code reste commun : Spring AI fournit la même abstraction `ChatClient` pour les deux, et
+`AiConfig` en construit un par modèle avec les mêmes garde-fous (limites d'outils). Au départ (étape 8), la
+bascule passait par `.env` et un redémarrage ; c'est le choix par question qui a été retenu à l'étape 9.
+[ADR 0004](adr/0004-choix-et-bascule-des-modeles.md). La recette réelle a été faite avec Gemini
 (`gemini-3.5-flash-lite`) ; Claude est couvert par des tests sans réseau mais **pas encore testé avec une vraie clé**.
 
 ### 6. Où est gardée la conversation ?

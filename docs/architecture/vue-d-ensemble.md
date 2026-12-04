@@ -22,13 +22,13 @@ flowchart LR
         db[("db<br/>PostgreSQL 17<br/>port 5432<br/>volume makerhub-db")]
     end
 
-    llm["Fournisseur de LLM<br/>Anthropic (Claude) ou<br/>Google (Gemini)"]
+    llm["Fournisseurs de LLM<br/>Anthropic (Claude) et/ou<br/>Google (Gemini)"]
 
     user -- "HTTP : pages, JS, CSS" --> front
     user -- "HTTP /api/... + jeton JWT" --> front
     front -- "proxy /api/ → backend:8080" --> api
     api -- "JDBC (JPA / Hibernate)<br/>Flyway au démarrage" --> db
-    api -- "HTTPS (Spring AI)<br/>uniquement assistant et rapport" --> llm
+    api -- "HTTPS (Spring AI)<br/>assistant et rapport,<br/>fournisseur choisi par question" --> llm
 ```
 
 | Conteneur | Rôle | Fichiers clés |
@@ -224,7 +224,7 @@ Vérifiés par le serveur (`SecurityConfig` pour les routes, entité `PurchaseOr
 | **Flyway**, Hibernate en `validate` | Le schéma est versionné (`V1` à `V8`), rejouable, identique partout ; Hibernate vérifie seulement que les entités correspondent. Contraintes `CHECK` en base : les règles tiennent même hors application. | `ddl-auto=update` (schéma implicite, non maîtrisé). |
 | **Données de démo reconstituées à rebours** (`R__demo_data.sql`) | Trois ans d'historique cohérent (stock final exact, jamais négatif), déterministe, daté par rapport au jour de création. Voir [database/README.md](../../database/README.md). | Jeu de données figé (prévisions « mortes » après quelques jours). |
 | **IA par outils**, jamais de SQL libre | Le modèle ne voit que ce que les services exposent ; les règles métier et les droits s'appliquent. [ADR 0001](../adr/0001-ia-par-outils-plutot-que-sql-libre.md). | Text-to-SQL (injection, fuite de données, contournement des règles). |
-| **Deux fournisseurs de LLM** interchangeables (Spring AI) | `AI_PROVIDER=anthropic` ou `google-genai`, sans changement de code. [ADR 0004](../adr/0004-choix-et-bascule-des-modeles.md). | Dépendance à un seul fournisseur. |
+| **Deux fournisseurs de LLM** disponibles en même temps (Spring AI) | L'utilisateur choisit Claude ou Gemini **à chaque question** (sélecteur de la page Assistant, champ `provider`), sans redémarrage ; `AI_PROVIDER` ne fixe que le fournisseur par défaut (sélection initiale, rapport hebdomadaire). Un fournisseur sans clé est grisé. [ADR 0004](../adr/0004-choix-et-bascule-des-modeles.md). | Dépendance à un seul fournisseur ; bascule par `.env` et redémarrage (choix initial de l'étape 8). |
 | **Seuil d'approbation par bon** | Le magasinier reste autonome au quotidien, le responsable n'intervient que pour les gros montants. [ADR 0005](../adr/0005-approbation-au-dela-d-un-seuil.md). | Approbation systématique (bloquant) ou aucune. |
 | **Prévisions calculées à la demande** | Toujours à jour, aucune donnée dérivée à synchroniser. Deux requêtes agrégées pour tous les produits. | Table de prévisions recalculée (risque d'incohérence). |
 | **Testcontainers** pour les tests d'intégration | Tests contre un vrai PostgreSQL 17 avec les vraies migrations et le vrai seed. | H2 en mémoire (dialecte différent, contraintes non identiques). |

@@ -27,20 +27,19 @@ import org.springframework.ai.chat.metadata.Usage;
 import org.springframework.ai.chat.model.ChatResponse;
 import org.springframework.ai.chat.model.Generation;
 import org.springframework.ai.model.tool.ToolCallLimitExceededException;
-import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
 /**
  * SEUL point d'accès au modèle d'IA, partagé par l'assistant et le rapport hebdomadaire.
  *
- * Il n'utilise que l'API commune de Spring AI (ChatClient) : le même code sert pour Claude et pour Gemini,
- * le fournisseur étant choisi par configuration (AI_PROVIDER). Il :
- * - refuse l'appel si l'IA n'est pas configurée (aucun appel réseau) ;
+ * Il n'utilise que l'API commune de Spring AI (ChatClient) : le même code sert pour Claude et pour Gemini.
+ * Le fournisseur est celui choisi par l'utilisateur (AiPrompt.provider), sinon celui par défaut (AiStatus). Il :
+ * - refuse l'appel si le fournisseur retenu n'a pas de clé API (aucun appel réseau) ;
  * - applique une échéance globale (app.ai.request-timeout), boucle d'outils comprise ;
  * - interprète la fin de la réponse (refus, limite d'outils, réponse coupée) ;
  * - traduit toute erreur en AiException, avec un message français prêt à afficher ;
- * - journalise une ligne par appel (durée, modèle, jetons, issue), JAMAIS la clé ni le contenu échangé.
+ * - journalise une ligne par appel (fournisseur, modèle, durée, jetons, issue), JAMAIS la clé ni le contenu échangé.
  *
  * Aucune température, top_p, top_k ni tool_choice n'est fixée ici : claude-opus-5-5 les refuse (erreur 400),
  * et Spring AI ne les envoie que si on les renseigne.
@@ -74,7 +73,7 @@ public class AiClient {
      */
     private static final String GEMINI_THOUGHT_METADATA_KEY = "isThought";
 
-    private final ObjectProvider<ChatClient.Builder> chatClientBuilder;
+    private final AiChatClients chatClients;
     private final AiStatus aiStatus;
     private final Duration requestTimeout;
 
@@ -86,13 +85,12 @@ public class AiClient {
     private final ExecutorService executor = Executors.newVirtualThreadPerTaskExecutor();
 
     /**
-     * @param chatClientBuilder fourni par Spring AI s'il existe un modèle (ObjectProvider : un AI_PROVIDER
-     *                          inconnu ne crée aucun modèle, et l'application doit quand même démarrer)
-     * @param requestTimeout    échéance globale d'un appel ; 0 = pas d'échéance, appel dans le thread courant (tests)
+     * @param chatClients    un ChatClient par fournisseur (construits par AiConfig)
+     * @param requestTimeout échéance globale d'un appel ; 0 = pas d'échéance, appel dans le thread courant (tests)
      */
-    public AiClient(ObjectProvider<ChatClient.Builder> chatClientBuilder, AiStatus aiStatus,
+    public AiClient(AiChatClients chatClients, AiStatus aiStatus,
                     @Value("${app.ai.request-timeout}") Duration requestTimeout) {
-        this.chatClientBuilder = chatClientBuilder;
+        this.chatClients = chatClients;
         this.aiStatus = aiStatus;
         this.requestTimeout = requestTimeout;
     }
@@ -103,21 +101,37 @@ public class AiClient {
      * @throws AiException NOT_CONFIGURED, REFUSED, TOO_MANY_STEPS, TOO_COMPLEX, PROVIDER_ERROR ou TIMEOUT
      */
     public AiAnswer generate(AiPrompt prompt) {
-        ChatClient.Builder builder = aiStatus.isConfigured() ? chatClientBuilder.getIfAvailable() : null;
-        if (builder == null) {
-            throw new AiException(AiFailure.NOT_CONFIGURED);
-        }
+        AiProviderStatus target = chooseProvider(prompt);
+        ChatClient chatClient = chatClients.forProvider(target.provider())
+                .orElseThrow(() -> new AiException(AiFailure.NOT_CONFIGURED));
         long start = System.nanoTime();
         ChatResponse response = null;
         try {
-            response = callWithDeadline(() -> call(builder.build(), prompt));
-            AiAnswer answer = toAnswer(response);
-            logCall(prompt, start, response, answer.truncated() ? "TRUNCATED" : "OK");
+            response = callWithDeadline(() -> call(chatClient, prompt));
+            AiAnswer answer = toAnswer(response, target);
+            logCall(prompt, target, start, response, answer.truncated() ? "TRUNCATED" : "OK");
             return answer;
         } catch (AiException exception) {
-            logCall(prompt, start, response, exception.getFailure().name());
+            logCall(prompt, target, start, response, exception.getFailure().name());
             throw exception;
         }
+    }
+
+    /**
+     * Fournisseur qui répondra : celui choisi, sinon celui par défaut. Aucune clé nulle part : message général ;
+     * fournisseur choisi sans clé alors qu'un autre en a une : message qui le nomme (les deux en 503).
+     */
+    private AiProviderStatus chooseProvider(AiPrompt prompt) {
+        if (!aiStatus.isConfigured()) {
+            throw new AiException(AiFailure.NOT_CONFIGURED);
+        }
+        // Au moins un fournisseur est configuré : le fournisseur par défaut l'est donc aussi (voir AiStatus)
+        AiProvider provider = prompt.provider() != null ? prompt.provider() : aiStatus.defaultProvider().orElseThrow();
+        AiProviderStatus status = aiStatus.statusOf(provider);
+        if (!status.configured()) {
+            throw AiException.providerNotConfigured(provider);
+        }
+        return status;
     }
 
     /** Appel Spring AI : consignes, historique, puis le dernier message ; la boucle d'outils est gérée par ChatClient. */
@@ -193,15 +207,28 @@ public class AiClient {
             return new AiException(AiFailure.TOO_MANY_STEPS, error);
         }
         // Classe et message seulement (les SDK n'y mettent pas la clé) : de quoi diagnostiquer sans contenu métier
-        log.warn("Erreur du fournisseur d'IA : {} : {}", error.getClass().getName(), error.getMessage());
+        // Cause d'origine ajoutée : Spring AI enveloppe l'erreur HTTP de Gemini dans un message générique
+        // (« Failed to generate content ») qui ne dit pas si c'est la clé, le quota ou une surcharge
+        Throwable rootCause = rootCause(error);
+        log.warn("Erreur du fournisseur d'IA : {} : {} (cause d'origine : {} : {})", error.getClass().getName(),
+                error.getMessage(), rootCause.getClass().getName(), rootCause.getMessage());
         return new AiException(AiFailure.PROVIDER_ERROR, error);
+    }
+
+    /** Dernière cause de la chaîne d'erreurs (l'erreur elle-même si elle n'a pas de cause). */
+    private static Throwable rootCause(Throwable error) {
+        Throwable current = error;
+        while (current.getCause() != null && current.getCause() != current) {
+            current = current.getCause();
+        }
+        return current;
     }
 
     /**
      * Vérifie la fin de la réponse. Les refus et la limite d'outils n'arrivent pas comme des exceptions mais
      * comme une « raison de fin » (finishReason) : on les y lit.
      */
-    private AiAnswer toAnswer(ChatResponse response) {
+    private static AiAnswer toAnswer(ChatResponse response, AiProviderStatus target) {
         List<Generation> generations = response == null ? List.of() : response.getResults();
         // Réponse SANS AUCUN morceau : la raison de fin est perdue. Cas connu : Claude refuse sans écrire un mot
         // (stop_reason « refusal », contenu vide) ; Spring AI 2.0.1 renvoie alors une réponse vide, sans
@@ -227,7 +254,7 @@ public class AiClient {
             // Ce n'est pas une panne : la question doit être plus précise
             throw new AiException(truncated ? AiFailure.TOO_COMPLEX : AiFailure.PROVIDER_ERROR);
         }
-        return new AiAnswer(text.strip(), truncated, aiStatus.model());
+        return new AiAnswer(text.strip(), truncated, target.provider(), target.model());
     }
 
     /**
@@ -253,13 +280,14 @@ public class AiClient {
      * Une ligne par appel, sans contenu : on y lit qui a demandé quoi, combien de temps et de jetons cela
      * a coûté, et comment cela s'est terminé. Les outils appelés sont journalisés par l'assistant.
      */
-    private void logCall(AiPrompt prompt, long start, ChatResponse response, String outcome) {
+    private static void logCall(AiPrompt prompt, AiProviderStatus target, long start, ChatResponse response,
+                                String outcome) {
         long durationMs = Duration.ofNanos(System.nanoTime() - start).toMillis();
         Usage usage = response == null ? null : response.getMetadata().getUsage();
         log.info("Appel IA : utilisateur={}, fournisseur={}, modèle={}, durée={} ms, jetons entrée={} sortie={}, "
                         + "longueur du message={}, issue={}",
-                Objects.requireNonNullElse(prompt.username(), "tâche planifiée"), aiStatus.provider(),
-                aiStatus.model(), durationMs,
+                Objects.requireNonNullElse(prompt.username(), "tâche planifiée"), target.provider().id(),
+                target.model(), durationMs,
                 usage == null ? "?" : usage.getPromptTokens(), usage == null ? "?" : usage.getCompletionTokens(),
                 prompt.userMessage().length(), outcome);
     }

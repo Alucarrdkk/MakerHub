@@ -14,9 +14,13 @@
 - **Conversation sans état côté serveur** : le front renvoie les 10 derniers messages à chaque question (ADR 0002).
 - **Rapport hebdomadaire** : chiffres **calculés en Java** à partir des services, le modèle ne fait que rédiger
   (ADR 0003). Stocké dans `weekly_reports` (une ligne par semaine), généré le lundi à 7 h et à la demande.
-- **Fournisseur choisi par `AI_PROVIDER`**, sans changement de code : Claude `claude-opus-5-5` ou Gemini
-  `gemini-3.5-flash`, surchargeables par `ANTHROPIC_MODEL` / `GEMINI_MODEL` (ADR 0004).
-- **Sans clé, tout fonctionne** sauf l'IA, qui répond « assistant non configuré » (HTTP 503) ; les tests
+- **Claude et Gemini disponibles en même temps** (mise à jour de l'étape 9) : l'utilisateur choisit le
+  fournisseur **à chaque question** (sélecteur « Claude | Gemini » de la page Assistant, champ `provider` de la
+  requête). `AI_PROVIDER` ne fixe que le fournisseur **par défaut** (sélection initiale, rapport hebdomadaire).
+  Modèles : Claude `claude-opus-5-5` et Gemini `gemini-3.5-flash`, surchargeables par `ANTHROPIC_MODEL` /
+  `GEMINI_MODEL` (ADR 0004).
+- **Sans clé, tout fonctionne** sauf l'IA, qui répond « assistant non configuré » (HTTP 503) ; un fournisseur
+  sans clé est grisé dans le sélecteur ; les tests
   n'utilisent ni clé ni réseau (`ChatModel` simulé).
 
 ---
@@ -30,8 +34,8 @@ tiré par `spring-ai-google-genai` 2.0.1 est `com.google.genai:google-genai:1.65
 
 | Sujet | Constat exact | Conséquence pour la conception |
 |---|---|---|
-| Choix du fournisseur | `spring.ai.model.chat` ; valeurs `SpringAIModels.ANTHROPIC = "anthropic"`, `GOOGLE_GEN_AI = "google-genai"`. Chaque autoconfiguration porte `@ConditionalOnProperty(name="spring.ai.model.chat", havingValue=<id>, matchIfMissing=true)`. | `AI_PROVIDER` suffit (déjà en place). Une seule `ChatModel` existe à l'exécution. Une valeur inconnue (ex. `openai`) ne crée **aucune** `ChatModel` : le module doit l'accepter (injection par `ObjectProvider`) et se déclarer « non configuré ». |
-| Démarrage avec `not-set` | Anthropic : la clé est passée telle quelle à `AnthropicChatOptions.apiKey(...)`, aucun contrôle au démarrage. Google : `GoogleGenAiChatAutoConfiguration.googleGenAiClient` lève `IllegalStateException` **seulement si la clé est vide** (`StringUtils.hasText`) ; `not-set` passe. | L'application démarre déjà aujourd'hui sans clé ; l'échec n'arriverait qu'au premier appel (401/400). Le module détecte lui-même « pas de clé » (`not-set` ou vide) **avant** tout appel. Ne jamais laisser une clé vide côté Gemini (le démarrage planterait) : garder le défaut `not-set`. |
+| Choix du fournisseur | `spring.ai.model.chat` ; valeurs `SpringAIModels.ANTHROPIC = "anthropic"`, `GOOGLE_GEN_AI = "google-genai"`. Chaque autoconfiguration porte `@ConditionalOnProperty(name="spring.ai.model.chat", havingValue=<id>, matchIfMissing=true)`. | *Étape 8* : `AI_PROVIDER` alimentait `spring.ai.model.chat`, une seule `ChatModel` à l'exécution. *Étape 9* : la propriété n'est plus définie (`matchIfMissing=true`) → les **deux** `ChatModel` sont créées ; `AI_PROVIDER` alimente `app.ai.default-provider` (fournisseur par défaut). Le `ChatClient.Builder` de Spring AI n'acceptant qu'un modèle, `ChatClientAutoConfiguration` est désactivée et `AiConfig` construit un `ChatClient` par modèle (voir §2.3 et ADR 0004). |
+| Démarrage avec `not-set` | Anthropic : la clé est passée telle quelle à `AnthropicChatOptions.apiKey(...)`, aucun contrôle au démarrage. Google : `GoogleGenAiChatAutoConfiguration.googleGenAiClient` lève `IllegalStateException` **seulement si la clé est vide** (`StringUtils.hasText`) ; `not-set` passe. | L'application démarre déjà aujourd'hui sans clé ; l'échec n'arriverait qu'au premier appel (401/400). Le module détecte lui-même « pas de clé » (`not-set` ou vide) **avant** tout appel. Constat de l'étape 8 ; à l'étape 9, une clé vide est traitée comme absente (fournisseur « non configuré »). La valeur d'exemple reste `not-set`. |
 | Propriétés | Préfixe actuel `spring.ai.anthropic.chat.*` (ex. `model`, `max-tokens`, `temperature`, `tool-choice`, `output-config`, `thinking`) ; `spring.ai.anthropic.chat.options.*` est **déprécié**. Connexion : `spring.ai.anthropic.timeout`, `spring.ai.anthropic.max-retries`. Gemini : `spring.ai.google.genai.chat.model`, `max-output-tokens`, `temperature`, `thinking-level`… | Utiliser uniquement les clés non dépréciées. Clé de `Map` contenant des majuscules (nom d'outil `prepareDraftOrder`) : l'écrire entre crochets et guillemets dans le YAML (`"[prepareDraftOrder]"`), sinon le binder de Spring Boot la normalise et la limite ne s'applique pas à l'outil. |
 | Modèle Claude par défaut | `AnthropicChatOptions.DEFAULT_MODEL = Model.CLAUDE_HAIKU_4_5`, `DEFAULT_MAX_TOKENS = 4096`. Le SDK 2.52.0 n'a pas de constante pour `claude-opus-5-5` (la plus récente : `CLAUDE_OPUS_5`), mais le modèle est une simple chaîne. | Fixer `spring.ai.anthropic.chat.model: ${ANTHROPIC_MODEL:claude-opus-5-5}` et `max-tokens` explicitement. |
 | Température, top_p, top_k | `AnthropicChatModel.createRequest` n'appelle `temperature(...)` / `topP` / `topK` **que si la valeur n'est pas null** ; toutes les propriétés valent null par défaut ; `ChatClient` n'en ajoute pas. | Rien n'est envoyé par défaut. Règle : ne jamais renseigner ces propriétés ni `ChatOptions.temperature(...)` dans le code (400 sur `claude-opus-5-5`). |
@@ -66,7 +70,7 @@ flowchart LR
     subgraph API["Backend Spring Boot"]
         AC[AssistantController] --> AS[AssistantService]
         AS --> AIC[AiClient]
-        AIC --> CC["ChatClient + ToolCallingAdvisor"]
+        AIC --> CC["AiChatClients : un ChatClient<br/>+ ToolCallingAdvisor par fournisseur"]
         CC --> AT["AssistantTools (@Tool)"]
         WC[WeeklyReportController] --> WS[WeeklyReportService]
         SCH[WeeklyReportScheduler] --> WS
@@ -76,7 +80,7 @@ flowchart LR
         WF --> SVC
         WS --> WR[(WeeklyReportRepository)]
     end
-    CC <-->|HTTPS| LLM["Claude (Anthropic)<br/>ou Gemini (Google)"]
+    CC <-->|HTTPS| LLM["Claude (Anthropic)<br/>et/ou Gemini (Google)<br/>choisi à chaque question"]
     SVC --> DB[(PostgreSQL)]
     WR --> DB
     A -->|"/api/assistant"| AC
@@ -98,10 +102,11 @@ sequenceDiagram
     participant T as AssistantTools
     participant B as Services existants
 
-    F->>C: POST /api/assistant/chat {message, history[≤10]}
+    F->>C: POST /api/assistant/chat {message, history[≤10], provider?}
     C->>S: chat(request, username)
-    S->>S: vérifie la configuration (sinon 503)
-    S->>G: generate(consignes + historique + question, outils, toolContext)
+    S->>S: fournisseur connu ? (sinon 400) ; absent = défaut
+    S->>G: generate(consignes + historique + question, outils, toolContext, provider)
+    G->>G: fournisseur configuré ? (sinon 503 qui le nomme)
     G->>M: requête 1 (consignes, messages, définitions d'outils)
     M-->>G: demande d'outil(s) (ex. getProductsToOrder)
     G->>T: exécution (ToolCallingAdvisor)
@@ -110,8 +115,8 @@ sequenceDiagram
     T-->>G: record compact (JSON)
     G->>M: requête 2 (+ résultats d'outils)
     M-->>G: réponse finale (finishReason)
-    G-->>S: texte (ou exception : refus, délai, erreur fournisseur)
-    S-->>C: AssistantChatResponse {reply, draftOrders, sources}
+    G-->>S: AiAnswer {texte, provider, model} (ou exception : refus, délai, erreur fournisseur)
+    S-->>C: AssistantChatResponse {reply, draftOrders, sources, provider, model}
     C-->>F: 200 JSON
 ```
 
@@ -121,19 +126,22 @@ Au plus 10 appels d'outils et 90 s par question (§10).
 
 | Classe | Rôle | Dépend de |
 |---|---|---|
-| `AiConfig` (`@Configuration`) | Déclare **un seul** bean : le `ToolExecutionExceptionProcessor`, qui renvoie au modèle `{"error": "…"}` en JSON. Message transmis pour les erreurs attendues (`ResourceNotFoundException`, `BusinessRuleException`, `IllegalArgumentException` — ex. texte de recherche trop court) ; « Erreur interne de l'outil » sinon, avec la pile dans le journal. **Pas de bean `Executor`** : il remplacerait l'exécuteur par défaut de Spring Boot pour toute l'application. | `JsonMapper` |
-| `AiStatus` (`@Component`) | Lit `spring.ai.model.chat`, la clé du fournisseur actif et le nom du modèle. `isConfigured()` = fournisseur connu (`anthropic` / `google-genai`) **et** clé non vide et différente de `not-set`. Expose `provider()` et `model()`. | `Environment` (ou `@Value`) |
-| `AiClient` (`@Component`) | **Seul point d'accès au modèle**, partagé par l'assistant et le rapport. `AiAnswer generate(AiPrompt prompt)` : refuse si non configuré ; construit `SystemMessage` + historique + `UserMessage`, passés par `.messages(...)` ; applique l'échéance globale avec son **propre exécuteur interne** à threads virtuels (`Executors.newVirtualThreadPerTaskExecutor()`, arrêté en `@PreDestroy`) ; lit la raison de fin (`toolCallLimitExceeded` → 422, refus → 422, `max_tokens` → `truncated`, ou 422 `TOO_COMPLEX` si aucun texte) ; réponse **sans aucune** `Generation` → refus (422, voir §10) ; écarte les `Generation` de réflexion et recolle le texte ; traduit toute autre erreur en `AiException`. Journalise une ligne par appel — jamais la clé ni le contenu. | `ObjectProvider<ChatClient.Builder>`, `AiStatus`, `app.ai.request-timeout` |
-| `AiPrompt` (record) | `systemPrompt`, `history` (`List<Message>`), `userMessage`, `tools` (objet `@Tool` ou null), `toolContext` (`Map`), `username` (**pour le journal uniquement** ; null pour la tâche planifiée, journalisée « tâche planifiée »). | — |
-| `AiAnswer` (record) | `text`, `truncated` (fin par `max_tokens`), `model`. | — |
+| `AiConfig` (`@Configuration`) | Déclare deux beans. (1) `AiChatClients` *(étape 9)* : un `ChatClient` par `ChatModel` créé par Spring AI (`AnthropicChatModel`, `GoogleGenAiChatModel`, injectés par `ObjectProvider`), construit avec le `ToolCallingManager` du contexte (limites d'outils et traitement des erreurs conservés pour les deux) et l'`ObservationRegistry` ; remplace `ChatClientAutoConfiguration`, désactivée (`spring.ai.chat.client.enabled: false`). (2) Le `ToolExecutionExceptionProcessor`, qui renvoie au modèle `{"error": "…"}` en JSON. Message transmis pour les erreurs attendues (`ResourceNotFoundException`, `BusinessRuleException`, `IllegalArgumentException` — ex. texte de recherche trop court) ; « Erreur interne de l'outil » sinon, avec la pile dans le journal. **Pas de bean `Executor`** : il remplacerait l'exécuteur par défaut de Spring Boot pour toute l'application. | `JsonMapper` |
+| `AiStatus` (`@Component`) | *Étape 9* : lit, pour **chaque** fournisseur, le modèle et la présence de la clé (non vide et différente de `not-set`) → liste de `AiProviderStatus`. `isConfigured()` = au moins un fournisseur configuré. `defaultProvider()` = `app.ai.default-provider` (`AI_PROVIDER`) s'il a une clé, sinon le premier configuré (Claude puis Gemini). Une ligne de journal par fournisseur au démarrage. | `@Value` |
+| `AiProvider` (enum, étape 9) | `ANTHROPIC` (`anthropic`, « Claude », `ANTHROPIC_API_KEY`) et `GOOGLE_GEN_AI` (`google-genai`, « Gemini », `GEMINI_API_KEY`) ; ordre = ordre d'affichage et de repli ; `fromId`, `acceptedIds`. | — |
+| `AiProviderStatus` (record, étape 9) | `provider`, `model`, `configured`. | — |
+| `AiChatClients` (étape 9) | `Map<AiProvider, ChatClient>` ; `forProvider(provider)` → client, vide si Spring AI n'a pas créé ce modèle. | — |
+| `AiClient` (`@Component`) | **Seul point d'accès au modèle**, partagé par l'assistant et le rapport. `AiAnswer generate(AiPrompt prompt)` : choisit le fournisseur (`prompt.provider()`, sinon le défaut) et refuse s'il n'est pas configuré (503 qui le nomme) ; construit `SystemMessage` + historique + `UserMessage`, passés par `.messages(...)` ; applique l'échéance globale avec son **propre exécuteur interne** à threads virtuels (`Executors.newVirtualThreadPerTaskExecutor()`, arrêté en `@PreDestroy`) ; lit la raison de fin (`toolCallLimitExceeded` → 422, refus → 422, `max_tokens` → `truncated`, ou 422 `TOO_COMPLEX` si aucun texte) ; réponse **sans aucune** `Generation` → refus (422, voir §10) ; écarte les `Generation` de réflexion et recolle le texte ; traduit toute autre erreur en `AiException`. Journalise une ligne par appel — jamais la clé ni le contenu. | `AiChatClients`, `AiStatus`, `app.ai.request-timeout` |
+| `AiPrompt` (record) | `systemPrompt`, `history` (`List<Message>`), `userMessage`, `tools` (objet `@Tool` ou null), `toolContext` (`Map`), `username` (**pour le journal uniquement** ; null pour la tâche planifiée, journalisée « tâche planifiée »), `provider` (*étape 9* ; null = fournisseur par défaut). | — |
+| `AiAnswer` (record) | `text`, `truncated` (fin par `max_tokens`), `provider` et `model` qui ont **réellement** répondu (enregistrés par le rapport, renvoyés au front par l'assistant). | — |
 | `AiException` + `AiFailure` (enum) | Une seule exception, un motif : `NOT_CONFIGURED` (503), `REFUSED` (422), `TOO_MANY_STEPS` (422), `TOO_COMPLEX` (422), `PROVIDER_ERROR` (502), `TIMEOUT` (504). Message français prêt à afficher, porté par l'enum. Traduite par **un** handler ajouté au `GlobalExceptionHandler`. | — |
 | `AssistantController` | `GET /api/assistant/status`, `POST /api/assistant/chat`. Aucune logique. | `AssistantService`, `AiStatus` |
-| `AssistantService` | Vérifie l'historique (alternance), convertit en `UserMessage`/`AssistantMessage`, crée l'`AssistantTurn`, appelle `AiClient`, assemble la réponse (texte, brouillons créés, sources consultées). | `AiClient`, `AssistantTools`, `AssistantPrompts`, `UserService` (nom complet / rôle pour les consignes), `Clock` |
+| `AssistantService` | Vérifie le fournisseur demandé (inconnu → 400 « Fournisseur d'IA inconnu… ») et l'historique (alternance), convertit en `UserMessage`/`AssistantMessage`, crée l'`AssistantTurn`, appelle `AiClient`, assemble la réponse (texte, brouillons créés, sources consultées). | `AiClient`, `AssistantTools`, `AssistantPrompts`, `UserService` (nom complet / rôle pour les consignes), `Clock` |
 | `AssistantPrompts` (classe finale) | Texte des consignes système (§4), complété par la date du jour et l'utilisateur. Un seul endroit. | — |
 | `AssistantTurn` | Collecteur propre à **une** question, passé dans `toolContext` sous la clé `assistantTurn` : nom d'utilisateur (auteur d'un brouillon), libellés des sources consultées, brouillons créés (`PurchaseOrderSummary` ; un même bon complété deux fois n'apparaît qu'une fois). Méthodes `synchronized` : les outils tournent sur le thread de l'échéance, la requête HTTP relit ensuite. Le lien vers un brouillon vient donc du serveur, jamais du texte du modèle. | — |
 | `tool/AssistantTools` (`@Component`) | Les 9 méthodes `@Tool` (§3). Chacune : enregistre sa source dans l'`AssistantTurn`, appelle un service, convertit en record compact, borne la taille. | services listés au §3 |
 | `tool/*` (records) | Résultats compacts des outils : `StockOverview`, `ProductSearchResult` (+ `ProductMatch`), `SupplierSearchResult` (+ `SupplierMatch`), `ProductsToOrderResult` (+ `ProductToOrder`), `ProductDetail`, `MovementHistory` (+ `MovementEntry`), `OpenOrders` (+ `OpenOrder`), `OrderDetail` (+ `OrderLine`), `DraftPreparation` ; `StatusLabels` fournit les **libellés français** des statuts (moins de jetons, pas de traduction par le modèle). | — |
-| `dto/` | `AssistantChatRequest`, `AssistantChatMessage`, `AssistantRole` (`USER`, `ASSISTANT`), `AssistantChatResponse`, `AssistantStatusResponse`. | — |
+| `dto/` | `AssistantChatRequest`, `AssistantChatMessage`, `AssistantRole` (`USER`, `ASSISTANT`), `AssistantChatResponse`, `AssistantStatusResponse`, `AssistantProviderStatus` (étape 9). | — |
 
 Le sous-paquet `tool/` est un écart assumé à l'organisation « plate » : il isole ce que lit le modèle de ce
 qu'expose l'API REST (`dto/`). `AssistantTools` n'est volontairement pas `@Transactional` : chaque service ouvre
@@ -457,10 +465,17 @@ Erreurs au format habituel `ApiError { status, message, fieldErrors }`, messages
 
 **`GET /api/assistant/status`** → 200
 ```json
-{ "configured": true, "provider": "anthropic", "model": "claude-opus-5-5" }
+{
+  "configured": true, "provider": "anthropic", "model": "claude-opus-5-5",
+  "providers": [
+    { "id": "anthropic", "label": "Claude", "model": "claude-opus-5-5", "configured": true },
+    { "id": "google-genai", "label": "Gemini", "model": "gemini-3.5-flash", "configured": false }
+  ]
+}
 ```
-`configured=false` quand la clé du fournisseur choisi est absente (`not-set` ou vide) ou que `AI_PROVIDER`
-est inconnu ; `provider` / `model` restent renseignés pour l'affichage.
+*Étape 9* : `provider` / `model` désignent le fournisseur **par défaut** (`AI_PROVIDER`, ou le premier configuré
+si sa clé manque) ; `providers` alimente le sélecteur « Claude | Gemini ». `configured=false` quand **aucun**
+fournisseur n'a de clé (`not-set` ou vide).
 
 **`POST /api/assistant/chat`**
 ```json
@@ -469,7 +484,8 @@ est inconnu ; `provider` / `model` restent renseignés pour l'affichage.
   "history": [
     { "role": "USER", "content": "Comment va le stock ?" },
     { "role": "ASSISTANT", "content": "2 produits sont en rupture et 5 sont à commander…" }
-  ]
+  ],
+  "provider": "google-genai"
 }
 ```
 → 200
@@ -482,9 +498,13 @@ est inconnu ; `provider` / `model` restent renseignés pour l'affichage.
       "expectedDeliveryDate": null, "late": false, "lineCount": 3, "totalAmount": 84.50 }
   ],
   "sources": ["Produits à commander", "Préparation d'un brouillon"],
-  "truncated": false
+  "truncated": false,
+  "provider": "google-genai",
+  "model": "gemini-3.5-flash"
 }
 ```
+- `provider` (requête, *étape 9*) : facultatif, `anthropic` ou `google-genai` ; absent ou null = fournisseur par défaut.
+- `provider` / `model` (réponse, *étape 9*) : fournisseur et modèle qui ont répondu (affichés sous la réponse).
 - `reply` : Markdown restreint (§6.5).
 - `draftOrders` : bons préparés **pendant cette question** (format `PurchaseOrderSummary` existant, déjà connu
   du front) ; vide sinon. Le front affiche « Ouvrir le brouillon BC-… » → `/orders/{id}`.
@@ -494,12 +514,14 @@ est inconnu ; `provider` / `model` restent renseignés pour l'affichage.
 | Code | Cas | Message |
 |---|---|---|
 | 400 | validation (question vide ou trop longue, historique trop long ou mal formé) | messages Bean Validation / « Historique de conversation invalide » |
+| 400 | fournisseur inconnu (*étape 9*) | « Fournisseur d'IA inconnu : « … » (valeurs possibles : anthropic, google-genai) » |
 | 401 / 403 | jeton absent ou expiré | existants |
 | 422 | refus du modèle (`finishReason` `refusal` chez Claude, y compris un refus sans aucun contenu, que Spring AI renvoie comme une réponse sans `Generation` ; `SAFETY`, `PROHIBITED_CONTENT`, `BLOCKLIST`, `SPII`, `RECITATION` chez Gemini) | « L'assistant n'a pas pu répondre à cette demande. Reformulez-la en restant sur le stock, les prévisions ou les commandes. » |
 | 422 | trop d'appels d'outils (`ToolCallLimitExceededException`) | « La question demande trop de recherches à la fois : précisez-la (un produit, un fournisseur ou un bon). » |
 | 422 | limite de jetons atteinte sans aucun texte de réponse (tout le budget consommé en réflexion) | « La question demande trop de travail en une fois : reformulez-la plus précisément. » |
 | 502 | erreur du fournisseur (clé refusée, quota, panne, réseau, texte vide sans limite de jetons atteinte) | « Le service d'IA a renvoyé une erreur. Réessayez dans un instant ; si le problème persiste, vérifiez la clé API. » |
-| 503 | assistant non configuré | « L'assistant IA n'est pas configuré : renseignez la clé API du fournisseur choisi (AI_PROVIDER) dans le fichier .env, puis redémarrez l'application. » |
+| 503 | aucun fournisseur configuré | « L'assistant IA n'est pas configuré : renseignez au moins une clé API (ANTHROPIC_API_KEY pour Claude, GEMINI_API_KEY pour Gemini) dans le fichier .env, puis redémarrez l'application. » |
+| 503 | fournisseur choisi sans clé (*étape 9*) | « Claude n'est pas configuré : clé API absente (ANTHROPIC_API_KEY dans le fichier .env). Choisissez un autre fournisseur. » (même message pour Gemini avec GEMINI_API_KEY) |
 | 504 | échéance globale dépassée (90 s) | « L'assistant n'a pas répondu à temps. Réessayez avec une question plus précise. Si vous aviez demandé un bon, vérifiez la liste des brouillons. » |
 
 ### 7.2 Rapports — `/api/weekly-reports`
@@ -537,8 +559,11 @@ Fichiers : `features/assistant/{assistant.ts,html,scss, assistant.service.ts, as
 ### 8.2 Page « Assistant IA »
 
 - `app-page-header` « Assistant IA », sous-titre « Posez vos questions sur le stock, les prévisions et les
-  commandes. Les réponses s'appuient sur les données de MakerHub. » ; à droite, pastille du modèle
-  (`badge--primary`, ex. « Claude · claude-opus-5-5 ») et bouton « Nouvelle conversation ».
+  commandes. Les réponses s'appuient sur les données de MakerHub. » ; à droite, bouton « Nouvelle conversation ».
+- *Étape 9* : **sélecteur « Claude | Gemini »** (fournisseur de la prochaine question, envoyé dans `provider`).
+  Sélection initiale : le dernier choix mémorisé dans le `localStorage` du navigateur, sinon le fournisseur par
+  défaut. Un fournisseur sans clé est grisé, avec l'infobulle « Clé API absente (fichier .env) ». Sous chaque
+  réponse, mention discrète du fournisseur et du modèle qui ont répondu (ex. « Gemini · gemini-3.5-flash-lite »).
 - Au chargement : `GET /api/assistant/status`. Pendant l'appel : `app-loading-state`. Erreur : `app-error-state`.
   **Non configuré** : `app-empty-state` (icône `power_off`) « L'assistant IA n'est pas configuré. Ajoutez la
   clé API dans le fichier .env (voir .env.example) puis redémarrez l'application. » ; zone de saisie masquée.
@@ -580,11 +605,16 @@ Fichiers : `features/assistant/{assistant.ts,html,scss, assistant.service.ts, as
 ```ts
 export type AssistantRole = 'USER' | 'ASSISTANT';
 export interface AssistantChatMessage { role: AssistantRole; content: string; }
-export interface AssistantChatRequest { message: string; history: AssistantChatMessage[]; }
+// Étape 9 : champs provider / model / providers ajoutés (version exacte : shared/models/assistant.ts)
+export interface AssistantChatRequest { message: string; history: AssistantChatMessage[]; provider?: string | null; }
 export interface AssistantChatResponse {
   reply: string; draftOrders: PurchaseOrderSummary[]; sources: string[]; truncated: boolean;
+  provider: string; model: string;
 }
-export interface AssistantStatus { configured: boolean; provider: string; model: string; }
+export interface AssistantProviderStatus { id: string; label: string; model: string; configured: boolean; }
+export interface AssistantStatus {
+  configured: boolean; provider: string; model: string; providers: AssistantProviderStatus[];
+}
 
 export type GenerationMode = 'SCHEDULED' | 'MANUAL';
 export interface WeeklyReportSummary {
@@ -600,11 +630,14 @@ export interface WeeklyReportDetail extends WeeklyReportSummary { content: strin
 
 Ajouts à `backend/src/main/resources/application.yaml` (aucune clé dans le dépôt) :
 
+Version à jour (étape 9 : plus de `spring.ai.model.chat`, les deux modèles sont créés) :
+
 ```yaml
 spring:
   ai:
-    model:
-      chat: ${AI_PROVIDER:anthropic}
+    chat:
+      client:
+        enabled: false      # AiConfig construit un ChatClient par modèle (AiChatClients)
     anthropic:
       api-key: ${ANTHROPIC_API_KEY:not-set}
       timeout: 60s          # par requête HTTP (défaut SDK : 60 s)
@@ -615,7 +648,7 @@ spring:
         # NE JAMAIS définir temperature, top-p, top-k ni tool-choice : 400 sur claude-opus-5-5
     google:
       genai:
-        api-key: ${GEMINI_API_KEY:not-set}   # jamais vide : une clé vide empêche le démarrage
+        api-key: ${GEMINI_API_KEY:not-set}   # not-set = pas de clé (une clé vide est aussi traitée comme absente)
         chat:
           model: ${GEMINI_MODEL:gemini-3.5-flash}
           max-output-tokens: 8192
@@ -637,18 +670,24 @@ spring:
 
 app:
   ai:
+    # Fournisseur par défaut (sélection initiale de la page Assistant, rapport hebdomadaire)
+    default-provider: ${AI_PROVIDER:anthropic}
     # Échéance globale d'une question ou d'un rapport ; « 0 » = pas d'échéance (tests, même thread)
     request-timeout: 90s
   reports:
     weekly-cron: "0 0 7 * * MON"
 ```
 
-**`.env.example`** (extrait exact) :
+**`.env.example`** (extrait) :
 
 ```properties
-# Clés API : seule celle du fournisseur choisi est nécessaire. Remplacer "not-set" par la clé.
-# Sans clé, l'application fonctionne normalement ; seuls l'assistant IA et le rapport hebdomadaire
-# répondent « non configuré ». Ne jamais laisser une clé vide : avec Gemini, l'application ne démarrerait pas.
+# Fournisseur PAR DÉFAUT : "anthropic" (Claude) ou "google-genai" (Gemini).
+# Les deux sont proposés sur la page Assistant (choix à chaque question) dès que leur clé est renseignée.
+AI_PROVIDER=anthropic
+
+# Clés API : renseigner l'une, l'autre ou les deux. Remplacer "not-set" par la clé.
+# Sans aucune clé, l'application fonctionne normalement ; seuls l'assistant IA et le rapport hebdomadaire
+# répondent « non configuré ». Un fournisseur sans clé est grisé dans le sélecteur de la page Assistant.
 ANTHROPIC_API_KEY=not-set
 GEMINI_API_KEY=not-set
 
@@ -690,18 +729,20 @@ défaut de Spring AI, n'est plus ouvert aux nouveaux comptes (voir la recette, �
 | Coût | Ordre de grandeur par question : 8 à 15 k jetons d'entrée par aller-retour (consignes ≈ 1,5 k, définitions d'outils ≈ 2 k, historique, résultats), 2 à 4 allers-retours. Pas d'appel au démarrage, un rapport automatique par semaine. Optimisation possible plus tard : cache des consignes et des outils (`AnthropicCacheStrategy.SYSTEM_AND_TOOLS`), non retenue maintenant (YAGNI). |
 | Reprises | Anthropic : 1 reprise SDK. Gemini : 2 tentatives (`spring.ai.retry`), les erreurs 4xx ne sont pas reprises (`on-client-errors=false`). |
 | Erreurs du fournisseur | Toute exception de l'appel qui n'est pas une `AiException` ni une `ToolCallLimitExceededException` → `PROVIDER_ERROR` (502). Pas de dépendance aux classes d'erreur des SDK : identique pour les deux fournisseurs. Réponse sans texte une fois la réflexion écartée (hors `max_tokens`) → 502. Réponse **sans aucune** `Generation` → 422 `REFUSED` : c'est ce que renvoie `AnthropicChatModel` 2.0.1 quand Claude refuse sans écrire un mot (contenu vide : la réponse est construite sans métadonnées, la raison de fin `refusal` est perdue — vérifié dans le code de `internalCall`) ; une vraie panne lève une exception et n'arrive jamais à ce cas. |
-| Fournisseur absent | `AI_PROVIDER` inconnu → pas de `ChatModel` ni de `ChatClient.Builder` → `ObjectProvider` vide → « non configuré » (journal `WARN` au démarrage), l'application démarre. |
-| Journalisation | `AiClient` : une ligne `INFO` par appel (utilisateur ou « tâche planifiée », fournisseur, modèle, durée, jetons entrée/sortie, longueur du message, issue `OK`, `TRUNCATED`, `REFUSED`, `TIMEOUT`…). `AssistantService` : une ligne par question avec les libellés des outils appelés et le nombre de brouillons préparés. `AiStatus` : une ligne au démarrage (configuré ou non, et pourquoi). **Jamais** la clé, le texte de la question, de la réponse ou des résultats d'outils. Erreur fournisseur : `WARN` avec la classe de l'exception et son message (les SDK n'y mettent pas la clé). Observations Spring AI de contenu laissées à `false`. |
+| Fournisseur absent | *Étape 9* : les deux `ChatModel` sont toujours créées. `AI_PROVIDER` inconnu → journal `WARN` au démarrage et le premier fournisseur configuré sert de défaut (aucun → « non configuré »). Fournisseur choisi sans clé → 503 qui le nomme, sans appel réseau. L'application démarre dans tous les cas. Pas de repli automatique vers l'autre fournisseur en cas d'erreur : l'utilisateur choisit lui-même. |
+| Journalisation | `AiClient` : une ligne `INFO` par appel (utilisateur ou « tâche planifiée », fournisseur, modèle, durée, jetons entrée/sortie, longueur du message, issue `OK`, `TRUNCATED`, `REFUSED`, `TIMEOUT`…). `AssistantService` : une ligne par question avec les libellés des outils appelés et le nombre de brouillons préparés. `AiStatus` : au démarrage, une ligne par fournisseur (modèle, configuré ou non) et le fournisseur par défaut. **Jamais** la clé, le texte de la question, de la réponse ou des résultats d'outils. Erreur fournisseur : `WARN` avec la classe de l'exception et son message (les SDK n'y mettent pas la clé). Observations Spring AI de contenu laissées à `false`. |
 | Concurrence | Écriture via le moteur existant (verrou `PROPOSAL_LOCK_KEY`) ; rapport protégé par la contrainte unique. Pas de limitation de débit par utilisateur (une question à la fois côté front ; point ouvert). |
 
 ---
 
 ## 11. Stratégie de test (aucune clé, aucun réseau)
 
-Le contexte de test garde `AI_PROVIDER=anthropic` et la clé `not-set` : par défaut tout le module est
-« non configuré ». Pour les cas « configuré », les classes de test déclarent
-`@TestPropertySource(properties = "spring.ai.anthropic.api-key=test-key")` et remplacent l'unique
-`ChatModel` par `@MockitoBean ChatModel` (ou une `ChatModel` scénarisée) : aucun appel réseau n'est possible.
+Le contexte de test fixe `app.ai.default-provider=anthropic` et les deux clés à `not-set` : par défaut tout le
+module est « non configuré ». Pour les cas « configuré », les classes de test déclarent
+des clés de test (`spring.ai.anthropic.api-key=test-key`, et depuis l'étape 9 `spring.ai.google.genai.api-key=test-key`)
+et remplacent les modèles par des `@MockitoBean` (`AnthropicChatModel` et `GoogleGenAiChatModel`, scénarisés par
+`ScriptedChatModel` dans `AiIntegrationTest`) : aucun appel réseau n'est possible, et un test peut vérifier
+qu'une question qui choisit Gemini n'appelle que Gemini.
 Point technique : le faux modèle doit renvoyer des options d'appel d'outils
 (`getDefaultOptions()` → `ToolCallingChatOptions`) pour que `ChatClient` transmette les outils.
 

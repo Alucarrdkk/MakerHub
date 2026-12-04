@@ -17,10 +17,17 @@ export interface AssistantChatMessage {
   content: string;
 }
 
-/** Corps de POST /api/assistant/chat : la question et les derniers échanges réussis. */
+/** Identifiant d'un fournisseur d'IA (mêmes valeurs que AI_PROVIDER côté serveur). */
+export type AiProvider = 'anthropic' | 'google-genai';
+
+/**
+ * Corps de POST /api/assistant/chat : la question, les derniers échanges réussis et, facultatif,
+ * le fournisseur choisi sur la page (absent : fournisseur par défaut du serveur).
+ */
 export interface AssistantChatRequest {
   message: string;
   history: AssistantChatMessage[];
+  provider?: AiProvider;
 }
 
 /** Réponse de POST /api/assistant/chat. */
@@ -33,13 +40,30 @@ export interface AssistantChatResponse {
   sources: string[];
   /** Réponse coupée faute de place : affichée avec la mention « Réponse incomplète ». */
   truncated: boolean;
+  /** Fournisseur et modèle qui ont réellement répondu, affichés sous la réponse. */
+  provider: AiProvider;
+  model: string;
 }
 
-/** Réponse de GET /api/assistant/status. `provider` et `model` sont renseignés même sans clé. */
+/** Un fournisseur d'IA proposé sur la page : utilisable seulement si sa clé API est renseignée. */
+export interface AssistantProviderInfo {
+  id: AiProvider;
+  /** Nom affiché (« Claude », « Gemini »), fourni par le serveur. */
+  label: string;
+  model: string;
+  configured: boolean;
+}
+
+/**
+ * Réponse de GET /api/assistant/status. `provider` et `model` désignent le fournisseur par défaut ;
+ * `configured` vaut true dès qu'au moins un fournisseur est utilisable.
+ */
 export interface AssistantStatus {
   configured: boolean;
+  // Chaîne libre : si aucun fournisseur n'est configuré, le serveur renvoie AI_PROVIDER tel quel (même inconnu)
   provider: string;
   model: string;
+  providers: AssistantProviderInfo[];
 }
 
 // --- Limites de la conversation : mêmes valeurs que la validation du backend (§5) ---
@@ -57,15 +81,16 @@ export const HISTORY_MESSAGE_MAX_LENGTH = 4000;
  */
 export const AI_REQUEST_TIMEOUT_MS = 100_000;
 
-/** Nom affiché du fournisseur d'IA (valeurs de AI_PROVIDER). */
-const PROVIDER_LABELS: Record<string, string> = {
-  anthropic: 'Claude',
-  'google-genai': 'Gemini',
-};
-
-/** Pastille du modèle, ex. « Claude · claude-opus-5-5 ». Un fournisseur inconnu est affiché tel quel. */
-export function modelLabel(status: AssistantStatus): string {
-  return `${PROVIDER_LABELS[status.provider] ?? status.provider} · ${status.model}`;
+/**
+ * Qui a répondu, ex. « Claude · claude-opus-5-5 ». Le nom vient de la liste du statut ;
+ * un fournisseur absent de la liste est affiché par son identifiant.
+ */
+export function answeredByLabel(
+  providers: readonly AssistantProviderInfo[],
+  response: Pick<AssistantChatResponse, 'provider' | 'model'>,
+): string {
+  const label = providers.find((provider) => provider.id === response.provider)?.label;
+  return `${label ?? response.provider} · ${response.model}`;
 }
 
 // --- Messages d'erreur de l'IA ---
