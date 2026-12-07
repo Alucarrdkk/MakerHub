@@ -108,6 +108,14 @@
   );
 }
 
+/* Icône d'un bouton d'icône (cloche, œil du mot de passe, actions des tableaux) : elle prend la taille prévue
+   par le thème (icon-size de _theme). Sans cette règle, la police des icônes impose 24 px alors que Material
+   calcule la marge intérieure du bouton pour une icône de 20 px : l'icône est décalée de 2 px vers la droite
+   et vers le bas. */
+.mat-mdc-icon-button .mat-icon {
+  @include icons.size(var(--mat-icon-button-icon-size));
+}
+
 /* Bouton d'icône destructif dans un tableau : neutre au repos, rouge au survol. */
 .danger-icon-button:not(:disabled):hover {
   @include mat.icon-button-overrides(
