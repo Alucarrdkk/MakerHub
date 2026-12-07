@@ -20,7 +20,7 @@ final class OrderTestData {
     static final Instant NOW = Instant.parse("2026-11-10T10:00:00Z");
     static final User AUTHOR = new User("magasinier", "hash", "Marc Magasinier", Role.MAGASINIER);
     static final User RESPONSIBLE = new User("responsable", "hash", "Rita Responsable", Role.RESPONSABLE);
-    /** Même valeur que app.orders.approval-threshold dans les propriétés de test. */
+    /** Seuil d'approbation d'origine des paramètres de gestion (migration V9), comme dans la base de test. */
     static final BigDecimal APPROVAL_THRESHOLD = new BigDecimal("500.00");
 
     private OrderTestData() {

@@ -88,10 +88,6 @@ server:
 app:
   # Fuseau horaire de l'atelier : définit « aujourd'hui » pour les dates de rupture estimées
   time-zone: ${APP_TIME_ZONE:Europe/Brussels}
-  orders:
-    # Montant total (euros, hors taxes) au-delà duquel un bon doit être approuvé par un responsable.
-    # Seul endroit où il est défini ; contrôlé au démarrage (un montant négatif empêche le démarrage)
-    approval-threshold: ${ORDER_APPROVAL_THRESHOLD:500.00}
   # Vérification des ruptures prévues et des livraisons en retard (notifications)
   notifications:
     # Tous les jours à 7 h (secondes minutes heures jour mois jour-de-semaine), dans le fuseau app.time-zone

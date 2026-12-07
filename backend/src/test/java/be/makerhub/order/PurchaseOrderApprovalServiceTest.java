@@ -40,6 +40,8 @@ import be.makerhub.notification.NotificationService;
 import be.makerhub.notification.NotificationType;
 import be.makerhub.order.dto.PurchaseOrderDetail;
 import be.makerhub.product.Product;
+import be.makerhub.settings.AppSettingsService;
+import be.makerhub.settings.SettingsTestData;
 import be.makerhub.supplier.Supplier;
 import be.makerhub.user.UserService;
 
@@ -66,6 +68,9 @@ class PurchaseOrderApprovalServiceTest {
     @Mock
     private NotificationService notificationService;
 
+    @Mock
+    private AppSettingsService appSettingsService;
+
     private PurchaseOrderApprovalService approvalService;
 
     private final Supplier supplier = supplier(1L, "Atelier Fournitures", 6);
@@ -74,11 +79,11 @@ class PurchaseOrderApprovalServiceTest {
     @BeforeEach
     void setUp() {
         approvalService = new PurchaseOrderApprovalService(purchaseOrderService, userService, notificationService,
-                Clock.fixed(NOW, ZoneOffset.UTC));
+                appSettingsService, Clock.fixed(NOW, ZoneOffset.UTC));
         // lenient : le retrait ne lit aucun utilisateur, et une action refusée ne lit pas toujours le seuil
         lenient().when(userService.getByUsername("magasinier")).thenReturn(AUTHOR);
         lenient().when(userService.getByUsername("responsable")).thenReturn(RESPONSIBLE);
-        lenient().when(purchaseOrderService.approvalThreshold()).thenReturn(APPROVAL_THRESHOLD);
+        lenient().when(appSettingsService.current()).thenReturn(SettingsTestData.DEFAULT_SETTINGS);
     }
 
     // ---------- Validation directe ----------
@@ -130,10 +135,10 @@ class PurchaseOrderApprovalServiceTest {
         verifyNoMoreInteractions(notificationService);
     }
 
-    /** Le seuil vient du PurchaseOrderService (configuration), jamais d'une constante du circuit. */
+    /** Le seuil vient des paramètres de gestion, relus à chaque action, jamais d'une constante du circuit. */
     @Test
-    void validate_usesTheThresholdGivenByThePurchaseOrderService() {
-        when(purchaseOrderService.approvalThreshold()).thenReturn(new BigDecimal("1000.00"));
+    void validate_usesTheThresholdOfTheCurrentSettings() {
+        when(appSettingsService.current()).thenReturn(SettingsTestData.withApprovalThreshold("1000.00"));
         PurchaseOrder order = givenLockedOrder(orderWith(300));
 
         approvalService.validate(ORDER_ID, "magasinier");

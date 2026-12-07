@@ -98,12 +98,17 @@ Swagger : http://localhost:8080/swagger-ui.html
   inférieur ; pas de date si la consommation est nulle et le stock positif).
 - Statut d'un produit (`ForecastStatus`, premier qui correspond) : `OUT_OF_STOCK` (stock = 0) ;
   `CRITICAL` (jours avant rupture < délai fournisseur) ; `TO_ORDER` (stock ≤ seuil minimum, ou jours avant
-  rupture ≤ délai fournisseur + 7 j de marge) ; `OK` sinon. Formules et constantes : `ForecastCalculator`.
+  rupture ≤ délai fournisseur + marge, 7 j par défaut) ; `OK` sinon. Formules : `ForecastCalculator`.
 - Les comparaisons se font sur les valeurs exactes ; l'arrondi ne sert qu'à l'affichage. Pour les calculs
   des étapes suivantes, utiliser `ForecastService.calculateAll()` / `calculateFor()` (valeurs non arrondies).
-- Quantité proposée = consommation moyenne × (délai fournisseur + 14 j de couverture) + seuil minimum
+- Quantité proposée = consommation moyenne × (délai fournisseur + couverture, 14 j par défaut) + seuil minimum
   − stock actuel − quantités déjà en commande, arrondie au conditionnement supérieur.
-- Situation inhabituelle : consommation des 7 derniers jours > 1,5 × la moyenne sur 30 jours.
+- Situation inhabituelle : consommation des 7 derniers jours > coefficient (1,5 par défaut) × la moyenne sur 30 jours.
+- Paramètres de gestion (`settings`, `AppSettingsService.current()`) : seuil d'approbation, marge « À commander »,
+  jours de couverture et coefficient de hausse inhabituelle vivent dans la table à une ligne `app_settings`
+  (V9), seule source de ces valeurs (jamais de constante ni de propriété). `GET /api/settings` pour les deux
+  rôles, `PUT` pour le responsable seul (page `/settings`) ; un changement s'applique immédiatement, sans
+  redémarrage. Les fenêtres de 30 j et 7 j restent fixes (cahier des charges).
 - Propositions (`OrderProposalService`, calcul dans `OrderQuantityCalculator`) : produits dont la prévision
   n'est pas `OK` ; « déjà en commande » = commandé − reçu des bons `VALIDATED` / `PARTIALLY_RECEIVED` ;
   un produit déjà présent dans un brouillon est ignoré ; un brouillon par fournisseur (le brouillon
@@ -114,7 +119,7 @@ Swagger : http://localhost:8080/swagger-ui.html
   `CLOSED`. Les règles de statut sont dans l'entité `PurchaseOrder` ; toute écriture passe par
   `PurchaseOrderService.getOrderForUpdate`.
 - Approbation (`PurchaseOrderApprovalService`, conception : `docs/architecture/approbation-des-bons.md`) :
-  seuil `app.orders.approval-threshold` (500 € par défaut, `ORDER_APPROVAL_THRESHOLD`), jamais écrit ailleurs.
+  seuil lu dans les paramètres de gestion (500 € par défaut, réglable par le responsable).
   Total ≤ seuil : le magasinier valide. Total > seuil (strictement) : le magasinier ne peut que **soumettre**
   (`DRAFT` → `PENDING_APPROVAL`, plus modifiable ; valider renvoie 403) ; un responsable **approuve**
   (→ `VALIDATED`) ou **refuse** avec un motif obligatoire (→ `DRAFT`, motif conservé) ; le magasinier peut
@@ -129,7 +134,7 @@ Swagger : http://localhost:8080/swagger-ui.html
 - Répartition des rôles (vérifiée par le serveur : `SecurityConfig` pour les routes, entité pour le montant) :
   les deux rôles gèrent produits, mouvements, réceptions, soldes, brouillons, propositions, PDF et l'assistant ;
   le **responsable seul** approuve / refuse, annule un bon validé, crée / modifie / supprime un fournisseur
-  (le magasinier les consulte) et gère les comptes.
+  (le magasinier les consulte), gère les comptes et règle les paramètres de gestion.
 - Notifications : `target_role` NULL = communes à tous (cas ci-dessous), sinon visibles du seul rôle ciblé
   (`APPROVAL_REQUESTED` → responsables ; `ORDER_APPROVED` / `ORDER_REJECTED` → magasiniers). Une notification
   dont l'action est faite (demande traitée, bon resoumis) est marquée lue dans la même transaction.
@@ -189,3 +194,4 @@ Chaque étape est vérifiée (build, tests, navigateur) avant la suivante.
 | 8 | Assistant IA et rapport hebdomadaire (conception : `docs/architecture/assistant-ia.md`) | fait — recette faite avec Gemini (`gemini-3.5-flash-lite`), Claude non testé |
 | 8b | Circuit d'approbation des bons au-delà d'un seuil et répartition des rôles (conception : `docs/architecture/approbation-des-bons.md`) | fait |
 | 9 | Finitions et documentation de défense (index : `docs/README.md`) | fait |
+| 10 | Paramètres de gestion réglables par le responsable (seuil d'approbation, marge, couverture, hausse inhabituelle) | fait |

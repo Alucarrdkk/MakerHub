@@ -11,7 +11,8 @@ import be.makerhub.product.Product;
 /**
  * Texte qui explique, en français et chiffres à l'appui, la quantité d'une ligne proposée automatiquement.
  * Il est enregistré avec la ligne : le magasinier comprend la proposition, et l'assistant IA pourra
- * la réexpliquer plus tard. C'est le SEUL endroit où ce texte est construit.
+ * la réexpliquer plus tard. C'est le SEUL endroit où ce texte est construit. La couverture citée est celle du
+ * calcul (paramètre en vigueur au moment de la proposition) : le texte reste juste si le paramètre change ensuite.
  *
  * Exemple : « Consommation moyenne 0,47/jour × (délai 10 j + couverture 14 j) = 11,2 ; + seuil minimum 10 ;
  * − stock 4 ; − déjà en commande 10 ; besoin 7,2 → 10 (conditionnement de 5). »
@@ -30,7 +31,7 @@ public final class ProposalJustification {
     public static String build(Product product, Forecast forecast, long quantityOnOrder, OrderQuantity result) {
         String calculation = "Consommation moyenne " + decimal(forecast.averageDailyConsumption(), 2) + "/jour"
                 + " × (délai " + product.getSupplier().getLeadTimeDays() + " j"
-                + " + couverture " + OrderQuantityCalculator.COVERAGE_DAYS + " j)"
+                + " + couverture " + result.coverageDays() + " j)"
                 + " = " + decimal(result.coverageNeed(), 1)
                 + " ; + seuil minimum " + product.getMinThreshold()
                 + " ; − stock " + product.getCurrentStock()

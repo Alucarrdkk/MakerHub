@@ -52,7 +52,10 @@ export interface Forecast {
    */
   estimatedStockoutDate: string | null;
   status: ForecastStatus;
-  /** Vrai si la consommation des 7 derniers jours dépasse 1,5 × la moyenne sur 30 jours. */
+  /**
+   * Vrai si la consommation des 7 derniers jours dépasse le coefficient de hausse inhabituelle
+   * × la moyenne sur 30 jours (coefficient réglable dans « Paramètres », voir Settings).
+   */
   unusualConsumption: boolean;
 }
 

@@ -20,7 +20,7 @@ import be.makerhub.ai.dto.AssistantRole;
 import be.makerhub.ai.dto.AssistantStatusResponse;
 import be.makerhub.ai.tool.AssistantTools;
 import be.makerhub.common.InvalidRequestException;
-import be.makerhub.order.PurchaseOrderService;
+import be.makerhub.settings.AppSettingsService;
 import be.makerhub.user.User;
 import be.makerhub.user.UserService;
 
@@ -44,17 +44,17 @@ public class AssistantService {
     private final AiStatus aiStatus;
     private final AssistantTools assistantTools;
     private final UserService userService;
-    // Seuil d'approbation des bons, rappelé dans les consignes (lu dans la configuration par ce service)
-    private final PurchaseOrderService purchaseOrderService;
+    // Paramètres de gestion rappelés dans les consignes (seuil d'approbation, marge, couverture, coefficient)
+    private final AppSettingsService appSettingsService;
     private final Clock clock;
 
     public AssistantService(AiClient aiClient, AiStatus aiStatus, AssistantTools assistantTools,
-                            UserService userService, PurchaseOrderService purchaseOrderService, Clock clock) {
+                            UserService userService, AppSettingsService appSettingsService, Clock clock) {
         this.aiClient = aiClient;
         this.aiStatus = aiStatus;
         this.assistantTools = assistantTools;
         this.userService = userService;
-        this.purchaseOrderService = purchaseOrderService;
+        this.appSettingsService = appSettingsService;
         this.clock = clock;
     }
 
@@ -84,7 +84,7 @@ public class AssistantService {
         User user = userService.getByUsername(username);
         AssistantTurn turn = new AssistantTurn(username, user.getRole());
         String systemPrompt = AssistantPrompts.systemPrompt(LocalDate.now(clock), clock.getZone(),
-                user.getFullName(), user.getRole(), purchaseOrderService.approvalThreshold());
+                user.getFullName(), user.getRole(), appSettingsService.current());
         try {
             AiAnswer answer = aiClient.generate(new AiPrompt(systemPrompt, toMessages(history), request.message(),
                     assistantTools, Map.of(AssistantTurn.CONTEXT_KEY, turn), username, provider));

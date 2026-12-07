@@ -9,6 +9,7 @@ import org.springframework.transaction.annotation.Transactional;
 import be.makerhub.notification.NotificationService;
 import be.makerhub.notification.NotificationType;
 import be.makerhub.order.dto.PurchaseOrderDetail;
+import be.makerhub.settings.AppSettingsService;
 import be.makerhub.user.UserService;
 
 /**
@@ -31,13 +32,17 @@ public class PurchaseOrderApprovalService {
     private final PurchaseOrderService purchaseOrderService;
     private final UserService userService;
     private final NotificationService notificationService;
+    // Seuil d'approbation actuel : relu à chaque action, un changement s'applique donc immédiatement
+    private final AppSettingsService appSettingsService;
     private final Clock clock;
 
     public PurchaseOrderApprovalService(PurchaseOrderService purchaseOrderService, UserService userService,
-                                        NotificationService notificationService, Clock clock) {
+                                        NotificationService notificationService,
+                                        AppSettingsService appSettingsService, Clock clock) {
         this.purchaseOrderService = purchaseOrderService;
         this.userService = userService;
         this.notificationService = notificationService;
+        this.appSettingsService = appSettingsService;
         this.clock = clock;
     }
 
@@ -51,7 +56,7 @@ public class PurchaseOrderApprovalService {
     public PurchaseOrderDetail validate(Long orderId, String username) {
         PurchaseOrder order = purchaseOrderService.getOrderForUpdate(orderId);
         order.validate(userService.getByUsername(username), clock.instant(), expectedDeliveryDate(order),
-                purchaseOrderService.approvalThreshold());
+                appSettingsService.current().approvalThreshold());
         PurchaseOrderDetail detail = purchaseOrderService.toDetail(order);
         notificationService.markOrderNotificationsAsRead(orderId, NotificationType.ORDER_REJECTED);
         return detail;
@@ -65,7 +70,7 @@ public class PurchaseOrderApprovalService {
     public PurchaseOrderDetail submit(Long orderId, String username) {
         PurchaseOrder order = purchaseOrderService.getOrderForUpdate(orderId);
         order.submitForApproval(userService.getByUsername(username), clock.instant(),
-                purchaseOrderService.approvalThreshold());
+                appSettingsService.current().approvalThreshold());
         PurchaseOrderDetail detail = purchaseOrderService.toDetail(order);
         notificationService.markOrderNotificationsAsRead(orderId, NotificationType.ORDER_REJECTED);
         notificationService.notifyApprovalRequested(detail);

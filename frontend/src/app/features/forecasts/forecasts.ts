@@ -13,6 +13,7 @@ import { PageHeader } from '../../shared/components/page-header/page-header';
 import { EmptyState, ErrorState, LoadingState } from '../../shared/components/states/states';
 import { StockoutEstimate } from '../../shared/components/stockout-estimate/stockout-estimate';
 import { getErrorMessage } from '../../shared/models/api-error';
+import { Settings } from '../../shared/models/settings';
 import {
   countForecasts,
   filterForecasts,
@@ -22,6 +23,7 @@ import {
   ForecastScope,
   ForecastStatus,
 } from '../../shared/models/forecast';
+import { SettingsService } from '../settings/settings.service';
 import { ForecastService } from './forecast.service';
 
 /**
@@ -53,6 +55,7 @@ import { ForecastService } from './forecast.service';
 })
 export class Forecasts {
   private readonly forecastService = inject(ForecastService);
+  private readonly settingsService = inject(SettingsService);
 
   /** Ordre des colonnes affichées par mat-table. */
   readonly columns = ['product', 'supplier', 'stock', 'consumption', 'stockout', 'status'];
@@ -69,8 +72,15 @@ export class Forecasts {
   /** Message affiché à la place du tableau si le chargement a échoué. */
   readonly loadError = signal<string | null>(null);
 
+  /**
+   * Paramètres courants (marge « À commander », coefficient de hausse inhabituelle), cités dans l'aide.
+   * Reste null si leur lecture échoue : l'aide prend alors une formulation sans chiffre.
+   */
+  readonly settings = signal<Settings | null>(null);
+
   constructor() {
     this.loadForecasts();
+    this.loadSettings();
   }
 
   loadForecasts(): void {
@@ -86,6 +96,14 @@ export class Forecasts {
         this.loading.set(false);
         this.loadError.set(getErrorMessage(error));
       },
+    });
+  }
+
+  /** Échec silencieux : l'aide n'est qu'un complément, elle ne doit pas bloquer la page. */
+  private loadSettings(): void {
+    this.settingsService.get().subscribe({
+      next: (settings) => this.settings.set(settings),
+      error: () => this.settings.set(null),
     });
   }
 

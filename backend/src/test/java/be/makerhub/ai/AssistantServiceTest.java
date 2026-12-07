@@ -32,7 +32,8 @@ import be.makerhub.ai.dto.AssistantRole;
 import be.makerhub.ai.dto.AssistantStatusResponse;
 import be.makerhub.ai.tool.AssistantTools;
 import be.makerhub.common.InvalidRequestException;
-import be.makerhub.order.PurchaseOrderService;
+import be.makerhub.settings.AppSettingsService;
+import be.makerhub.settings.SettingsTestData;
 import be.makerhub.order.PurchaseOrderStatus;
 import be.makerhub.order.dto.PurchaseOrderSummary;
 import be.makerhub.user.Role;
@@ -59,17 +60,17 @@ class AssistantServiceTest {
     private UserService userService;
 
     @Mock
-    private PurchaseOrderService purchaseOrderService;
+    private AppSettingsService appSettingsService;
 
     private AssistantService assistantService;
 
     @BeforeEach
     void setUp() {
         AiStatus status = new AiStatus("anthropic", "test-key", "claude-opus-5-5", "not-set", "gemini-3.5-flash-lite");
-        assistantService = new AssistantService(aiClient, status, assistantTools, userService, purchaseOrderService,
+        assistantService = new AssistantService(aiClient, status, assistantTools, userService, appSettingsService,
                 CLOCK);
-        // lenient : seules les questions envoyées au modèle lisent le seuil (pas le statut ni un historique refusé)
-        lenient().when(purchaseOrderService.approvalThreshold()).thenReturn(new BigDecimal("500.00"));
+        // lenient : seules les questions envoyées au modèle lisent les paramètres (pas le statut ni un historique refusé)
+        lenient().when(appSettingsService.current()).thenReturn(SettingsTestData.DEFAULT_SETTINGS);
     }
 
     /** Fournisseur par défaut, puis chaque fournisseur dans l'ordre fixe (Claude, Gemini) avec son état. */

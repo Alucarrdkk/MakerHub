@@ -10,8 +10,8 @@ import org.junit.jupiter.api.Test;
 /**
  * Tests unitaires des formules de prévision (aucune base, aucun Spring : de simples appels de méthode).
  *
- * Repères utilisés dans les tests de statut : délai fournisseur de 4 jours, donc fenêtre de commande
- * = 4 + 7 (marge) = 11 jours. Une consommation de 300 sorties sur 30 jours donne 10 par jour,
+ * Repères utilisés dans les tests de statut : délai fournisseur de 4 jours et règles d'origine (marge de 7 jours,
+ * coefficient 1,5), donc fenêtre de commande = 4 + 7 (marge) = 11 jours. Une consommation de 300 sorties sur 30 jours donne 10 par jour,
  * si bien qu'un stock de 39 correspond à 3,9 jours avant rupture, 40 à 4,0 jours, etc.
  */
 class ForecastCalculatorTest {
@@ -22,6 +22,8 @@ class ForecastCalculatorTest {
     private static final long TEN_PER_DAY = 300;
     // Seuil bas : dans les tests de délai, le stock reste toujours au-dessus du seuil
     private static final int LOW_THRESHOLD = 1;
+    // Paramètres de gestion d'origine : marge de 7 jours, coefficient de consommation inhabituelle 1,5
+    private static final ForecastRules DEFAULT_RULES = new ForecastRules(7, 1.5);
 
     // ---------- Consommations ----------
 
@@ -197,8 +199,33 @@ class ForecastCalculatorTest {
         assertThat(calculate(100, 5, 0, 0).unusualConsumption()).isFalse();
     }
 
-    /** Raccourci : délai de 4 jours et date du jour fixe, seuls les paramètres qui varient sont passés. */
+    // ---------- Règles réglables (paramètres de gestion) ----------
+
+    /** 12 jours avant rupture : au-delà de 4 + 7, mais dans 4 + 10 quand la marge passe à 10 jours. */
+    @Test
+    void status_usesTheOrderMarginReceived() {
+        assertThat(calculate(120, LOW_THRESHOLD, TEN_PER_DAY, 0).status()).isEqualTo(ForecastStatus.OK);
+
+        Forecast widerMargin = ForecastCalculator.calculate(120, LOW_THRESHOLD, LEAD_TIME_DAYS, TEN_PER_DAY, 0, TODAY,
+                new ForecastRules(10, 1.5));
+
+        assertThat(widerMargin.status()).isEqualTo(ForecastStatus.TO_ORDER);
+    }
+
+    /** 3,14 par jour contre 2 en moyenne (× 1,57) : inhabituel à 1,5, normal quand le coefficient passe à 2. */
+    @Test
+    void unusualConsumption_usesTheRatioReceived() {
+        assertThat(calculate(100, 5, 60, 22).unusualConsumption()).isTrue();
+
+        Forecast higherRatio = ForecastCalculator.calculate(100, 5, LEAD_TIME_DAYS, 60, 22, TODAY,
+                new ForecastRules(7, 2.0));
+
+        assertThat(higherRatio.unusualConsumption()).isFalse();
+    }
+
+    /** Raccourci : délai de 4 jours, date du jour fixe et règles d'origine ; seuls les paramètres qui varient sont passés. */
     private static Forecast calculate(int stock, int threshold, long outLast30Days, long outLast7Days) {
-        return ForecastCalculator.calculate(stock, threshold, LEAD_TIME_DAYS, outLast30Days, outLast7Days, TODAY);
+        return ForecastCalculator.calculate(stock, threshold, LEAD_TIME_DAYS, outLast30Days, outLast7Days, TODAY,
+                DEFAULT_RULES);
     }
 }

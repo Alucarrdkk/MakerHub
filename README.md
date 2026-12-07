@@ -46,11 +46,12 @@ Les droits sont vérifiés par le serveur, pas seulement masqués dans l'interfa
 |---|:-:|:-:|
 | Produits, mouvements de stock, prévisions, assistant IA, rapports | oui | oui |
 | Brouillons, propositions, réception, solde, PDF des bons | oui | oui |
-| Valider un bon jusqu'à 500 € (seuil réglable, `ORDER_APPROVAL_THRESHOLD`) | oui | oui |
+| Valider un bon jusqu'à 500 € (seuil réglable dans la page Paramètres) | oui | oui |
 | Bon au-delà du seuil | le soumet à approbation | l'approuve, le refuse ou le valide directement |
 | Annuler un bon validé | non | oui |
 | Créer, modifier, supprimer un fournisseur | non (consultation) | oui |
 | Gérer les comptes utilisateurs | non | oui |
+| Régler les paramètres de gestion (seuil d'approbation, marge, couverture, hausse inhabituelle) | non | oui |
 
 ## Organisation du projet
 

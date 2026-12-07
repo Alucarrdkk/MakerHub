@@ -1,0 +1,189 @@
+<app-page-header
+  heading="Paramètres"
+  subtitle="Les changements s'appliquent immédiatement à toute l'application."
+/>
+
+@if (loadError(); as message) {
+  <app-error-state class="card" [message]="message" (retry)="loadSettings()" />
+} @else if (settings(); as saved) {
+  <form class="settings-form" [formGroup]="form" (ngSubmit)="save()" novalidate>
+    @if (saveError(); as message) {
+      <div class="error-banner" role="alert">
+        <mat-icon aria-hidden="true">error_outline</mat-icon>
+        <span>{{ message }}</span>
+      </div>
+    }
+
+    <section class="card" aria-labelledby="spending-title">
+      <div class="card-header">
+        <h2 id="spending-title" class="card-title">Contrôle des dépenses</h2>
+      </div>
+      <div class="card-body">
+        <div class="setting">
+          <mat-form-field>
+            <mat-label>Seuil d'approbation des bons</mat-label>
+            <!-- type="number" comme le prix d'un produit : le navigateur accepte la virgule décimale (page en lang="fr"). -->
+            <input
+              matInput
+              type="number"
+              formControlName="approvalThreshold"
+              [min]="limits.APPROVAL_THRESHOLD_MIN"
+              [max]="limits.APPROVAL_THRESHOLD_MAX"
+              step="0.01"
+              aria-describedby="approval-threshold-help"
+            />
+            <span matTextSuffix>€</span>
+            <mat-error>
+              @if (form.controls.approvalThreshold.hasError('required')) {
+                Le seuil d'approbation est obligatoire.
+              } @else if (form.controls.approvalThreshold.hasError('maxDecimals')) {
+                {{ limits.APPROVAL_THRESHOLD_DECIMALS }} décimales maximum.
+              } @else {
+                Entre {{ limits.APPROVAL_THRESHOLD_MIN }} et
+                {{ limits.APPROVAL_THRESHOLD_MAX | number }} €.
+              }
+            </mat-error>
+          </mat-form-field>
+          <div id="approval-threshold-help" class="setting-help">
+            <p>
+              Jusqu'à ce montant, le magasinier valide seul un bon ; au-delà, il le soumet au
+              responsable. Plus bas = plus de contrôle mais plus de demandes à traiter.
+            </p>
+            <p>Un bon déjà en attente d'approbation y reste si le seuil change.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="card" aria-labelledby="stock-policy-title">
+      <div class="card-header">
+        <h2 id="stock-policy-title" class="card-title">Politique de stock</h2>
+      </div>
+      <div class="card-body">
+        <div class="setting">
+          <mat-form-field>
+            <mat-label>Marge de sécurité « À commander »</mat-label>
+            <input
+              matInput
+              type="number"
+              formControlName="orderMarginDays"
+              [min]="limits.ORDER_MARGIN_DAYS_MIN"
+              [max]="limits.ORDER_MARGIN_DAYS_MAX"
+              step="1"
+              aria-describedby="order-margin-help"
+            />
+            <span matTextSuffix>jours</span>
+            <mat-error>
+              @if (form.controls.orderMarginDays.hasError('required')) {
+                La marge de sécurité est obligatoire.
+              } @else {
+                Nombre entier entre {{ limits.ORDER_MARGIN_DAYS_MIN }} et
+                {{ limits.ORDER_MARGIN_DAYS_MAX }}.
+              }
+            </mat-error>
+          </mat-form-field>
+          <div id="order-margin-help" class="setting-help">
+            <p class="setting-role">Décide quand commander.</p>
+            <p>
+              Un produit passe « À commander » quand ses jours avant rupture sont ≤ délai
+              fournisseur + cette marge. Grande marge = alerte plus tôt, plus de stock immobilisé.
+            </p>
+          </div>
+        </div>
+
+        <div class="setting">
+          <mat-form-field>
+            <mat-label>Jours de couverture</mat-label>
+            <input
+              matInput
+              type="number"
+              formControlName="coverageDays"
+              [min]="limits.COVERAGE_DAYS_MIN"
+              [max]="limits.COVERAGE_DAYS_MAX"
+              step="1"
+              aria-describedby="coverage-help"
+            />
+            <span matTextSuffix>jours</span>
+            <mat-error>
+              @if (form.controls.coverageDays.hasError('required')) {
+                Le nombre de jours de couverture est obligatoire.
+              } @else {
+                Nombre entier entre {{ limits.COVERAGE_DAYS_MIN }} et
+                {{ limits.COVERAGE_DAYS_MAX }}.
+              }
+            </mat-error>
+          </mat-form-field>
+          <div id="coverage-help" class="setting-help">
+            <p class="setting-role">Décide combien commander.</p>
+            <p>
+              Quantité proposée = consommation moyenne × (délai fournisseur + couverture) + seuil
+              minimum − stock − déjà en commande. Grande couverture = commandes plus grosses et
+              moins fréquentes.
+            </p>
+          </div>
+        </div>
+
+        <div class="setting">
+          <mat-form-field>
+            <mat-label>Seuil de hausse inhabituelle</mat-label>
+            <input
+              matInput
+              type="number"
+              formControlName="unusualConsumptionRatio"
+              [min]="limits.UNUSUAL_RATIO_MIN"
+              [max]="limits.UNUSUAL_RATIO_MAX"
+              step="0.01"
+              aria-describedby="unusual-ratio-help"
+            />
+            <span matTextSuffix>×</span>
+            <mat-error>
+              @if (form.controls.unusualConsumptionRatio.hasError('required')) {
+                Le seuil de hausse inhabituelle est obligatoire.
+              } @else if (form.controls.unusualConsumptionRatio.hasError('maxDecimals')) {
+                {{ limits.UNUSUAL_RATIO_DECIMALS }} décimales maximum.
+              } @else {
+                Entre {{ limits.UNUSUAL_RATIO_MIN | number: '1.2-2' }} et
+                {{ limits.UNUSUAL_RATIO_MAX | number: '1.2-2' }}.
+              }
+            </mat-error>
+          </mat-form-field>
+          <div id="unusual-ratio-help" class="setting-help">
+            <p>
+              Une hausse est signalée quand la consommation des 7 derniers jours dépasse ce
+              coefficient × la moyenne sur 30 jours. Plus bas = plus d'alertes.
+            </p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <div class="settings-footer">
+      <p class="settings-audit">
+        @if (saved.updatedAt) {
+          Dernière modification
+          @if (saved.updatedByName) {
+            par {{ saved.updatedByName }}
+          }
+          le {{ saved.updatedAt | date: "dd/MM/yyyy 'à' HH:mm" }}
+        } @else {
+          Valeurs d'origine, jamais modifiées
+        }
+      </p>
+      <div class="settings-actions">
+        <button
+          mat-button
+          type="button"
+          [disabled]="!hasChanges() || saving()"
+          (click)="discardChanges()"
+        >
+          Annuler les modifications
+        </button>
+        <button mat-flat-button type="submit" [disabled]="!canSave()">
+          {{ saving() ? 'Enregistrement…' : 'Enregistrer' }}
+        </button>
+      </div>
+    </div>
+  </form>
+} @else if (loading()) {
+  <app-loading-state class="card" label="Chargement des paramètres…" />
+}

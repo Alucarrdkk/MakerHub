@@ -20,9 +20,11 @@ import be.makerhub.forecast.dto.ForecastResponse;
         des 7 derniers jours ÷ 7 ; jours avant rupture = stock ÷ consommation moyenne (0 si stock = 0, \
         null si aucune consommation et stock > 0) ; date de rupture = aujourd'hui + jours avant rupture \
         (partie entière). Statut : OUT_OF_STOCK si stock = 0 ; CRITICAL si jours avant rupture < délai \
-        du fournisseur ; TO_ORDER si stock <= seuil minimum ou jours avant rupture <= délai + 7 jours \
-        (bornes incluses) ; OK sinon. Situation inhabituelle : consommation récente > 1,5 × consommation \
-        moyenne, et consommation moyenne > 0.""")
+        du fournisseur ; TO_ORDER si stock <= seuil minimum ou jours avant rupture <= délai + marge de commande \
+        (bornes incluses) ; OK sinon. Situation inhabituelle : consommation récente > coefficient × consommation \
+        moyenne, et consommation moyenne > 0. Marge de commande (orderMarginDays) et coefficient \
+        (unusualConsumptionRatio) : réglables par le responsable (page Paramètres), valeurs en vigueur dans \
+        /api/settings.""")
 @RestController
 @RequestMapping("/api/forecasts")
 public class ForecastController {

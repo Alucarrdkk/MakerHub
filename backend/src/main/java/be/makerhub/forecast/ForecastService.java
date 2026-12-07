@@ -16,6 +16,8 @@ import be.makerhub.forecast.dto.ForecastResponse;
 import be.makerhub.product.Product;
 import be.makerhub.product.ProductRepository;
 import be.makerhub.product.ProductService;
+import be.makerhub.settings.AppSettingsService;
+import be.makerhub.settings.ManagementSettings;
 import be.makerhub.stock.ProductOutflow;
 import be.makerhub.stock.StockMovementRepository;
 
@@ -45,13 +47,17 @@ public class ForecastService {
     private final ProductRepository productRepository;
     private final ProductService productService;
     private final StockMovementRepository stockMovementRepository;
+    // Marge de commande et coefficient de consommation inhabituelle, réglables par le responsable
+    private final AppSettingsService appSettingsService;
     private final Clock clock;
 
     public ForecastService(ProductRepository productRepository, ProductService productService,
-                           StockMovementRepository stockMovementRepository, Clock clock) {
+                           StockMovementRepository stockMovementRepository, AppSettingsService appSettingsService,
+                           Clock clock) {
         this.productRepository = productRepository;
         this.productService = productService;
         this.stockMovementRepository = stockMovementRepository;
+        this.appSettingsService = appSettingsService;
         this.clock = clock;
     }
 
@@ -71,15 +77,17 @@ public class ForecastService {
     /**
      * Prévisions BRUTES (valeurs exactes) de tous les produits, dans l'ordre des noms.
      * À utiliser pour les calculs des autres fonctionnalités (ex. quantité proposée d'un bon de commande).
+     * Les paramètres de gestion sont lus UNE fois : tous les produits sont évalués avec les mêmes règles.
      */
     public List<ProductForecast> calculateAll() {
         // null = tous les produits : deux requêtes agrégées au total, quel que soit le nombre de produits
         Map<Long, Long> outLast30Days = outflowsSince(ForecastCalculator.CONSUMPTION_WINDOW_DAYS, null);
         Map<Long, Long> outLast7Days = outflowsSince(ForecastCalculator.RECENT_WINDOW_DAYS, null);
         LocalDate today = LocalDate.now(clock);
+        ForecastRules rules = currentRules();
 
         return productRepository.findAllByOrderByNameAsc().stream()
-                .map(product -> calculate(product, outLast30Days, outLast7Days, today))
+                .map(product -> calculate(product, outLast30Days, outLast7Days, today, rules))
                 .toList();
     }
 
@@ -89,11 +97,18 @@ public class ForecastService {
         return calculate(product,
                 outflowsSince(ForecastCalculator.CONSUMPTION_WINDOW_DAYS, productId),
                 outflowsSince(ForecastCalculator.RECENT_WINDOW_DAYS, productId),
-                LocalDate.now(clock));
+                LocalDate.now(clock),
+                currentRules());
+    }
+
+    /** Règles réglables en vigueur (paramètres de gestion), relues à chaque calcul : jamais de valeur périmée. */
+    private ForecastRules currentRules() {
+        ManagementSettings settings = appSettingsService.current();
+        return new ForecastRules(settings.orderMarginDays(), settings.unusualConsumptionRatio().doubleValue());
     }
 
     private static ProductForecast calculate(Product product, Map<Long, Long> outLast30Days,
-                                             Map<Long, Long> outLast7Days, LocalDate today) {
+                                             Map<Long, Long> outLast7Days, LocalDate today, ForecastRules rules) {
         // Un produit absent des totaux n'a eu aucune sortie sur la période
         Forecast forecast = ForecastCalculator.calculate(
                 product.getCurrentStock(),
@@ -101,7 +116,8 @@ public class ForecastService {
                 product.getSupplier().getLeadTimeDays(),
                 outLast30Days.getOrDefault(product.getId(), 0L),
                 outLast7Days.getOrDefault(product.getId(), 0L),
-                today);
+                today,
+                rules);
         return new ProductForecast(product, forecast);
     }
 

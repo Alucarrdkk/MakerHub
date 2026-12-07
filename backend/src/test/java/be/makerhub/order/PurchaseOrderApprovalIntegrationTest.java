@@ -34,7 +34,7 @@ import be.makerhub.IntegrationTest;
  * Circuit d'approbation des bons de commande par l'API, avec les deux comptes de démo, sur une vraie base :
  * droits par route et ordre des contrôles (route 403 → bon 404 → entité 409 puis 403), validation selon le
  * seuil, soumission, retrait, refus (motif), correction, nouvelle soumission, approbation, annulation, champs
- * des DTO et notifications ciblées par rôle. Seuil des tests : 500,00 € (src/test/resources/application.properties).
+ * des DTO et notifications ciblées par rôle. Seuil des tests : 500,00 € (valeur d'origine des paramètres de gestion, migration V9).
  *
  * Montants (fournisseur Atelier Fournitures, délai 6 jours) : 300 panneaux MDF à 2,35 € = 705,00 € (au-delà du
  * seuil) ; 100 panneaux = 235,00 € (sous le seuil) ; 10 plateaux PEI à 29,00 € + 175 forets à 1,20 € = 500,00 €
