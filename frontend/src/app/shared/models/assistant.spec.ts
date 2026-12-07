@@ -5,7 +5,9 @@ import {
   aiErrorMessage,
   answeredByLabel,
   AssistantProviderInfo,
+  AssistantStatus,
   CLIENT_TIMEOUT_MESSAGE,
+  currentProviderName,
 } from './assistant';
 
 /** Mention « qui a répondu » et messages d'erreur de l'IA. */
@@ -20,6 +22,21 @@ describe('Assistant IA : modèles', () => {
     // Absent de la liste : l'identifiant est affiché tel quel.
     expect(answeredByLabel(providers, { provider: 'google-genai', model: 'gemini-x' })).toBe(
       'google-genai · gemini-x',
+    );
+  });
+
+  it('nomme le fournisseur en vigueur avec son modèle, ou par son identifiant s’il est inconnu', () => {
+    const status: AssistantStatus = {
+      configured: true,
+      provider: 'google-genai',
+      model: 'gemini-3.5-flash-lite',
+      providers: [
+        { id: 'google-genai', label: 'Gemini', model: 'gemini-3.5-flash-lite', configured: true },
+      ],
+    };
+    expect(currentProviderName(status)).toBe('Gemini (gemini-3.5-flash-lite)');
+    expect(currentProviderName({ ...status, providers: [] })).toBe(
+      'google-genai (gemini-3.5-flash-lite)',
     );
   });
 

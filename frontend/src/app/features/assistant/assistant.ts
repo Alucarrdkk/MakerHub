@@ -14,24 +14,23 @@ import {
 import { toSignal } from '@angular/core/rxjs-interop';
 import { FormControl, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
-import { MatButtonToggleModule } from '@angular/material/button-toggle';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
-import { MatTooltipModule } from '@angular/material/tooltip';
 import { RouterLink } from '@angular/router';
 import { map } from 'rxjs';
 
+import { AuthService } from '../../core/auth/auth.service';
 import { MarkdownView } from '../../shared/components/markdown-view/markdown-view';
 import { PageHeader } from '../../shared/components/page-header/page-header';
 import { EmptyState, ErrorState, LoadingState } from '../../shared/components/states/states';
 import { getErrorMessage } from '../../shared/models/api-error';
 import {
-  AiProvider,
   answeredByLabel,
   AssistantChatResponse,
   AssistantStatus,
+  currentProviderName,
   QUESTION_MAX_LENGTH,
 } from '../../shared/models/assistant';
 import { toPlainText } from '../../shared/utils/markdown-lite';
@@ -41,9 +40,6 @@ import { AssistantStore, ChatExchange } from './assistant.store';
 
 /** Message de l'attente, affiché dans la bulle et annoncé aux lecteurs d'écran. */
 const THINKING_MESSAGE = "L'assistant consulte les données…";
-
-/** Infobulle d'un fournisseur d'IA dont la clé API n'est pas renseignée (bouton désactivé). */
-const PROVIDER_NOT_CONFIGURED_HINT = 'Clé API absente (fichier .env)';
 
 /** Questions proposées quand la conversation est vide : un clic les envoie directement. */
 const SUGGESTIONS = [
@@ -57,7 +53,8 @@ const SUGGESTIONS = [
 /**
  * Page « Assistant IA » (deux rôles) : questions en langage naturel sur le stock, les prévisions et
  * les commandes. La conversation et les appels au serveur sont dans AssistantStore ; la page n'affiche
- * que l'état (statut de l'assistant, choix du fournisseur d'IA, échanges, saisie).
+ * que l'état (statut de l'assistant, échanges, saisie). Le fournisseur d'IA n'est pas choisi ici :
+ * c'est le responsable qui le fixe pour tous dans « Paramètres » ; la page le rappelle sous la saisie.
  *
  * Accessibilité : la liste des échanges n'est pas une zone « live » (elle relirait tout l'historique) ;
  * une zone invisible permanente (`announcement`) annonce le début de l'attente puis la dernière réponse
@@ -70,12 +67,10 @@ const SUGGESTIONS = [
     ReactiveFormsModule,
     RouterLink,
     MatButtonModule,
-    MatButtonToggleModule,
     MatFormFieldModule,
     MatIconModule,
     MatInputModule,
     MatProgressSpinnerModule,
-    MatTooltipModule,
     EmptyState,
     ErrorState,
     LoadingState,
@@ -89,6 +84,7 @@ const SUGGESTIONS = [
 export class Assistant {
   private readonly assistantService = inject(AssistantService);
   private readonly store = inject(AssistantStore);
+  private readonly authService = inject(AuthService);
   private readonly injector = inject(Injector);
 
   private readonly questionField = viewChild<ElementRef<HTMLTextAreaElement>>('questionField');
@@ -97,17 +93,16 @@ export class Assistant {
   readonly suggestions = SUGGESTIONS;
   readonly thinkingMessage = THINKING_MESSAGE;
   readonly maxLength = QUESTION_MAX_LENGTH;
-  readonly providerNotConfiguredHint = PROVIDER_NOT_CONFIGURED_HINT;
 
   readonly status = signal<AssistantStatus | null>(null);
   readonly statusError = signal<string | null>(null);
-  /** Fournisseur d'IA choisi (Claude ou Gemini), envoyé avec chaque question. */
-  readonly provider = this.store.provider;
-  /** Modèle du fournisseur choisi, affiché discrètement sous le sélecteur. */
-  readonly selectedModel = computed(
-    () =>
-      this.status()?.providers.find((provider) => provider.id === this.provider())?.model ?? null,
-  );
+  /** Fournisseur en vigueur, ex. « Gemini (gemini-3.5-flash-lite) », rappelé sous la saisie. */
+  readonly providerName = computed(() => {
+    const status = this.status();
+    return status ? currentProviderName(status) : null;
+  });
+  /** Seul le responsable peut changer de fournisseur : lui seul voit le lien vers « Paramètres ». */
+  readonly isResponsable = this.authService.isResponsable;
 
   readonly exchanges = this.store.exchanges;
   readonly pending = this.store.pending;
@@ -156,10 +151,7 @@ export class Assistant {
     this.status.set(null);
     this.statusError.set(null);
     this.assistantService.getStatus().subscribe({
-      next: (status) => {
-        this.store.initProvider(status);
-        this.status.set(status);
-      },
+      next: (status) => this.status.set(status),
       error: (error: unknown) => this.statusError.set(getErrorMessage(error)),
     });
   }
@@ -180,10 +172,6 @@ export class Assistant {
     }
     keyboardEvent.preventDefault();
     this.send();
-  }
-
-  selectProvider(provider: AiProvider): void {
-    this.store.selectProvider(provider);
   }
 
   /** Mention discrète sous une réponse : « Claude · claude-opus-5-5 ». */

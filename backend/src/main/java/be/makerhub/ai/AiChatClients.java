@@ -7,7 +7,8 @@ import org.springframework.ai.chat.client.ChatClient;
 
 /**
  * Un ChatClient par fournisseur dont Spring AI a créé le modèle (Claude et Gemini existent en même temps).
- * Construit par AiConfig, qui sait comment brancher Spring AI ; utilisé par AiClient, qui choisit le fournisseur.
+ * Construit par AiConfig, qui sait comment brancher Spring AI ; utilisé par AiClient, qui prend celui du
+ * fournisseur effectif (choisi par le responsable, voir AppSettingsService.effectiveAiProvider).
  */
 public class AiChatClients {
 

@@ -1,0 +1,240 @@
+<app-page-header
+  heading="Paramètres"
+  subtitle="Les changements s'appliquent immédiatement à toute l'application."
+/>
+
+@if (loadError(); as message) {
+  <app-error-state class="card" [message]="message" (retry)="loadSettings()" />
+} @else if (settings(); as saved) {
+  <form class="settings-form" [formGroup]="form" (ngSubmit)="save()" novalidate>
+    @if (saveError(); as message) {
+      <div class="error-banner" role="alert">
+        <mat-icon aria-hidden="true">error_outline</mat-icon>
+        <span>{{ message }}</span>
+      </div>
+    }
+
+    <section class="card" aria-labelledby="spending-title">
+      <div class="card-header">
+        <h2 id="spending-title" class="card-title">Contrôle des dépenses</h2>
+      </div>
+      <div class="card-body">
+        <div class="setting">
+          <mat-form-field subscriptSizing="dynamic">
+            <mat-label>Seuil d'approbation des bons</mat-label>
+            <!-- type="number" comme le prix d'un produit : le navigateur accepte la virgule décimale (page en lang="fr"). -->
+            <input
+              matInput
+              type="number"
+              formControlName="approvalThreshold"
+              [min]="limits.APPROVAL_THRESHOLD_MIN"
+              [max]="limits.APPROVAL_THRESHOLD_MAX"
+              step="0.01"
+              aria-describedby="approval-threshold-help"
+            />
+            <span matTextSuffix>€</span>
+            <mat-error>{{ errorMessage('approvalThreshold') }}</mat-error>
+          </mat-form-field>
+          <div id="approval-threshold-help" class="setting-help">
+            <p class="setting-role">Décide qui valide un bon de commande.</p>
+            <p>
+              Le magasinier valide seul les bons jusqu'à ce montant. Au-delà, il doit les soumettre
+              à un responsable, qui les approuve ou les refuse. Un seuil bas donne plus de contrôle,
+              mais plus de demandes à traiter.
+            </p>
+            <p>
+              Un bon déjà soumis reste en attente d'approbation, même si le seuil change ensuite.
+            </p>
+            @if (examples().approvalThreshold; as example) {
+              <p class="setting-example">{{ example }}</p>
+            }
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="card" aria-labelledby="stock-policy-title">
+      <div class="card-header">
+        <h2 id="stock-policy-title" class="card-title">Politique de stock</h2>
+      </div>
+      <div class="card-body">
+        <div class="setting">
+          <mat-form-field subscriptSizing="dynamic">
+            <mat-label>Marge de sécurité « À commander »</mat-label>
+            <input
+              matInput
+              type="number"
+              formControlName="orderMarginDays"
+              [min]="limits.ORDER_MARGIN_DAYS_MIN"
+              [max]="limits.ORDER_MARGIN_DAYS_MAX"
+              step="1"
+              aria-describedby="order-margin-help"
+            />
+            <span matTextSuffix>jours</span>
+            <mat-error>{{ errorMessage('orderMarginDays') }}</mat-error>
+          </mat-form-field>
+          <div id="order-margin-help" class="setting-help">
+            <p class="setting-role">Décide quand commander.</p>
+            <p>
+              Un produit passe « À commander » lorsque son stock ne tient plus que le temps de
+              livraison du fournisseur, plus cette marge. Une grande marge prévient plus tôt, mais
+              immobilise plus de stock.
+            </p>
+            @if (examples().orderMarginDays; as example) {
+              <p class="setting-example">{{ example }}</p>
+            }
+          </div>
+        </div>
+
+        <div class="setting">
+          <mat-form-field subscriptSizing="dynamic">
+            <mat-label>Jours de couverture</mat-label>
+            <input
+              matInput
+              type="number"
+              formControlName="coverageDays"
+              [min]="limits.COVERAGE_DAYS_MIN"
+              [max]="limits.COVERAGE_DAYS_MAX"
+              step="1"
+              aria-describedby="coverage-help"
+            />
+            <span matTextSuffix>jours</span>
+            <mat-error>{{ errorMessage('coverageDays') }}</mat-error>
+          </mat-form-field>
+          <div id="coverage-help" class="setting-help">
+            <p class="setting-role">Décide combien commander.</p>
+            <p>
+              Une commande proposée doit couvrir la consommation pendant le délai du fournisseur,
+              plus ce nombre de jours. Une grande couverture donne des commandes plus grosses et
+              moins fréquentes.
+            </p>
+            @if (examples().coverageDays; as example) {
+              <p class="setting-example">{{ example }}</p>
+            }
+          </div>
+        </div>
+
+        <div class="setting">
+          <mat-form-field subscriptSizing="dynamic">
+            <mat-label>Seuil de hausse inhabituelle</mat-label>
+            <input
+              matInput
+              type="number"
+              formControlName="unusualConsumptionRatio"
+              [min]="limits.UNUSUAL_RATIO_MIN"
+              [max]="limits.UNUSUAL_RATIO_MAX"
+              step="0.01"
+              aria-describedby="unusual-ratio-help"
+            />
+            <span matTextSuffix>×</span>
+            <mat-error>{{ errorMessage('unusualConsumptionRatio') }}</mat-error>
+          </mat-form-field>
+          <div id="unusual-ratio-help" class="setting-help">
+            <p class="setting-role">Décide quand une consommation est anormale.</p>
+            <p>
+              Une hausse est signalée lorsque la consommation moyenne des 7 derniers jours dépasse
+              ce coefficient multiplié par la moyenne des 30 derniers jours. Un coefficient bas
+              signale plus de hausses, un coefficient haut seulement les fortes.
+            </p>
+            @if (examples().unusualConsumptionRatio; as example) {
+              <p class="setting-example">{{ example }}</p>
+            }
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="card" aria-labelledby="ai-title">
+      <div class="card-header">
+        <h2 id="ai-title" class="card-title">Assistant IA</h2>
+      </div>
+      @if (aiProvidersError(); as message) {
+        <app-error-state class="compact" [message]="message" (retry)="loadAiProviders()" />
+      }
+      <div class="card-body">
+        @if (unavailableChoiceWarning(); as warning) {
+          <div class="notice notice--warning" role="status">
+            <mat-icon aria-hidden="true">key_off</mat-icon>
+            <p>{{ warning }}</p>
+          </div>
+        }
+        <div class="setting">
+          <div class="setting-field">
+            <span id="ai-provider-label" class="setting-label">Fournisseur d'IA</span>
+            @if (aiProviders(); as providers) {
+              <!-- Un fournisseur sans clé reste visible, désactivé, avec la raison écrite en clair. -->
+              <mat-radio-group
+                class="provider-options"
+                formControlName="aiProvider"
+                aria-labelledby="ai-provider-label"
+                aria-describedby="ai-provider-help"
+              >
+                @for (provider of providers; track provider.id) {
+                  <mat-radio-button [value]="provider.id" [disabled]="!provider.configured">
+                    <span class="provider-option">
+                      <span>{{ provider.label }}</span>
+                      <span class="detail">
+                        {{ provider.model }}
+                        @if (!provider.configured) {
+                          · non disponible : l'administrateur de l'installation doit d'abord ajouter
+                          la clé API de ce fournisseur.
+                        }
+                      </span>
+                    </span>
+                  </mat-radio-button>
+                }
+              </mat-radio-group>
+            } @else if (!aiProvidersError()) {
+              <p class="detail">Chargement des fournisseurs…</p>
+            }
+            @if (errorMessage('aiProvider'); as message) {
+              <p class="setting-error" role="alert">{{ message }}</p>
+            }
+          </div>
+          <div id="ai-provider-help" class="setting-help">
+            <p class="setting-role">
+              Décide quel modèle rédige les réponses de l'assistant et le rapport hebdomadaire.
+            </p>
+            <p>
+              Les questions et les données nécessaires (stocks, fournisseurs, prix) sont envoyées à
+              ce fournisseur : le choisir, c'est choisir à qui elles sont confiées et ce que
+              l'entreprise paie. Le changement s'applique dès la question suivante.
+            </p>
+            @if (examples().aiProvider; as example) {
+              <p class="setting-example">{{ example }}</p>
+            }
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <div class="settings-footer">
+      <p class="settings-audit">
+        @if (saved.updatedAt) {
+          Dernière modification
+          @if (saved.updatedByName) {
+            par {{ saved.updatedByName }}
+          }
+          le {{ saved.updatedAt | date: "dd/MM/yyyy 'à' HH:mm" }}
+        } @else {
+          Valeurs d'origine, jamais modifiées
+        }
+      </p>
+      <div class="settings-actions">
+        <button
+          mat-button
+          type="button"
+          [disabled]="!hasChanges() || saving()"
+          (click)="discardChanges()"
+        >
+          Annuler les modifications
+        </button>
+        <button mat-flat-button type="submit" [disabled]="!canSave()">
+          {{ saving() ? 'Enregistrement…' : 'Enregistrer' }}
+        </button>
+      </div>
+    </div>
+  </form>
+} @else if (loading()) {
+  <app-loading-state class="card" label="Chargement des paramètres…" />
+}

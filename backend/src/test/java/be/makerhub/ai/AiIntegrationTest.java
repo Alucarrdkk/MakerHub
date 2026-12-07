@@ -1,10 +1,15 @@
 package be.makerhub.ai;
 
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
 import org.junit.jupiter.api.BeforeEach;
 import org.springframework.ai.anthropic.AnthropicChatModel;
 import org.springframework.ai.anthropic.AnthropicChatOptions;
 import org.springframework.ai.google.genai.GoogleGenAiChatModel;
 import org.springframework.ai.google.genai.GoogleGenAiChatOptions;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
 import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
@@ -31,12 +36,27 @@ public abstract class AiIntegrationTest extends IntegrationTest {
     /** Script de Claude (fournisseur par défaut) pour le test en cours ; vide au départ (tout appel imprévu échoue). */
     protected ScriptedChatModel model;
 
-    /** Script de Gemini, appelé seulement quand la question le choisit. */
+    /** Script de Gemini, appelé seulement quand le responsable l'a choisi dans les paramètres. */
     protected ScriptedChatModel gemini;
 
     @BeforeEach
     void installScriptedModels() {
         model = ScriptedChatModel.install(anthropicChatModel, () -> AnthropicChatOptions.builder().build());
         gemini = ScriptedChatModel.install(googleGenAiChatModel, () -> GoogleGenAiChatOptions.builder().build());
+    }
+
+    /**
+     * Le responsable choisit le fournisseur d'IA dans les paramètres (autres valeurs : celles d'origine).
+     * Annulé avec la transaction du test, comme toute écriture.
+     */
+    protected void chooseAiProvider(String providerId) throws Exception {
+        mockMvc.perform(put("/api/settings")
+                        .header(HttpHeaders.AUTHORIZATION, bearerTokenFor(RESPONSABLE, RESPONSABLE_PASSWORD))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"approvalThreshold": 500, "orderMarginDays": 7, "coverageDays": 14,
+                                 "unusualConsumptionRatio": 1.50, "aiProvider": "%s"}
+                                """.formatted(providerId)))
+                .andExpect(status().isOk());
     }
 }

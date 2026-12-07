@@ -160,7 +160,7 @@ public class PurchaseOrder {
      *
      * Ordre des contrôles voulu : statut, lignes et fournisseur (409) AVANT le rôle (403). Un bon déjà validé
      * renvoie ainsi toujours 409, quel que soit le rôle de celui qui essaie.
-     * Le validateur et le seuil sont fournis par le service : l'entité ne lit pas la configuration.
+     * Le validateur et le seuil sont fournis par le service : l'entité ne lit pas les paramètres de gestion.
      */
     public void validate(User validator, Instant at, LocalDate expectedDeliveryDate, BigDecimal approvalThreshold) {
         requireStatus(PurchaseOrderStatus.DRAFT, "seul un brouillon peut être validé");

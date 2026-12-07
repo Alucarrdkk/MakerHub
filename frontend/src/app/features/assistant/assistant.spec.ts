@@ -2,20 +2,17 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { MatTooltip } from '@angular/material/tooltip';
-import { By } from '@angular/platform-browser';
 import { provideRouter } from '@angular/router';
 
 import { AuthService } from '../../core/auth/auth.service';
 import { AssistantChatResponse, AssistantStatus } from '../../shared/models/assistant';
 import { PurchaseOrderSummary } from '../../shared/models/purchase-order';
 import { Assistant } from './assistant';
-import { PROVIDER_STORAGE_KEY } from './assistant.store';
 
 const STATUS_URL = '/api/assistant/status';
 const CHAT_URL = '/api/assistant/chat';
 
-/** Statut du serveur : Gemini par défaut et configuré, Claude selon le test ; aucun si non configuré. */
+/** Statut du serveur : Gemini en vigueur et configuré, Claude selon le test ; aucun si non configuré. */
 function statusOf(configured: boolean, claudeConfigured = false): AssistantStatus {
   return {
     configured,
@@ -42,12 +39,14 @@ function chatResponse(overrides: Partial<AssistantChatResponse> = {}): Assistant
 }
 
 /**
- * Page « Assistant IA » : assistant non configuré, choix du fournisseur d'IA, brouillon préparé par l'IA,
- * envoi au clavier.
+ * Page « Assistant IA » : assistant non configuré, rappel du fournisseur d'IA choisi par le responsable,
+ * brouillon préparé par l'IA, envoi au clavier.
  */
 describe('Assistant', () => {
   let fixture: ComponentFixture<Assistant>;
   let http: HttpTestingController;
+  /** Rôle de l'utilisateur connecté : magasinier par défaut. */
+  const isResponsable = signal(false);
 
   function element(): HTMLElement {
     return fixture.nativeElement as HTMLElement;
@@ -62,12 +61,9 @@ describe('Assistant', () => {
     render();
   }
 
-  /** Bouton du sélecteur de fournisseur portant ce libellé (« Claude », « Gemini »). */
-  function providerButton(label: string): HTMLButtonElement {
-    const group = element().querySelector('mat-button-toggle-group');
-    expect(group?.getAttribute('aria-label')).toBe("Modèle d'IA");
-    const buttons = group!.querySelectorAll<HTMLButtonElement>('button');
-    return Array.from(buttons).find((button) => button.textContent?.trim() === label)!;
+  /** Mention du fournisseur sous la saisie, espaces regroupés comme le fait le navigateur. */
+  function providerNote(): string | undefined {
+    return element().querySelector('.provider-note')?.textContent?.replace(/\s+/g, ' ').trim();
   }
 
   function pressEnter(shiftKey: boolean): void {
@@ -79,14 +75,14 @@ describe('Assistant', () => {
   }
 
   beforeEach(() => {
-    localStorage.removeItem(PROVIDER_STORAGE_KEY);
+    isResponsable.set(false);
     TestBed.configureTestingModule({
       imports: [Assistant],
       providers: [
         provideHttpClient(),
         provideHttpClientTesting(),
         provideRouter([]),
-        { provide: AuthService, useValue: { currentUser: signal(null) } },
+        { provide: AuthService, useValue: { currentUser: signal(null), isResponsable } },
       ],
     });
     http = TestBed.inject(HttpTestingController);
@@ -94,61 +90,44 @@ describe('Assistant', () => {
     render();
   });
 
-  afterEach(() => {
-    http.verify();
-    localStorage.removeItem(PROVIDER_STORAGE_KEY);
-  });
+  afterEach(() => http.verify());
 
   it('explique comment activer l’assistant et masque la saisie s’il n’est pas configuré', () => {
     openPage(false);
 
     expect(element().textContent).toContain('fichier .env');
     expect(element().querySelector('textarea')).toBeNull();
-    expect(element().querySelector('mat-button-toggle-group')).toBeNull();
+    expect(element().querySelector('.provider-note')).toBeNull();
   });
 
-  describe('choix du fournisseur d’IA', () => {
-    it('sélectionne le fournisseur par défaut et désactive celui sans clé, avec une infobulle', () => {
+  describe('fournisseur d’IA choisi par le responsable', () => {
+    it('ne propose plus de choisir le fournisseur et n’envoie pas de fournisseur', () => {
+      openPage(true, true);
+
+      expect(element().querySelector('mat-button-toggle-group')).toBeNull();
+      expect(element().querySelector('mat-radio-group')).toBeNull();
+      pressEnter(false);
+      const request = http.expectOne(CHAT_URL);
+      expect(request.request.body).not.toHaveProperty('provider');
+      request.flush(chatResponse());
+    });
+
+    it('rappelle au magasinier quel fournisseur rédige les réponses, sans lien pour le changer', () => {
       openPage(true);
 
-      expect(providerButton('Gemini').getAttribute('aria-checked')).toBe('true');
-      expect(providerButton('Claude').getAttribute('aria-disabled')).toBe('true');
-      expect(element().textContent).toContain('Modèle : gemini-3.5-flash-lite');
-      const hints = fixture.debugElement
-        .queryAll(By.directive(MatTooltip))
-        .map((debug) => debug.injector.get(MatTooltip).message);
-      expect(hints).toContain('Clé API absente (fichier .env)');
+      expect(providerNote()).toBe(
+        'Réponses rédigées par Gemini (gemini-3.5-flash-lite), choisi par le responsable.',
+      );
+      expect(element().querySelector('.provider-note a')).toBeNull();
     });
 
-    it('reprend le dernier choix mémorisé', () => {
-      localStorage.setItem(PROVIDER_STORAGE_KEY, 'anthropic');
-      openPage(true, true);
+    it('propose au responsable un lien « Modifier » vers les paramètres', () => {
+      isResponsable.set(true);
+      openPage(true);
 
-      expect(providerButton('Claude').getAttribute('aria-checked')).toBe('true');
-      expect(element().textContent).toContain('Modèle : claude-opus-5-5');
-    });
-
-    it('ignore un choix mémorisé dont la clé a disparu', () => {
-      localStorage.setItem(PROVIDER_STORAGE_KEY, 'anthropic');
-      openPage(true, false);
-
-      expect(providerButton('Gemini').getAttribute('aria-checked')).toBe('true');
-    });
-
-    it('envoie le fournisseur choisi et le désactive pendant la question', () => {
-      openPage(true, true);
-      providerButton('Claude').click();
-      render();
-      expect(localStorage.getItem(PROVIDER_STORAGE_KEY)).toBe('anthropic');
-
-      pressEnter(false);
-      expect(providerButton('Gemini').getAttribute('aria-disabled')).toBe('true');
-
-      const request = http.expectOne(CHAT_URL);
-      expect(request.request.body.provider).toBe('anthropic');
-      request.flush(chatResponse({ provider: 'anthropic', model: 'claude-opus-5-5' }));
-      render();
-      expect(providerButton('Gemini').getAttribute('aria-disabled')).toBeNull();
+      const link = element().querySelector('.provider-note a');
+      expect(link?.textContent?.trim()).toBe('Modifier');
+      expect(link?.getAttribute('href')).toBe('/settings');
     });
 
     it('indique sous la réponse qui a répondu', () => {

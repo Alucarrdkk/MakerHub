@@ -7,7 +7,9 @@ import java.time.LocalDate;
  * Elle reçoit des nombres déjà connus (stock, seuil, délai, totaux de sorties, date du jour) et renvoie
  * le résultat : facile à tester et à expliquer, car le même appel donne toujours le même résultat.
  *
- * Toutes les constantes des règles de calcul sont regroupées ici, à un seul endroit.
+ * Les fenêtres de consommation (30 et 7 jours, fixées par le cahier des charges) sont des constantes regroupées
+ * ici ; la marge de commande et le coefficient de consommation inhabituelle sont réglables par le responsable
+ * (paramètres de gestion) et arrivent dans ForecastRules.
  */
 public final class ForecastCalculator {
 
@@ -16,15 +18,6 @@ public final class ForecastCalculator {
 
     /** Fenêtre de la consommation récente : la dernière semaine, pour repérer une hausse soudaine. */
     public static final int RECENT_WINDOW_DAYS = 7;
-
-    /** Consommation récente au-delà de 1,5 × la moyenne = situation inhabituelle à signaler. */
-    public static final double UNUSUAL_CONSUMPTION_RATIO = 1.5;
-
-    /**
-     * Marge ajoutée au délai du fournisseur : on veut commander une semaine AVANT la date limite,
-     * pour absorber un retard de livraison ou une hausse de consommation.
-     */
-    public static final int ORDER_MARGIN_DAYS = 7;
 
     private ForecastCalculator() {
     }
@@ -38,9 +31,10 @@ public final class ForecastCalculator {
      * @param outLast30Days  total des sorties des 30 derniers jours
      * @param outLast7Days   total des sorties des 7 derniers jours
      * @param today          date du jour (fournie par l'appelant pour rester déterministe)
+     * @param rules          marge de commande et coefficient de consommation inhabituelle en vigueur
      */
     public static Forecast calculate(int currentStock, int minThreshold, int leadTimeDays,
-                                     long outLast30Days, long outLast7Days, LocalDate today) {
+                                     long outLast30Days, long outLast7Days, LocalDate today, ForecastRules rules) {
         double averageDailyConsumption = (double) outLast30Days / CONSUMPTION_WINDOW_DAYS;
         double recentDailyConsumption = (double) outLast7Days / RECENT_WINDOW_DAYS;
         Double daysUntilStockout = daysUntilStockout(currentStock, averageDailyConsumption);
@@ -50,8 +44,8 @@ public final class ForecastCalculator {
                 recentDailyConsumption,
                 daysUntilStockout,
                 estimatedStockoutDate(daysUntilStockout, today),
-                status(currentStock, minThreshold, leadTimeDays, daysUntilStockout),
-                isUnusual(averageDailyConsumption, recentDailyConsumption));
+                status(currentStock, minThreshold, leadTimeDays, daysUntilStockout, rules.orderMarginDays()),
+                isUnusual(averageDailyConsumption, recentDailyConsumption, rules.unusualConsumptionRatio()));
     }
 
     /**
@@ -76,9 +70,13 @@ public final class ForecastCalculator {
         return today.plusDays((long) Math.floor(daysUntilStockout));
     }
 
-    /** Du plus grave au moins grave : le premier cas qui correspond l'emporte. */
+    /**
+     * Du plus grave au moins grave : le premier cas qui correspond l'emporte.
+     * La marge permet de commander AVANT la date limite, pour absorber un retard de livraison ou une hausse de
+     * consommation ; sa valeur est réglée par le responsable (page Paramètres, /api/settings).
+     */
     private static ForecastStatus status(int currentStock, int minThreshold, int leadTimeDays,
-                                         Double daysUntilStockout) {
+                                         Double daysUntilStockout, int orderMarginDays) {
         if (currentStock == 0) {
             return ForecastStatus.OUT_OF_STOCK;
         }
@@ -88,7 +86,7 @@ public final class ForecastCalculator {
         }
         boolean atOrBelowThreshold = currentStock <= minThreshold;
         boolean stockoutWithinOrderWindow = daysUntilStockout != null
-                && daysUntilStockout <= leadTimeDays + ORDER_MARGIN_DAYS;
+                && daysUntilStockout <= leadTimeDays + orderMarginDays;
         if (atOrBelowThreshold || stockoutWithinOrderWindow) {
             return ForecastStatus.TO_ORDER;
         }
@@ -96,8 +94,9 @@ public final class ForecastCalculator {
     }
 
     /** Une hausse n'a de sens que par rapport à une consommation habituelle non nulle. */
-    private static boolean isUnusual(double averageDailyConsumption, double recentDailyConsumption) {
+    private static boolean isUnusual(double averageDailyConsumption, double recentDailyConsumption,
+                                     double unusualConsumptionRatio) {
         return averageDailyConsumption > 0
-                && recentDailyConsumption > UNUSUAL_CONSUMPTION_RATIO * averageDailyConsumption;
+                && recentDailyConsumption > unusualConsumptionRatio * averageDailyConsumption;
     }
 }

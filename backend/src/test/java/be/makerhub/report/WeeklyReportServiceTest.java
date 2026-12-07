@@ -104,8 +104,6 @@ class WeeklyReportServiceTest {
         assertThat(prompt.getValue().history()).isEmpty();
         assertThat(prompt.getValue().tools()).isNull();
         assertThat(prompt.getValue().toolContext()).isEmpty();
-        // Aucun fournisseur imposé : le rapport est rédigé par le fournisseur par défaut
-        assertThat(prompt.getValue().provider()).isNull();
         assertThat(jsonMapper.readTree(prompt.getValue().userMessage()))
                 .isEqualTo(jsonMapper.readTree(jsonMapper.writeValueAsString(facts)));
         assertThat(detail.weekStart()).isEqualTo(WEEK_START);

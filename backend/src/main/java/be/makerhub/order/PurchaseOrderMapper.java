@@ -49,8 +49,8 @@ public final class PurchaseOrderMapper {
     }
 
     /**
-     * Détail complet. Le seuil d'approbation est fourni par l'appelant (PurchaseOrderService, qui le lit dans la
-     * configuration) : l'écran affiche le seuil et sait si le bon doit être approuvé sans connaître la règle.
+     * Détail complet. Le seuil d'approbation est fourni par l'appelant (PurchaseOrderService, qui le lit dans les
+     * paramètres de gestion) : l'écran affiche le seuil et sait si le bon doit être approuvé sans connaître la règle.
      */
     public static PurchaseOrderDetail toDetail(PurchaseOrder order, LocalDate today, BigDecimal approvalThreshold) {
         List<PurchaseOrderLineResponse> lines = order.getLines().stream()

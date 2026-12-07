@@ -44,10 +44,10 @@ class AiStatusTest {
         AiStatus gemini = new AiStatus("google-genai", "not-set", CLAUDE, "not-set", GEMINI);
 
         assertThat(claude.isConfigured()).isFalse();
-        assertThat(claude.defaultProviderId()).isEqualTo("anthropic");
-        assertThat(claude.defaultModel()).isEqualTo(CLAUDE);
-        assertThat(gemini.defaultProviderId()).isEqualTo("google-genai");
-        assertThat(gemini.defaultModel()).isEqualTo(GEMINI);
+        assertThat(claude.idToDisplay(claude.defaultProvider())).isEqualTo("anthropic");
+        assertThat(claude.modelToDisplay(claude.defaultProvider())).isEqualTo(CLAUDE);
+        assertThat(gemini.idToDisplay(gemini.defaultProvider())).isEqualTo("google-genai");
+        assertThat(gemini.modelToDisplay(gemini.defaultProvider())).isEqualTo(GEMINI);
     }
 
     @Test
@@ -56,8 +56,8 @@ class AiStatusTest {
 
         assertThat(status.isConfigured()).isFalse();
         assertThat(status.defaultProvider()).isEmpty();
-        assertThat(status.defaultProviderId()).isEqualTo("openai");
-        assertThat(status.defaultModel()).isEmpty();
+        assertThat(status.idToDisplay(status.defaultProvider())).isEqualTo("openai");
+        assertThat(status.modelToDisplay(status.defaultProvider())).isEmpty();
     }
 
     // ---------- Un seul fournisseur configuré ----------
@@ -68,7 +68,7 @@ class AiStatusTest {
 
         assertThat(status.isConfigured()).isTrue();
         assertThat(status.defaultProvider()).contains(AiProvider.ANTHROPIC);
-        assertThat(status.defaultModel()).isEqualTo(CLAUDE);
+        assertThat(status.modelToDisplay(status.defaultProvider())).isEqualTo(CLAUDE);
     }
 
     /** AI_PROVIDER sans clé : l'autre fournisseur, qui en a une, répond par défaut. */
@@ -78,9 +78,9 @@ class AiStatusTest {
         AiStatus claudeOnly = new AiStatus("google-genai", "sk-ant-test", CLAUDE, "not-set", GEMINI);
 
         assertThat(geminiOnly.defaultProvider()).contains(AiProvider.GOOGLE_GEN_AI);
-        assertThat(geminiOnly.defaultModel()).isEqualTo(GEMINI);
+        assertThat(geminiOnly.modelToDisplay(geminiOnly.defaultProvider())).isEqualTo(GEMINI);
         assertThat(claudeOnly.defaultProvider()).contains(AiProvider.ANTHROPIC);
-        assertThat(claudeOnly.defaultModel()).isEqualTo(CLAUDE);
+        assertThat(claudeOnly.modelToDisplay(claudeOnly.defaultProvider())).isEqualTo(CLAUDE);
     }
 
     @Test
@@ -88,7 +88,7 @@ class AiStatusTest {
         AiStatus status = new AiStatus("openai", "not-set", CLAUDE, "gemini-key", GEMINI);
 
         assertThat(status.isConfigured()).isTrue();
-        assertThat(status.defaultProviderId()).isEqualTo("google-genai");
+        assertThat(status.idToDisplay(status.defaultProvider())).isEqualTo("google-genai");
     }
 
     // ---------- Deux fournisseurs configurés ----------

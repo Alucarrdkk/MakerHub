@@ -2,8 +2,6 @@ package be.makerhub.order;
 
 import static be.makerhub.common.TextNormalizer.blankToNull;
 
-import java.math.BigDecimal;
-import java.math.RoundingMode;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -13,7 +11,6 @@ import java.util.Map;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.domain.Page;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -26,6 +23,7 @@ import be.makerhub.order.dto.PurchaseOrderDetail;
 import be.makerhub.order.dto.PurchaseOrderSummary;
 import be.makerhub.product.Product;
 import be.makerhub.product.ProductService;
+import be.makerhub.settings.AppSettingsService;
 import be.makerhub.supplier.Supplier;
 import be.makerhub.supplier.SupplierService;
 import be.makerhub.user.User;
@@ -39,9 +37,6 @@ import be.makerhub.user.UserService;
  * PurchaseOrder elle-même ; ce service charge les données, appelle l'entité et renvoie le DTO.
  * Ses méthodes publiques sont prévues pour être réutilisées (propositions automatiques, réception,
  * approbation, tableau de bord, assistant IA).
- *
- * C'est aussi le SEUL endroit qui lit le seuil d'approbation dans la configuration
- * (app.orders.approval-threshold) : les autres classes le reçoivent par approvalThreshold().
  */
 @Service
 @Transactional(readOnly = true)
@@ -54,38 +49,20 @@ public class PurchaseOrderService {
     private final ProductService productService;
     private final UserService userService;
     private final Clock clock;
-    private final BigDecimal approvalThreshold;
+    // Seuil d'approbation, affiché dans le détail d'un bon
+    private final AppSettingsService appSettingsService;
 
     public PurchaseOrderService(PurchaseOrderRepository purchaseOrderRepository,
                                 PurchaseOrderLineRepository purchaseOrderLineRepository,
                                 SupplierService supplierService, ProductService productService,
-                                UserService userService, Clock clock,
-                                @Value("${app.orders.approval-threshold}") BigDecimal approvalThreshold) {
+                                UserService userService, AppSettingsService appSettingsService, Clock clock) {
         this.purchaseOrderRepository = purchaseOrderRepository;
         this.purchaseOrderLineRepository = purchaseOrderLineRepository;
         this.supplierService = supplierService;
         this.productService = productService;
         this.userService = userService;
+        this.appSettingsService = appSettingsService;
         this.clock = clock;
-        this.approvalThreshold = checkedThreshold(approvalThreshold);
-    }
-
-    /**
-     * Seuil contrôlé dès le démarrage : une valeur négative est une erreur de configuration, on refuse de
-     * démarrer avec un message clair plutôt que de laisser passer des bons sans contrôle.
-     * Ramené à 2 décimales (centimes) : « 500 » s'affiche et se compare comme « 500,00 € ».
-     */
-    private static BigDecimal checkedThreshold(BigDecimal threshold) {
-        if (threshold == null || threshold.signum() < 0) {
-            throw new IllegalStateException("Configuration invalide : app.orders.approval-threshold "
-                    + "(variable ORDER_APPROVAL_THRESHOLD) doit être un montant positif ou nul, reçu : " + threshold);
-        }
-        return threshold.setScale(2, RoundingMode.HALF_UP);
-    }
-
-    /** Montant total (euros, hors taxes) au-delà duquel un bon doit être approuvé par un responsable. */
-    public BigDecimal approvalThreshold() {
-        return approvalThreshold;
     }
 
     /**
@@ -327,11 +304,11 @@ public class PurchaseOrderService {
     }
 
     /**
-     * Détail d'un bon déjà chargé, avec le seuil d'approbation. Public : la réception et le circuit
-     * d'approbation construisent leur réponse ici, le seuil n'est ainsi transmis qu'à un seul endroit.
+     * Détail d'un bon déjà chargé, avec le seuil d'approbation actuel (paramètres de gestion). Public : la
+     * réception et le circuit d'approbation construisent leur réponse ici, le seuil n'est ainsi lu qu'à un endroit.
      */
     public PurchaseOrderDetail toDetail(PurchaseOrder order) {
-        return PurchaseOrderMapper.toDetail(order, today(), approvalThreshold);
+        return PurchaseOrderMapper.toDetail(order, today(), appSettingsService.current().approvalThreshold());
     }
 
     private static ResourceNotFoundException orderNotFound(Long id) {

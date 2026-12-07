@@ -107,9 +107,9 @@ public class WeeklyReportService {
         ReportWeek week = ReportWeek.lastCompleted(clock);
         WeeklyReportFacts facts = factsService.calculate(week);
         // Le JSON est le message de l'utilisateur ; aucun outil : le modèle ne peut ni chercher ni écrire.
-        // Fournisseur null : le rapport est toujours rédigé par le fournisseur par défaut (AI_PROVIDER)
+        // Rédigé par le fournisseur effectif (choisi par le responsable), comme les réponses de l'assistant
         AiAnswer answer = aiClient.generate(new AiPrompt(WeeklyReportPrompts.SYSTEM_PROMPT, List.of(),
-                jsonMapper.writeValueAsString(facts), null, Map.of(), username, null));
+                jsonMapper.writeValueAsString(facts), null, Map.of(), username));
         if (answer.truncated()) {
             log.warn("Rapport hebdomadaire de la semaine du {} incomplet : rédaction coupée par la limite de jetons",
                     week.start());

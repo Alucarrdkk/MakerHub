@@ -22,6 +22,12 @@
   </span>
 </app-page-header>
 
+@if (providerName(); as provider) {
+  <p class="detail page-note">
+    Le rapport sera rédigé par {{ provider }}, choisi par le responsable.
+  </p>
+}
+
 @if (notConfigured()) {
   <p class="form-note page-note">
     La génération est désactivée : l'assistant IA n'est pas configuré. Ajoutez la clé API dans le

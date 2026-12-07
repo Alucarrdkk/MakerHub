@@ -34,6 +34,8 @@ import be.makerhub.forecast.ForecastStatus;
 import be.makerhub.forecast.ProductForecast;
 import be.makerhub.order.dto.ProposalResponse;
 import be.makerhub.product.Product;
+import be.makerhub.settings.AppSettingsService;
+import be.makerhub.settings.SettingsTestData;
 import be.makerhub.supplier.Supplier;
 import be.makerhub.supplier.SupplierService;
 import be.makerhub.user.UserService;
@@ -74,13 +76,18 @@ class OrderProposalServiceTest {
     @Mock
     private UserService userService;
 
+    @Mock
+    private AppSettingsService appSettingsService;
+
     private OrderProposalService orderProposalService;
 
     @BeforeEach
     void setUp() {
         orderProposalService = new OrderProposalService(forecastService, purchaseOrderRepository,
                 purchaseOrderLineRepository, purchaseOrderService, supplierService, userService,
-                Clock.fixed(NOW, ZoneOffset.UTC));
+                appSettingsService, Clock.fixed(NOW, ZoneOffset.UTC));
+        // Couverture d'origine (14 jours) ; lenient : un fournisseur introuvable arrête la génération avant
+        lenient().when(appSettingsService.current()).thenReturn(SettingsTestData.DEFAULT_SETTINGS);
         // Toute génération charge l'auteur des brouillons qu'elle pourrait créer ; lenient : l'aperçu,
         // en lecture seule, ne le charge jamais
         lenient().when(userService.getByUsername("magasinier")).thenReturn(AUTHOR);

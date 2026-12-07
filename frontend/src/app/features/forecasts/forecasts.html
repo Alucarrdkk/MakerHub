@@ -70,8 +70,15 @@
     <div>
       <dt>Hausse inhabituelle</dt>
       <dd>
-        Consommation par jour des 7 derniers jours (sorties ÷ 7) supérieure à 1,5 × la consommation
-        moyenne par jour.
+        <!-- Coefficient réglable (page Paramètres) ; sans lui, formulation générique sans chiffre. -->
+        @if (settings(); as current) {
+          Consommation par jour des 7 derniers jours (sorties ÷ 7) supérieure à
+          {{ current.unusualConsumptionRatio | number: '1.0-2' }} × la consommation moyenne par
+          jour.
+        } @else {
+          Consommation par jour des 7 derniers jours (sorties ÷ 7) nettement supérieure à la
+          consommation moyenne par jour, selon le coefficient fixé dans les paramètres.
+        }
       </dd>
     </div>
     <div>
@@ -85,7 +92,12 @@
           </li>
           <li>
             <strong>À commander</strong> : le stock est au seuil minimum ou en dessous, ou la
-            rupture est prévue au plus tard dans délai du fournisseur + 7 jours.
+            rupture est prévue au plus tard dans le délai du fournisseur +
+            @if (settings(); as current) {
+              {{ current.orderMarginDays }} {{ current.orderMarginDays > 1 ? 'jours' : 'jour' }}.
+            } @else {
+              la marge de sécurité fixée dans les paramètres.
+            }
           </li>
           <li><strong>OK</strong> : aucune action nécessaire pour le moment.</li>
         </ul>

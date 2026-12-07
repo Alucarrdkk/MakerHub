@@ -4,20 +4,9 @@ import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 
 import { AuthService } from '../../core/auth/auth.service';
-import {
-  AssistantChatRequest,
-  AssistantChatResponse,
-  AssistantStatus,
-} from '../../shared/models/assistant';
+import { AssistantChatRequest, AssistantChatResponse } from '../../shared/models/assistant';
 import { User } from '../../shared/models/user';
-import {
-  AssistantStore,
-  buildHistory,
-  ChatExchange,
-  initialProvider,
-  PROVIDER_STORAGE_KEY,
-  truncateForHistory,
-} from './assistant.store';
+import { AssistantStore, buildHistory, ChatExchange, truncateForHistory } from './assistant.store';
 
 const CHAT_URL = '/api/assistant/chat';
 
@@ -29,19 +18,6 @@ function reply(text: string): AssistantChatResponse {
     truncated: false,
     provider: 'anthropic',
     model: 'claude-opus-5-5',
-  };
-}
-
-/** Statut du serveur : Gemini par défaut ; Claude utilisable ou non selon le test. */
-function status(claudeConfigured: boolean): AssistantStatus {
-  return {
-    configured: true,
-    provider: 'google-genai',
-    model: 'gemini-3.5-flash-lite',
-    providers: [
-      { id: 'anthropic', label: 'Claude', model: 'claude-opus-5-5', configured: claudeConfigured },
-      { id: 'google-genai', label: 'Gemini', model: 'gemini-3.5-flash-lite', configured: true },
-    ],
   };
 }
 
@@ -65,7 +41,6 @@ describe('AssistantStore', () => {
   }
 
   beforeEach(() => {
-    localStorage.removeItem(PROVIDER_STORAGE_KEY);
     currentUser.set(marc);
     TestBed.configureTestingModule({
       providers: [
@@ -78,74 +53,7 @@ describe('AssistantStore', () => {
     http = TestBed.inject(HttpTestingController);
   });
 
-  afterEach(() => {
-    http.verify();
-    localStorage.removeItem(PROVIDER_STORAGE_KEY);
-  });
-
-  describe('choix du fournisseur d’IA', () => {
-    it('reprend le dernier choix mémorisé s’il est encore utilisable', () => {
-      expect(initialProvider(status(true), 'anthropic')).toBe('anthropic');
-    });
-
-    it('prend le fournisseur par défaut du serveur sans choix mémorisé', () => {
-      expect(initialProvider(status(true), null)).toBe('google-genai');
-    });
-
-    it('ignore un choix mémorisé devenu inutilisable ou inconnu', () => {
-      expect(initialProvider(status(false), 'anthropic')).toBe('google-genai');
-      expect(initialProvider(status(true), 'openai')).toBe('google-genai');
-    });
-
-    it('prend le premier fournisseur configuré si celui par défaut ne l’est pas', () => {
-      const geminiWithoutKey = status(true);
-      geminiWithoutKey.providers[1].configured = false;
-      expect(initialProvider(geminiWithoutKey, null)).toBe('anthropic');
-    });
-
-    it('n’en choisit aucun si aucun n’est configuré', () => {
-      const none = status(false);
-      none.providers[1].configured = false;
-      expect(initialProvider(none, 'google-genai')).toBeNull();
-    });
-
-    it('envoie le fournisseur choisi avec chaque question, sans perdre l’historique', () => {
-      store.initProvider(status(true));
-      store.ask('Comment va le stock ?');
-      expect(answer('Bien.').provider).toBe('google-genai');
-
-      store.selectProvider('anthropic');
-      store.ask('Et les retards ?');
-      const body = answer('Aucun.');
-      expect(body.provider).toBe('anthropic');
-      expect(body.history).toHaveLength(2);
-    });
-
-    it('mémorise le choix dans le localStorage pour la prochaine visite', () => {
-      store.selectProvider('anthropic');
-      expect(localStorage.getItem(PROVIDER_STORAGE_KEY)).toBe('anthropic');
-
-      store.initProvider(status(true));
-      expect(store.provider()).toBe('anthropic');
-    });
-
-    it('fonctionne même si le localStorage est inaccessible', () => {
-      const getItem = vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
-        throw new Error('bloqué');
-      });
-      const setItem = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
-        throw new Error('bloqué');
-      });
-
-      store.initProvider(status(true));
-      expect(store.provider()).toBe('google-genai');
-      store.selectProvider('anthropic');
-      expect(store.provider()).toBe('anthropic');
-
-      getItem.mockRestore();
-      setItem.mockRestore();
-    });
-  });
+  afterEach(() => http.verify());
 
   describe('historique envoyé', () => {
     it('garde les 10 derniers messages, en commençant par USER et en alternant', () => {
@@ -183,7 +91,7 @@ describe('AssistantStore', () => {
     });
   });
 
-  it('envoie l’historique des échanges réussis avec la nouvelle question', () => {
+  it('envoie l’historique des échanges réussis avec la nouvelle question, sans fournisseur', () => {
     store.ask('Comment va le stock ?');
     expect(answer('Bien.')).toEqual({ message: 'Comment va le stock ?', history: [] });
 

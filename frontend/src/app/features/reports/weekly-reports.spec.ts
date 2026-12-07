@@ -52,9 +52,15 @@ describe('WeeklyReports', () => {
 
     fixture = TestBed.createComponent(WeeklyReports);
     TestBed.tick();
-    http
-      .expectOne('/api/assistant/status')
-      .flush({ configured: true, provider: 'anthropic', model: 'claude-opus-5-5' });
+    http.expectOne('/api/assistant/status').flush({
+      configured: true,
+      provider: 'anthropic',
+      model: 'claude-opus-5-5',
+      providers: [
+        { id: 'anthropic', label: 'Claude', model: 'claude-opus-5-5', configured: true },
+        { id: 'google-genai', label: 'Gemini', model: 'gemini-3.5-flash-lite', configured: false },
+      ],
+    });
     // Liste affichée : une page plus ancienne, qui ne contient pas la semaine dernière.
     http
       .expectOne((req) => req.url === LIST_URL && req.params.get('size') === '20')
@@ -62,6 +68,13 @@ describe('WeeklyReports', () => {
   });
 
   afterEach(() => http.verify());
+
+  it('indique quel fournisseur d’IA rédigera le rapport', () => {
+    fixture.detectChanges();
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain(
+      'Le rapport sera rédigé par Claude (claude-opus-5-5), choisi par le responsable.',
+    );
+  });
 
   it('demande confirmation si la semaine dernière a déjà un rapport, même absent de la page affichée', () => {
     generateWithLatest({ id: 9, weekStart: lastCompletedWeekStart(), weekNumber: 48 });

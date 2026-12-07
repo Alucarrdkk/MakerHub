@@ -14,14 +14,11 @@ import java.math.RoundingMode;
  * Si le besoin est nul ou négatif, rien à commander ; sinon il est arrondi au multiple SUPÉRIEUR
  * du conditionnement (on ne commande que des colis entiers), puis plafonné à la borne de saisie
  * d'une ligne de bon (QuantityLimits.MAX_QUANTITY).
+ *
+ * La couverture (jours de consommation que la commande doit tenir après sa livraison) est réglable par le
+ * responsable (page Paramètres, /api/settings) : elle est reçue en paramètre.
  */
 public final class OrderQuantityCalculator {
-
-    /**
-     * Couverture visée après la livraison : la commande doit tenir deux semaines au rythme actuel,
-     * ce qui évite de recommander chaque semaine les mêmes produits.
-     */
-    public static final int COVERAGE_DAYS = 14;
 
     /**
      * Décimales conservées avant l'arrondi au conditionnement. Les nombres à virgule de l'ordinateur ne
@@ -37,16 +34,17 @@ public final class OrderQuantityCalculator {
     /**
      * @param averageDailyConsumption consommation moyenne par jour, valeur EXACTE (non arrondie)
      * @param leadTimeDays            délai de livraison du fournisseur, en jours
+     * @param coverageDays            couverture visée après la livraison, en jours (paramètres de gestion)
      * @param minThreshold            seuil minimum du produit
      * @param currentStock            stock actuel
      * @param quantityOnOrder         quantité déjà commandée et pas encore livrée
      * @param packSize                conditionnement (au moins 1)
      */
-    public static OrderQuantity calculate(double averageDailyConsumption, int leadTimeDays, int minThreshold,
-                                          int currentStock, long quantityOnOrder, int packSize) {
-        double coverageNeed = averageDailyConsumption * (leadTimeDays + COVERAGE_DAYS);
+    public static OrderQuantity calculate(double averageDailyConsumption, int leadTimeDays, int coverageDays,
+                                          int minThreshold, int currentStock, long quantityOnOrder, int packSize) {
+        double coverageNeed = averageDailyConsumption * (leadTimeDays + coverageDays);
         double need = coverageNeed + minThreshold - currentStock - quantityOnOrder;
-        return new OrderQuantity(coverageNeed, need, roundUpToPackSize(need, packSize));
+        return new OrderQuantity(coverageDays, coverageNeed, need, roundUpToPackSize(need, packSize));
     }
 
     /**

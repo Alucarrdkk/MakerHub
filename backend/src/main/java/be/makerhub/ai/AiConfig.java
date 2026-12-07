@@ -36,8 +36,8 @@ public class AiConfig {
     static final String UNEXPECTED_TOOL_ERROR = "Erreur interne de l'outil";
 
     /**
-     * Un ChatClient pour Claude et un pour Gemini, afin que l'utilisateur choisisse son fournisseur question par
-     * question, sans redémarrer.
+     * Un ChatClient pour Claude et un pour Gemini, afin que le responsable puisse changer de fournisseur dans les
+     * paramètres de gestion sans redémarrer (le changement s'applique dès l'appel suivant).
      *
      * Pourquoi les construire ici : le ChatClient.Builder de Spring AI (ChatClientAutoConfiguration) attend UN seul
      * ChatModel ; avec deux modèles il serait ambigu. Il est donc désactivé (spring.ai.chat.client.enabled=false)

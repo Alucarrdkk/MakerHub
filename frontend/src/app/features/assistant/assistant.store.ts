@@ -4,19 +4,13 @@ import { Subscription } from 'rxjs';
 import { AuthService } from '../../core/auth/auth.service';
 import {
   aiErrorMessage,
-  AiProvider,
   AssistantChatMessage,
-  AssistantChatRequest,
   AssistantChatResponse,
-  AssistantStatus,
   HISTORY_MAX_MESSAGES,
   HISTORY_MESSAGE_MAX_LENGTH,
   QUESTION_MAX_LENGTH,
 } from '../../shared/models/assistant';
 import { AssistantService } from './assistant.service';
-
-/** Clé du localStorage : dernier fournisseur d'IA choisi sur la page (Claude ou Gemini). */
-export const PROVIDER_STORAGE_KEY = 'makerhub.assistant.provider';
 
 /** Champs communs à tous les échanges : la question posée et un identifiant (suivi dans la liste). */
 interface ExchangeBase {
@@ -42,8 +36,8 @@ export type ChatExchange =
  * question en cours continue même si l'on quitte la page. Elle disparaît au rechargement ou si un autre
  * utilisateur se connecte.
  *
- * Le store retient aussi le fournisseur d'IA choisi, envoyé avec chaque question : changer de
- * fournisseur en cours de conversation garde l'historique (ce n'est que du texte).
+ * Le fournisseur d'IA n'est pas choisi ici : le serveur utilise celui fixé par le responsable
+ * dans « Paramètres ». S'il change en cours de conversation, l'historique reste valable (ce n'est que du texte).
  */
 @Injectable({ providedIn: 'root' })
 export class AssistantStore {
@@ -51,8 +45,6 @@ export class AssistantStore {
   private readonly authService = inject(AuthService);
 
   private readonly items = signal<ChatExchange[]>([]);
-  /** Fournisseur choisi ; null tant que le statut n'est pas connu, ou si aucun n'est utilisable. */
-  private readonly selectedProvider = signal<AiProvider | null>(null);
   private nextId = 1;
   /** Utilisateur à qui appartient la conversation affichée. */
   private owner: string | null = null;
@@ -60,7 +52,6 @@ export class AssistantStore {
   private request: Subscription | null = null;
 
   readonly exchanges = this.items.asReadonly();
-  readonly provider = this.selectedProvider.asReadonly();
   /** Une question attend sa réponse : une seule à la fois (pas de double envoi). */
   readonly pending = computed(() => this.items().some((exchange) => exchange.state === 'pending'));
 
@@ -77,23 +68,12 @@ export class AssistantStore {
     const history = buildHistory(this.items());
     const id = this.nextId++;
     this.items.update((items) => [...items, { id, question: text, state: 'pending' }]);
-    this.request = this.assistantService.chat(this.buildRequest(text, history)).subscribe({
+    this.request = this.assistantService.chat({ message: text, history }).subscribe({
       next: (response) => this.replace({ id, question: text, state: 'answered', response }),
       error: (error: unknown) =>
         this.replace({ id, question: text, state: 'failed', error: aiErrorMessage(error) }),
     });
     return true;
-  }
-
-  /** Choix initial du fournisseur, à partir du statut reçu et du dernier choix mémorisé. */
-  initProvider(status: AssistantStatus): void {
-    this.selectedProvider.set(initialProvider(status, readStoredProvider()));
-  }
-
-  /** Change de fournisseur pour les questions suivantes, et mémorise ce choix pour les prochaines visites. */
-  selectProvider(provider: AiProvider): void {
-    this.selectedProvider.set(provider);
-    writeStoredProvider(provider);
   }
 
   /** Repose une question en erreur : l'échange raté disparaît et la question repart en fin de conversation. */
@@ -122,12 +102,6 @@ export class AssistantStore {
       this.reset();
       this.owner = username;
     }
-  }
-
-  /** Sans fournisseur choisi, le champ est omis : le serveur prend alors son fournisseur par défaut. */
-  private buildRequest(message: string, history: AssistantChatMessage[]): AssistantChatRequest {
-    const provider = this.selectedProvider();
-    return provider ? { message, history, provider } : { message, history };
   }
 
   private replace(updated: ChatExchange): void {
@@ -159,38 +133,4 @@ export function truncateForHistory(text: string): string {
   return text.length > HISTORY_MESSAGE_MAX_LENGTH
     ? text.slice(0, HISTORY_MESSAGE_MAX_LENGTH - 1) + '…'
     : text;
-}
-
-/**
- * Fournisseur sélectionné à l'ouverture : le dernier choix mémorisé s'il est encore utilisable,
- * sinon le fournisseur par défaut du serveur, sinon le premier fournisseur configuré (null si aucun).
- */
-export function initialProvider(status: AssistantStatus, stored: string | null): AiProvider | null {
-  const isUsable = (id: string | null): id is AiProvider =>
-    status.providers.some((provider) => provider.id === id && provider.configured);
-  if (isUsable(stored)) {
-    return stored;
-  }
-  if (isUsable(status.provider)) {
-    return status.provider;
-  }
-  return status.providers.find((provider) => provider.configured)?.id ?? null;
-}
-
-/** Lecture protégée : le localStorage peut être bloqué (navigation privée, réglages du navigateur). */
-function readStoredProvider(): string | null {
-  try {
-    return localStorage.getItem(PROVIDER_STORAGE_KEY);
-  } catch {
-    return null;
-  }
-}
-
-/** Écriture protégée : si le navigateur refuse, le choix vaut simplement pour la session en cours. */
-function writeStoredProvider(provider: AiProvider): void {
-  try {
-    localStorage.setItem(PROVIDER_STORAGE_KEY, provider);
-  } catch {
-    // Rien à faire : le choix n'est pas mémorisé, la page fonctionne quand même.
-  }
 }

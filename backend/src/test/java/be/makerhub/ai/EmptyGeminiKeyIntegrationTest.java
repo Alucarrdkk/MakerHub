@@ -2,7 +2,7 @@ package be.makerhub.ai;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -12,6 +12,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.ApplicationContext;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.TestPropertySource;
 
 import be.makerhub.IntegrationTest;
@@ -28,6 +29,9 @@ class EmptyGeminiKeyIntegrationTest extends IntegrationTest {
     @Autowired
     private ApplicationContext context;
 
+    @Autowired
+    private JdbcTemplate jdbcTemplate;
+
     @Test
     void context_startsWithTheGeminiModel() {
         assertThat(context.getBeanNamesForType(GoogleGenAiChatModel.class)).hasSize(1);
@@ -43,14 +47,36 @@ class EmptyGeminiKeyIntegrationTest extends IntegrationTest {
                 .andExpect(jsonPath("$.providers[1].configured").value(false));
     }
 
+    /** Gemini sans clé ne peut pas être choisi par le responsable : 400 sous le champ, en nommant sa clé. */
     @Test
-    void chat_withGemini_returns503NamingIt() throws Exception {
-        mockMvc.perform(post("/api/assistant/chat").header(HttpHeaders.AUTHORIZATION, bearer())
+    void choosingGemini_returns400NamingItsKey() throws Exception {
+        mockMvc.perform(put("/api/settings")
+                        .header(HttpHeaders.AUTHORIZATION, bearerTokenFor(RESPONSABLE, RESPONSABLE_PASSWORD))
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"message\": \"Bonjour\", \"provider\": \"google-genai\"}"))
-                .andExpect(status().isServiceUnavailable())
-                .andExpect(jsonPath("$.message").value("Gemini n'est pas configuré : clé API absente "
-                        + "(GEMINI_API_KEY dans le fichier .env). Choisissez un autre fournisseur."));
+                        .content("""
+                                {"approvalThreshold": 500, "orderMarginDays": 7, "coverageDays": 14,
+                                 "unusualConsumptionRatio": 1.50, "aiProvider": "google-genai"}
+                                """))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.fieldErrors.aiProvider").value(
+                        "Gemini n'est pas disponible : sa clé API n'est pas installée. "
+                        + "Demandez à l'administrateur de l'installation d'ajouter GEMINI_API_KEY "
+                        + "dans la configuration du serveur, puis de redémarrer l'application."));
+    }
+
+    /**
+     * Gemini choisi avant que sa clé soit retirée du serveur : Claude répond à sa place, et la réponse le signale
+     * (avertissement de la page Paramètres) au lieu de remplacer le fournisseur en silence.
+     */
+    @Test
+    void choiceWithoutKey_isReplacedAndReported() throws Exception {
+        // Annulé à la fin du test (rollback de IntegrationTest)
+        jdbcTemplate.update("UPDATE app_settings SET ai_provider = 'google-genai' WHERE id = 1");
+
+        mockMvc.perform(get("/api/settings").header(HttpHeaders.AUTHORIZATION, bearer()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.aiProvider").value("anthropic"))
+                .andExpect(jsonPath("$.unavailableAiChoice").value("google-genai"));
     }
 
     private String bearer() throws Exception {

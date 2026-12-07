@@ -19,6 +19,7 @@ import be.makerhub.forecast.ForecastStatus;
 import be.makerhub.forecast.ProductForecast;
 import be.makerhub.order.dto.ProposalResponse;
 import be.makerhub.product.Product;
+import be.makerhub.settings.AppSettingsService;
 import be.makerhub.supplier.SupplierService;
 import be.makerhub.user.User;
 import be.makerhub.user.UserService;
@@ -46,7 +47,8 @@ import be.makerhub.user.UserService;
  * manuelle, elle, est refusée dans ce cas (pas de découpage volontaire d'une commande en petits bons).
  *
  * Lectures en nombre constant, quel que soit le nombre de produits : verrou (1), bons en préparation verrouillés
- * puis leurs lignes (2), quantités en commande (1), auteur (1), prévisions (3 : produits, sorties sur 30 jours, sorties sur 7 jours).
+ * puis leurs lignes (2), quantités en commande (1), auteur (1), paramètres de gestion (1, relus ensuite depuis la
+ * transaction), prévisions (3 : produits, sorties sur 30 jours, sorties sur 7 jours).
  * S'y ajoutent les écritures : par nouveau brouillon, un numéro de séquence et un INSERT ; un INSERT par ligne.
  */
 @Service
@@ -66,18 +68,21 @@ public class OrderProposalService {
     private final PurchaseOrderService purchaseOrderService;
     private final SupplierService supplierService;
     private final UserService userService;
+    // Couverture des quantités proposées, réglable par le responsable
+    private final AppSettingsService appSettingsService;
     private final Clock clock;
 
     public OrderProposalService(ForecastService forecastService, PurchaseOrderRepository purchaseOrderRepository,
                                 PurchaseOrderLineRepository purchaseOrderLineRepository,
                                 PurchaseOrderService purchaseOrderService, SupplierService supplierService,
-                                UserService userService, Clock clock) {
+                                UserService userService, AppSettingsService appSettingsService, Clock clock) {
         this.forecastService = forecastService;
         this.purchaseOrderRepository = purchaseOrderRepository;
         this.purchaseOrderLineRepository = purchaseOrderLineRepository;
         this.purchaseOrderService = purchaseOrderService;
         this.supplierService = supplierService;
         this.userService = userService;
+        this.appSettingsService = appSettingsService;
         this.clock = clock;
     }
 
@@ -115,10 +120,11 @@ public class OrderProposalService {
     public List<ProposalPreview> previewProposals() {
         Map<Long, Long> quantitiesOnOrder = quantitiesOnOrder();
         Set<Long> plannedProducts = productsIn(ordersInPreparation());
+        int coverageDays = coverageDays();
         return candidates().stream()
                 .map(candidate -> toPreview(candidate,
                         quantitiesOnOrder.getOrDefault(candidate.product().getId(), 0L),
-                        plannedProducts.contains(candidate.product().getId())))
+                        plannedProducts.contains(candidate.product().getId()), coverageDays))
                 .toList();
     }
 
@@ -139,6 +145,7 @@ public class OrderProposalService {
         Map<Long, Long> quantitiesOnOrder = quantitiesOnOrder();
         Map<Long, PurchaseOrder> draftBySupplier = mostRecentDraftBySupplier(ordersInPreparation);
         Set<Long> plannedProducts = productsIn(ordersInPreparation);
+        int coverageDays = coverageDays();
 
         // LinkedHashSet : chaque bon une seule fois, dans l'ordre où il a reçu sa première ligne
         Set<PurchaseOrder> touchedOrders = new LinkedHashSet<>();
@@ -149,7 +156,7 @@ public class OrderProposalService {
                 continue;
             }
             long onOrder = quantitiesOnOrder.getOrDefault(product.getId(), 0L);
-            OrderQuantity result = calculateQuantity(candidate, onOrder);
+            OrderQuantity result = calculateQuantity(candidate, onOrder, coverageDays);
             if (!result.isNeeded()) {
                 continue;
             }
@@ -170,11 +177,17 @@ public class OrderProposalService {
                 .toList();
     }
 
-    private static OrderQuantity calculateQuantity(ProductForecast candidate, long quantityOnOrder) {
+    /** Couverture en vigueur, lue une fois par génération ou aperçu : toutes les lignes utilisent la même. */
+    private int coverageDays() {
+        return appSettingsService.current().coverageDays();
+    }
+
+    private static OrderQuantity calculateQuantity(ProductForecast candidate, long quantityOnOrder, int coverageDays) {
         Product product = candidate.product();
         return OrderQuantityCalculator.calculate(
                 candidate.forecast().averageDailyConsumption(),
                 product.getSupplier().getLeadTimeDays(),
+                coverageDays,
                 product.getMinThreshold(),
                 product.getCurrentStock(),
                 quantityOnOrder,
@@ -182,9 +195,10 @@ public class OrderProposalService {
     }
 
     /** Même calcul et même justification que la génération : l'aperçu ne peut pas s'en écarter. */
-    private static ProposalPreview toPreview(ProductForecast candidate, long quantityOnOrder, boolean alreadyInDraft) {
+    private static ProposalPreview toPreview(ProductForecast candidate, long quantityOnOrder, boolean alreadyInDraft,
+                                             int coverageDays) {
         Product product = candidate.product();
-        OrderQuantity result = calculateQuantity(candidate, quantityOnOrder);
+        OrderQuantity result = calculateQuantity(candidate, quantityOnOrder, coverageDays);
         return new ProposalPreview(
                 product.getId(),
                 product.getSku(),

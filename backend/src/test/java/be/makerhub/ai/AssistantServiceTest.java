@@ -13,6 +13,7 @@ import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneId;
 import java.util.List;
+import java.util.Optional;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -20,9 +21,8 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-import org.springframework.ai.chat.messages.AssistantMessage;
 import org.springframework.ai.chat.messages.Message;
-import org.springframework.ai.chat.messages.UserMessage;
+import org.springframework.ai.chat.messages.MessageType;
 
 import be.makerhub.ai.dto.AssistantChatMessage;
 import be.makerhub.ai.dto.AssistantChatRequest;
@@ -32,7 +32,8 @@ import be.makerhub.ai.dto.AssistantRole;
 import be.makerhub.ai.dto.AssistantStatusResponse;
 import be.makerhub.ai.tool.AssistantTools;
 import be.makerhub.common.InvalidRequestException;
-import be.makerhub.order.PurchaseOrderService;
+import be.makerhub.settings.AppSettingsService;
+import be.makerhub.settings.SettingsTestData;
 import be.makerhub.order.PurchaseOrderStatus;
 import be.makerhub.order.dto.PurchaseOrderSummary;
 import be.makerhub.user.Role;
@@ -59,65 +60,54 @@ class AssistantServiceTest {
     private UserService userService;
 
     @Mock
-    private PurchaseOrderService purchaseOrderService;
+    private AppSettingsService appSettingsService;
 
     private AssistantService assistantService;
 
     @BeforeEach
     void setUp() {
         AiStatus status = new AiStatus("anthropic", "test-key", "claude-opus-5-5", "not-set", "gemini-3.5-flash-lite");
-        assistantService = new AssistantService(aiClient, status, assistantTools, userService, purchaseOrderService,
+        assistantService = new AssistantService(aiClient, status, assistantTools, userService, appSettingsService,
                 CLOCK);
-        // lenient : seules les questions envoyées au modèle lisent le seuil (pas le statut ni un historique refusé)
-        lenient().when(purchaseOrderService.approvalThreshold()).thenReturn(new BigDecimal("500.00"));
+        // lenient : seules les questions envoyées au modèle lisent les paramètres (pas le statut ni un historique refusé)
+        lenient().when(appSettingsService.current()).thenReturn(SettingsTestData.DEFAULT_SETTINGS);
     }
 
-    /** Fournisseur par défaut, puis chaque fournisseur dans l'ordre fixe (Claude, Gemini) avec son état. */
+    /** Fournisseur effectif (lu dans les paramètres), puis chaque fournisseur dans l'ordre fixe avec son état. */
     @Test
-    void status_reflectsTheConfiguration() {
+    void status_reflectsTheEffectiveProviderAndTheConfiguration() {
+        when(appSettingsService.effectiveAiProvider()).thenReturn(Optional.of(AiProvider.ANTHROPIC));
+
         assertThat(assistantService.status()).isEqualTo(new AssistantStatusResponse(true, "anthropic",
                 "claude-opus-5-5", List.of(
                         new AssistantProviderStatus("anthropic", "Claude", "claude-opus-5-5", true),
                         new AssistantProviderStatus("google-genai", "Gemini", "gemini-3.5-flash-lite", false))));
     }
 
-    // ---------- Choix du fournisseur ----------
-
+    /** Le fournisseur affiché est celui des paramètres, avec SON modèle, pas celui par défaut de la configuration. */
     @Test
-    void chat_withoutProvider_letsAiClientUseTheDefaultOne() {
-        givenUser("magasinier", "Marc Magasinier", Role.MAGASINIER);
-        givenAnswer("Réponse", false);
+    void status_showsTheProviderChosenInTheSettings() {
+        when(appSettingsService.effectiveAiProvider()).thenReturn(Optional.of(AiProvider.GOOGLE_GEN_AI));
 
-        assistantService.chat(new AssistantChatRequest("Bonjour", null, null), "magasinier");
+        AssistantStatusResponse status = assistantService.status();
 
-        assertThat(sentPrompt().provider()).isNull();
+        assertThat(status.provider()).isEqualTo("google-genai");
+        assertThat(status.model()).isEqualTo("gemini-3.5-flash-lite");
     }
 
-    /** Le fournisseur choisi est transmis ; la réponse indique celui qui a réellement répondu, et son modèle. */
+    /** La réponse indique le fournisseur qui a réellement répondu (décidé par AiClient), et son modèle. */
     @Test
-    void chat_withProvider_sendsItAndReturnsTheProviderAndModelThatAnswered() {
+    void chat_returnsTheProviderAndModelThatAnswered() {
         givenUser("magasinier", "Marc Magasinier", Role.MAGASINIER);
         when(aiClient.generate(any()))
                 .thenReturn(new AiAnswer("Réponse", false, AiProvider.GOOGLE_GEN_AI, "gemini-3.5-flash-lite"));
 
         AssistantChatResponse response =
-                assistantService.chat(new AssistantChatRequest("Bonjour", null, "google-genai"), "magasinier");
+                assistantService.chat(new AssistantChatRequest("Bonjour", null), "magasinier");
 
-        assertThat(sentPrompt().provider()).isEqualTo(AiProvider.GOOGLE_GEN_AI);
         assertThat(response.provider()).isEqualTo("google-genai");
         assertThat(response.model()).isEqualTo("gemini-3.5-flash-lite");
     }
-
-    @Test
-    void chat_withUnknownProvider_isRejectedWithoutCallingTheModel() {
-        assertThatThrownBy(() -> assistantService.chat(new AssistantChatRequest("Bonjour", null, "openai"),
-                "magasinier"))
-                .isInstanceOf(InvalidRequestException.class)
-                .hasMessage("Fournisseur d'IA inconnu : « openai » (valeurs possibles : anthropic, google-genai)");
-        verifyNoInteractions(aiClient);
-    }
-
-    // ---------- Forme de l'historique ----------
 
     @Test
     void chat_withOddHistory_isRejectedWithoutCallingTheModel() {
@@ -146,7 +136,7 @@ class AssistantServiceTest {
         givenUser("magasinier", "Marc Magasinier", Role.MAGASINIER);
         givenAnswer("Réponse", false);
 
-        assistantService.chat(new AssistantChatRequest("Comment va le stock ?", null, null), "magasinier");
+        assistantService.chat(new AssistantChatRequest("Comment va le stock ?", null), "magasinier");
 
         AiPrompt prompt = sentPrompt();
         assertThat(prompt.history()).isEmpty();
@@ -159,11 +149,11 @@ class AssistantServiceTest {
         givenAnswer("Réponse", false);
         List<AssistantChatMessage> history = List.of(user("Q1"), assistant("R1"), user("Q2"), assistant("R2"));
 
-        assistantService.chat(new AssistantChatRequest("Q3", history, null), "magasinier");
+        assistantService.chat(new AssistantChatRequest("Q3", history), "magasinier");
 
         AiPrompt prompt = sentPrompt();
-        assertThat(prompt.history()).extracting(Message::getClass)
-                .containsExactly(UserMessage.class, AssistantMessage.class, UserMessage.class, AssistantMessage.class);
+        assertThat(prompt.history()).extracting(Message::getMessageType)
+                .containsExactly(MessageType.USER, MessageType.ASSISTANT, MessageType.USER, MessageType.ASSISTANT);
         assertThat(prompt.history()).extracting(Message::getText).containsExactly("Q1", "R1", "Q2", "R2");
         assertThat(prompt.userMessage()).isEqualTo("Q3");
         // Les outils de l'assistant sont proposés ; l'utilisateur est transmis pour le journal
@@ -176,7 +166,7 @@ class AssistantServiceTest {
         givenUser("responsable", "Rita Responsable", Role.RESPONSABLE);
         givenAnswer("Réponse", false);
 
-        assistantService.chat(new AssistantChatRequest("Bonjour", List.of(), null), "responsable");
+        assistantService.chat(new AssistantChatRequest("Bonjour", List.of()), "responsable");
 
         assertThat(sentPrompt().systemPrompt())
                 .contains("Nous sommes le lundi 30/11/2026 (fuseau Europe/Brussels)")
@@ -191,7 +181,7 @@ class AssistantServiceTest {
         givenUser("magasinier", "Marc Magasinier", Role.MAGASINIER);
         givenAnswer("Réponse", false);
 
-        assistantService.chat(new AssistantChatRequest("Bonjour", null, null), "magasinier");
+        assistantService.chat(new AssistantChatRequest("Bonjour", null), "magasinier");
 
         Object turn = sentPrompt().toolContext().get(AssistantTurn.CONTEXT_KEY);
         assertThat(turn).isInstanceOfSatisfying(AssistantTurn.class, assistantTurn -> {
@@ -223,7 +213,7 @@ class AssistantServiceTest {
         });
 
         AssistantChatResponse response =
-                assistantService.chat(new AssistantChatRequest("Prépare un bon", null, null), "magasinier");
+                assistantService.chat(new AssistantChatRequest("Prépare un bon", null), "magasinier");
 
         assertThat(response.reply()).isEqualTo("Brouillon prêt (voir BC-2099-9999)");
         assertThat(response.truncated()).isTrue();
@@ -239,7 +229,7 @@ class AssistantServiceTest {
         givenUser("magasinier", "Marc Magasinier", Role.MAGASINIER);
         when(aiClient.generate(any())).thenThrow(new AiException(AiFailure.REFUSED));
 
-        assertThatThrownBy(() -> assistantService.chat(new AssistantChatRequest("?", null, null), "magasinier"))
+        assertThatThrownBy(() -> assistantService.chat(new AssistantChatRequest("?", null), "magasinier"))
                 .isInstanceOfSatisfying(AiException.class,
                         exception -> assertThat(exception.getFailure()).isEqualTo(AiFailure.REFUSED));
     }
@@ -247,7 +237,7 @@ class AssistantServiceTest {
     // ---------- Outils ----------
 
     private void assertInvalidHistory(List<AssistantChatMessage> history) {
-        assertThatThrownBy(() -> assistantService.chat(new AssistantChatRequest("Question", history, null),
+        assertThatThrownBy(() -> assistantService.chat(new AssistantChatRequest("Question", history),
                 "magasinier"))
                 .isInstanceOf(InvalidRequestException.class)
                 .hasMessage("Historique de conversation invalide");

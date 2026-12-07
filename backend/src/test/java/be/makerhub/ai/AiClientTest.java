@@ -6,10 +6,15 @@ import static be.makerhub.ai.ScriptedChatModel.response;
 import static be.makerhub.ai.ScriptedChatModel.textWithFinishReason;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 
 import java.time.Duration;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 
@@ -30,9 +35,13 @@ import org.springframework.ai.tool.annotation.Tool;
 import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
 
+import be.makerhub.settings.AppSettingsService;
+
 /**
  * Tests unitaires d'AiClient, seul point d'accès au modèle : un faux modèle (ScriptedChatModel) joue chaque
  * situation (réponse normale, refus, réponse coupée, panne, lenteur). Ni Spring, ni clé, ni réseau.
+ * Les paramètres de gestion sont simulés : chaque test fixe le fournisseur effectif (calcul testé dans
+ * AppSettingsServiceTest).
  */
 @ExtendWith(OutputCaptureExtension.class)
 class AiClientTest {
@@ -48,6 +57,8 @@ class AiClientTest {
     /** Faux Claude (fournisseur par défaut de la plupart des tests) et faux Gemini. */
     private final ScriptedChatModel model = new ScriptedChatModel();
     private final ScriptedChatModel gemini = new ScriptedChatModel();
+    /** Source du fournisseur effectif ; déclarée avant aiClient, qui en a besoin dès sa création. */
+    private final AppSettingsService appSettingsService = mock(AppSettingsService.class);
     private AiClient aiClient = clientWith(CONFIGURED, Duration.ZERO);
 
     @AfterEach
@@ -74,7 +85,7 @@ class AiClientTest {
         model.thenReply("ok");
         List<Message> history = List.of(new UserMessage("Question 1"), new AssistantMessage("Réponse 1"));
 
-        aiClient.generate(new AiPrompt("Consignes", history, "Question 2", null, Map.of(), "magasinier", null));
+        aiClient.generate(new AiPrompt("Consignes", history, "Question 2", null, Map.of(), "magasinier"));
 
         List<Message> sent = model.lastPrompt().getInstructions();
         assertThat(sent).extracting(Message::getMessageType)
@@ -89,7 +100,7 @@ class AiClientTest {
         model.thenReply("ok");
         String json = "{\"period\":{\"weekStart\":\"2026-11-23\"},\"note\":\"{name}\"}";
 
-        aiClient.generate(new AiPrompt("Consignes {x}", List.of(), json, null, Map.of(), null, null));
+        aiClient.generate(new AiPrompt("Consignes {x}", List.of(), json, null, Map.of(), null));
 
         assertThat(model.lastPrompt().getInstructions()).extracting(Message::getText)
                 .containsExactly("Consignes {x}", json);
@@ -100,8 +111,8 @@ class AiClientTest {
     void generate_neverSetsSamplingParameters() {
         model.thenReply("ok");
 
-        aiClient.generate(new AiPrompt("Consignes", List.of(), "Question", new SampleTools(), Map.of(), "magasinier",
-                null));
+        aiClient.generate(new AiPrompt("Consignes", List.of(), "Question", new SampleTools(), Map.of(),
+                "magasinier"));
 
         ChatOptions options = model.lastPrompt().getOptions();
         assertThat(options.getTemperature()).isNull();
@@ -117,7 +128,7 @@ class AiClientTest {
     void generate_withoutTools_proposesNoToolToTheModel() {
         model.thenReply("Rapport");
 
-        aiClient.generate(new AiPrompt("Consignes", List.of(), "{}", null, Map.of(), null, null));
+        aiClient.generate(new AiPrompt("Consignes", List.of(), "{}", null, Map.of(), null));
 
         ToolCallingChatOptions options = (ToolCallingChatOptions) model.lastPrompt().getOptions();
         assertThat(options.getToolCallbacks()).isNullOrEmpty();
@@ -266,25 +277,28 @@ class AiClientTest {
 
         assertFailure(() -> aiClient.generate(prompt("?")), AiFailure.NOT_CONFIGURED);
         assertThat(model.callCount()).isZero();
+        // Sans aucune clé, la réponse ne demande même pas de lire les paramètres en base
+        verify(appSettingsService, never()).effectiveAiProvider();
     }
 
     /** Modèle désactivé par configuration : Spring AI ne l'a pas créé, il n'a donc pas de ChatClient. */
     @Test
     void generate_whenNoChatClientIsAvailable_throwsNotConfigured() {
-        aiClient = new AiClient(new AiChatClients(Map.of()), CONFIGURED, Duration.ZERO);
+        aiClient = new AiClient(new AiChatClients(Map.of()), CONFIGURED, appSettingsService, Duration.ZERO);
 
         assertFailure(() -> aiClient.generate(prompt("?")), AiFailure.NOT_CONFIGURED);
     }
 
-    // ---------- Choix du fournisseur ----------
+    // ---------- Fournisseur effectif ----------
 
-    /** Fournisseur choisi : SON modèle est appelé, et la réponse indique ce fournisseur et son modèle. */
+    /** Fournisseur effectif (choisi par le responsable) : SON modèle est appelé, et la réponse l'indique. */
     @Test
-    void generate_withProvider_callsThatProviderOnly() {
+    void generate_callsTheEffectiveProviderOnly() {
         aiClient = clientWith(BOTH_GEMINI_BY_DEFAULT, Duration.ZERO);
+        givenEffectiveProvider(AiProvider.ANTHROPIC);
         model.thenReply("Réponse de Claude");
 
-        AiAnswer answer = aiClient.generate(prompt("?", AiProvider.ANTHROPIC));
+        AiAnswer answer = aiClient.generate(prompt("?"));
 
         assertThat(answer.text()).isEqualTo("Réponse de Claude");
         assertThat(answer.provider()).isEqualTo(AiProvider.ANTHROPIC);
@@ -292,38 +306,29 @@ class AiClientTest {
         assertThat(gemini.callCount()).isZero();
     }
 
+    /** Le fournisseur effectif est relu à CHAQUE appel : un changement de paramètre s'applique sans redémarrer. */
     @Test
-    void generate_withoutProvider_usesTheDefaultProvider() {
+    void generate_readsTheEffectiveProviderAtEachCall() {
         aiClient = clientWith(BOTH_GEMINI_BY_DEFAULT, Duration.ZERO);
         gemini.thenReply("Réponse de Gemini");
+        model.thenReply("Réponse de Claude");
 
-        AiAnswer answer = aiClient.generate(prompt("?"));
+        assertThat(aiClient.generate(prompt("?")).provider()).isEqualTo(AiProvider.GOOGLE_GEN_AI);
+        givenEffectiveProvider(AiProvider.ANTHROPIC);
+        assertThat(aiClient.generate(prompt("?")).provider()).isEqualTo(AiProvider.ANTHROPIC);
 
-        assertThat(answer.text()).isEqualTo("Réponse de Gemini");
-        assertThat(answer.provider()).isEqualTo(AiProvider.GOOGLE_GEN_AI);
-        assertThat(answer.model()).isEqualTo("gemini-3.5-flash");
-        assertThat(model.callCount()).isZero();
+        assertThat(gemini.callCount()).isEqualTo(1);
+        assertThat(model.callCount()).isEqualTo(1);
     }
 
-    /** Fournisseur choisi sans clé alors que l'autre en a une : 503 qui le nomme, sans aucun appel. */
-    @Test
-    void generate_withProviderWithoutKey_throwsNotConfiguredNamingIt() {
-        assertThatThrownBy(() -> aiClient.generate(prompt("?", AiProvider.GOOGLE_GEN_AI)))
-                .isInstanceOfSatisfying(AiException.class,
-                        exception -> assertThat(exception.getFailure()).isEqualTo(AiFailure.NOT_CONFIGURED))
-                .hasMessage("Gemini n'est pas configuré : clé API absente (GEMINI_API_KEY dans le fichier .env). "
-                        + "Choisissez un autre fournisseur.");
-        assertThat(model.callCount()).isZero();
-        assertThat(gemini.callCount()).isZero();
-    }
-
-    /** Le journal indique le fournisseur qui a réellement répondu, pas celui par défaut. */
+    /** Le journal indique le fournisseur qui a réellement répondu, pas celui par défaut de la configuration. */
     @Test
     void generate_logsTheProviderActuallyUsed(CapturedOutput output) {
         aiClient = clientWith(BOTH_GEMINI_BY_DEFAULT, Duration.ZERO);
+        givenEffectiveProvider(AiProvider.ANTHROPIC);
         model.thenReply("ok");
 
-        aiClient.generate(prompt("?", AiProvider.ANTHROPIC));
+        aiClient.generate(prompt("?"));
 
         assertThat(output).contains("fournisseur=anthropic, modèle=claude-opus-5-5")
                 .doesNotContain("fournisseur=google-genai");
@@ -422,20 +427,21 @@ class AiClientTest {
 
     // ---------- Outils ----------
 
+    /** Client avec cette configuration ; sans choix du responsable, le fournisseur effectif est celui par défaut. */
     private AiClient clientWith(AiStatus status, Duration timeout) {
         AiChatClients chatClients = new AiChatClients(Map.of(
                 AiProvider.ANTHROPIC, ChatClient.builder(model).build(),
                 AiProvider.GOOGLE_GEN_AI, ChatClient.builder(gemini).build()));
-        return new AiClient(chatClients, status, timeout);
+        givenEffectiveProvider(status.defaultProvider().orElse(null));
+        return new AiClient(chatClients, status, appSettingsService, timeout);
     }
 
-    /** Question sans fournisseur choisi : celui par défaut répond. */
+    private void givenEffectiveProvider(AiProvider provider) {
+        when(appSettingsService.effectiveAiProvider()).thenReturn(Optional.ofNullable(provider));
+    }
+
     private static AiPrompt prompt(String question) {
-        return prompt(question, null);
-    }
-
-    private static AiPrompt prompt(String question, AiProvider provider) {
-        return new AiPrompt("Consignes", List.of(), question, null, Map.of(), "magasinier", provider);
+        return new AiPrompt("Consignes", List.of(), question, null, Map.of(), "magasinier");
     }
 
     private static void assertFailure(Runnable call, AiFailure expected) {

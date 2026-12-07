@@ -36,7 +36,7 @@ class DemoPendingOrderSeedIntegrationTest extends IntegrationTest {
         PurchaseOrderDetail order = demoPendingOrder();
 
         assertThat(order.totalAmount()).isEqualByComparingTo("569.00");
-        assertThat(order.totalAmount()).isGreaterThan(purchaseOrderService.approvalThreshold());
+        assertThat(order.totalAmount()).isGreaterThan(order.approvalThreshold());
         assertThat(order.approvalRequired()).isTrue();
         assertThat(order.submittedAt()).isNotNull().isAfter(order.createdAt());
         assertThat(order.submittedByName()).isEqualTo("Marc Magasinier");

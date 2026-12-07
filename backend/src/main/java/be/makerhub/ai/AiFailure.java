@@ -7,8 +7,9 @@ package be.makerhub.ai;
 public enum AiFailure {
 
     /**
-     * Aucune clé API pour le fournisseur demandé : aucun appel n'est tenté. Ce message est celui du cas
-     * « aucun fournisseur configuré » ; un fournisseur précis sans clé est nommé (AiException.providerNotConfigured).
+     * Aucune clé API, pour aucun fournisseur : aucun appel n'est tenté. Dès qu'un fournisseur a une clé, le
+     * fournisseur effectif en a une aussi (repli sur le fournisseur configuré) : ce cas ne vise donc que l'absence
+     * totale de clé, ou un modèle que Spring AI n'a pas créé.
      */
     NOT_CONFIGURED("L'assistant IA n'est pas configuré : renseignez au moins une clé API (ANTHROPIC_API_KEY pour "
             + "Claude, GEMINI_API_KEY pour Gemini) dans le fichier .env, puis redémarrez l'application."),

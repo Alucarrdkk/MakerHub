@@ -92,6 +92,13 @@ export const routes: Routes = [
         canActivate: [roleGuard],
         data: { roles: ['RESPONSABLE'] },
       },
+      {
+        path: 'settings',
+        title: 'Paramètres',
+        loadComponent: () => import('./features/settings/settings').then((m) => m.SettingsPage),
+        canActivate: [roleGuard],
+        data: { roles: ['RESPONSABLE'] },
+      },
     ],
   },
   { path: '**', redirectTo: '' },

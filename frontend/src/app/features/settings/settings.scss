@@ -1,0 +1,119 @@
+/* Page « Paramètres » : cartes, en-têtes de carte, champs et bandeau d'erreur viennent des styles partagés
+   (_cards, _tables, _forms) ; ne restent ici que la mise en page propre aux réglages. */
+@use 'breakpoints' as bp;
+
+/* Largeur limitée : un formulaire étiré sur tout l'écran se lit mal. */
+.settings-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--app-space-6);
+  max-width: 60rem;
+}
+
+/* Un réglage : le champ à gauche, son explication à droite ; l'un sous l'autre sur écran étroit. */
+.setting {
+  display: grid;
+  grid-template-columns: 18rem minmax(0, 1fr);
+  gap: var(--app-space-2) var(--app-space-6);
+  align-items: start;
+
+  mat-form-field {
+    width: 100%;
+  }
+}
+
+/* Filet entre deux réglages d'une même carte. */
+.setting + .setting {
+  margin-top: var(--app-space-4);
+  padding-top: var(--app-space-4);
+  border-top: 1px solid var(--app-border);
+}
+
+@include bp.below(bp.$phone) {
+  .setting {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.setting-help {
+  font-size: var(--app-text-sm);
+  color: var(--app-text-secondary);
+
+  p {
+    margin: 0;
+  }
+
+  p + p {
+    margin-top: var(--app-space-1);
+  }
+}
+
+/* « Décide quand / combien commander » : le rôle du réglage, lu en premier. */
+.setting-help .setting-role {
+  font-weight: var(--app-weight-semibold);
+  color: var(--app-text);
+}
+
+/* Exemple chiffré qui suit la valeur saisie : encadré discret, pour le distinguer de l'explication. */
+.setting-help .setting-example {
+  margin-top: var(--app-space-2);
+  padding: var(--app-space-2) var(--app-space-3);
+  border-left: 3px solid var(--app-accent);
+  border-radius: var(--app-radius-sm);
+  background: var(--app-surface-muted);
+  color: var(--app-text);
+}
+
+/* Traçabilité à gauche, boutons à droite ; passent l'un sous l'autre si la place manque. */
+.settings-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--app-space-3) var(--app-space-4);
+}
+
+.settings-audit {
+  margin: 0;
+  font-size: var(--app-text-sm);
+  color: var(--app-text-secondary);
+}
+
+.settings-actions {
+  display: flex;
+  gap: var(--app-space-2);
+  margin-left: auto;
+}
+
+/* Réglage sans champ Material (choix du fournisseur d'IA) : libellé au-dessus des options. */
+.setting-field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--app-space-2);
+
+  p {
+    margin: 0;
+  }
+}
+
+.setting-label {
+  font-weight: var(--app-weight-medium);
+  color: var(--app-text);
+}
+
+/* Une option par ligne : le nom du fournisseur, puis son modèle (et l'absence de clé) en petit. */
+.provider-options {
+  display: flex;
+  flex-direction: column;
+  gap: var(--app-space-1);
+}
+
+.provider-option {
+  display: flex;
+  flex-direction: column;
+}
+
+.setting-error {
+  font-size: var(--app-text-sm);
+  color: var(--app-error);
+}

@@ -40,4 +40,12 @@ describe('Menu de la coquille', () => {
     expect(sections('MAGASINIER')).toEqual(['Pilotage', 'Stock', 'Achats']);
     expect(sections('RESPONSABLE')).toEqual(['Pilotage', 'Stock', 'Achats', 'Administration']);
   });
+
+  it('propose « Paramètres » au seul responsable', () => {
+    const routes = (role: 'MAGASINIER' | 'RESPONSABLE') =>
+      menuSectionsFor(role).flatMap((group) => group.entries.map((entry) => entry.route));
+    expect(routes('RESPONSABLE')).toContain('/settings');
+    expect(routes('MAGASINIER')).not.toContain('/settings');
+    expect(findMenuEntry('/settings')?.label).toBe('Paramètres');
+  });
 });

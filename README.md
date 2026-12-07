@@ -8,8 +8,9 @@ ruptures et préparation des bons de commande fournisseurs.
 Seul prérequis : **Docker Desktop**.
 
 1. Copier `.env.example` en `.env` et y placer une clé API pour l'assistant IA : `ANTHROPIC_API_KEY`
-   (Claude), `GEMINI_API_KEY` (Gemini), ou les deux. Avec les deux clés, on choisit le modèle à chaque
-   question sur la page Assistant ; `AI_PROVIDER` ne fixe que le choix par défaut (Claude si absent).
+   (Claude), `GEMINI_API_KEY` (Gemini), ou les deux. Avec les deux clés, le responsable choisit le
+   fournisseur utilisé par toute l'application dans la page Paramètres ; `AI_PROVIDER` ne fixe que le choix
+   de départ (Claude si absent).
 2. Lancer :
 
 ```bash
@@ -46,11 +47,12 @@ Les droits sont vérifiés par le serveur, pas seulement masqués dans l'interfa
 |---|:-:|:-:|
 | Produits, mouvements de stock, prévisions, assistant IA, rapports | oui | oui |
 | Brouillons, propositions, réception, solde, PDF des bons | oui | oui |
-| Valider un bon jusqu'à 500 € (seuil réglable, `ORDER_APPROVAL_THRESHOLD`) | oui | oui |
+| Valider un bon jusqu'à 500 € (seuil réglable dans la page Paramètres) | oui | oui |
 | Bon au-delà du seuil | le soumet à approbation | l'approuve, le refuse ou le valide directement |
 | Annuler un bon validé | non | oui |
 | Créer, modifier, supprimer un fournisseur | non (consultation) | oui |
 | Gérer les comptes utilisateurs | non | oui |
+| Régler les paramètres de gestion (seuil d'approbation, marge, couverture, hausse inhabituelle, fournisseur d'IA) | non | oui |
 
 ## Organisation du projet
 

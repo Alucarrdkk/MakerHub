@@ -322,7 +322,8 @@ public class AssistantTools {
 
     /**
      * Récente ÷ moyenne, calculé sur les valeurs EXACTES puis arrondi au centième pour l'affichage : « 2,1 fois
-     * la moyenne » se lit directement, et reste cohérent avec unusualConsumption (> 1,5). null si la moyenne est nulle.
+     * la moyenne » se lit directement, et reste cohérent avec unusualConsumption (au-delà du coefficient réglé dans les
+     * paramètres de gestion). null si la moyenne est nulle.
      */
     private static Double ratio(double recent, double average) {
         if (average == 0) {

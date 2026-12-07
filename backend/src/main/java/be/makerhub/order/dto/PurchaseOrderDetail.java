@@ -14,7 +14,7 @@ import be.makerhub.order.PurchaseOrderStatus;
  * Circuit d'approbation : les noms valent null si l'action n'a pas eu lieu ou si le compte a été supprimé
  * (validatedByName est aussi null pour les bons validés avant l'étape 8b). Le dernier refus (rejected…) reste
  * renseigné après une approbation ultérieure, comme trace. approvalRequired = totalAmount > approvalThreshold,
- * calculé par le serveur ; approvalThreshold est le seuil configuré, fourni pour l'affichage.
+ * calculé par le serveur ; approvalThreshold est le seuil actuel (paramètres de gestion), fourni pour l'affichage.
  */
 public record PurchaseOrderDetail(
         Long id,

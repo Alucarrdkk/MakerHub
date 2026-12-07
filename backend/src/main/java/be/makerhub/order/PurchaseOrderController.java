@@ -39,9 +39,11 @@ import be.makerhub.order.dto.UpdateLineRequest;
  */
 @Tag(name = "Bons de commande", description = """
         Propositions automatiques, brouillons modifiables, validation, annulation, réception, solde et export PDF. \
-        Quantité proposée = consommation moyenne/jour × (délai fournisseur + 14 jours de couverture) \
+        Quantité proposée = consommation moyenne/jour × (délai fournisseur + couverture) \
         + seuil minimum − stock actuel − quantité déjà en commande (bons validés ou partiellement reçus), \
         arrondie au multiple supérieur du conditionnement ; aucune proposition si le résultat est <= 0. \
+        Couverture (coverageDays) et seuil d'approbation (approvalThreshold) : réglables par le responsable \
+        (page Paramètres), valeurs en vigueur dans /api/settings. \
         Statuts : DRAFT (seul modifiable / supprimable) → VALIDATED → (PARTIALLY_RECEIVED →) RECEIVED par les \
         réceptions (une livraison complète fait passer directement de VALIDATED à RECEIVED) ; \
         VALIDATED → CANCELLED tant que rien n'a été reçu ; PARTIALLY_RECEIVED → CLOSED (soldé) quand le reste \

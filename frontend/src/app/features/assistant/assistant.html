@@ -4,36 +4,9 @@
 >
   @if (status(); as status) {
     @if (status.configured) {
-      <!-- Choix du fournisseur d'IA, question par question. Un fournisseur sans clé reste visible mais
-           désactivé (disabledInteractive : son infobulle s'affiche quand même au survol et au focus). -->
-      <div class="provider-picker">
-        <mat-button-toggle-group
-          aria-label="Modèle d'IA"
-          hideSingleSelectionIndicator
-          disabledInteractive
-          [value]="provider()"
-          [disabled]="pending()"
-          (change)="selectProvider($event.value)"
-        >
-          @for (option of status.providers; track option.id) {
-            <mat-button-toggle
-              [value]="option.id"
-              [disabled]="!option.configured"
-              [matTooltip]="option.configured ? option.model : providerNotConfiguredHint"
-            >
-              {{ option.label }}
-            </mat-button-toggle>
-          }
-        </mat-button-toggle-group>
-        @if (selectedModel(); as model) {
-          <span class="detail">Modèle : {{ model }}</span>
-        }
-      </div>
-
       <button
         mat-stroked-button
         type="button"
-        class="new-conversation"
         [disabled]="pending() || exchanges().length === 0"
         (click)="newConversation()"
       >
@@ -179,6 +152,15 @@
           <mat-icon>send</mat-icon>
           Envoyer
         </button>
+        <!-- Le fournisseur est fixé par le responsable pour toute l'application (page « Paramètres »). -->
+        @if (providerName(); as provider) {
+          <p class="detail provider-note">
+            Réponses rédigées par {{ provider }}, choisi par le responsable.
+            @if (isResponsable()) {
+              <a routerLink="/settings">Modifier</a>
+            }
+          </p>
+        }
       </form>
     </section>
   }

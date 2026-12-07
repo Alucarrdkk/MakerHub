@@ -11,9 +11,9 @@ import jakarta.validation.constraints.Size;
  * Question posée à l'assistant, avec les derniers échanges de la conversation (le serveur ne garde rien :
  * c'est le frontend qui conserve la conversation). history est facultatif (null = conversation nouvelle) ;
  * sa forme (alternance utilisateur / assistant) est vérifiée par AssistantService.
- * provider est facultatif : « anthropic » (Claude) ou « google-genai » (Gemini) ; null = fournisseur par défaut.
- * Une valeur inconnue est refusée par AssistantService (400, avec la liste des valeurs possibles) : un simple
- * texte plutôt qu'une énumération, pour donner ce message clair au lieu de l'erreur générique de lecture du JSON.
+ * Pas de choix du fournisseur d'IA ici : c'est une décision de gestion, prise par le responsable dans les
+ * paramètres (à qui l'on envoie les données de l'entreprise, ce que l'on paie). Un ancien client qui enverrait
+ * encore « provider » n'est pas refusé : Jackson ignore les propriétés inconnues (réglage de Spring Boot).
  */
 public record AssistantChatRequest(
         @NotBlank(message = "La question ne peut pas être vide")
@@ -22,7 +22,5 @@ public record AssistantChatRequest(
 
         // 10 messages = 5 échanges : assez pour une question de suivi, en gardant un coût par question borné
         @Size(max = 10, message = "L'historique ne peut pas dépasser 10 messages")
-        List<@NotNull(message = "Un message de l'historique est vide") @Valid AssistantChatMessage> history,
-
-        String provider) {
+        List<@NotNull(message = "Un message de l'historique est vide") @Valid AssistantChatMessage> history) {
 }

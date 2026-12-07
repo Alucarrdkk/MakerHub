@@ -2,6 +2,7 @@ package be.makerhub.forecast;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.when;
 
 import java.math.BigDecimal;
@@ -24,6 +25,8 @@ import be.makerhub.forecast.dto.ForecastResponse;
 import be.makerhub.product.Product;
 import be.makerhub.product.ProductRepository;
 import be.makerhub.product.ProductService;
+import be.makerhub.settings.AppSettingsService;
+import be.makerhub.settings.SettingsTestData;
 import be.makerhub.stock.ProductOutflow;
 import be.makerhub.stock.StockMovementRepository;
 import be.makerhub.supplier.Supplier;
@@ -53,13 +56,19 @@ class ForecastServiceTest {
     @Mock
     private StockMovementRepository stockMovementRepository;
 
+    @Mock
+    private AppSettingsService appSettingsService;
+
     private ForecastService forecastService;
 
     @BeforeEach
     void setUp() {
         // L'horloge n'est pas un mock : une vraie horloge arrêtée sur NOW suffit
         Clock fixedClock = Clock.fixed(NOW, ZoneOffset.UTC);
-        forecastService = new ForecastService(productRepository, productService, stockMovementRepository, fixedClock);
+        forecastService = new ForecastService(productRepository, productService, stockMovementRepository,
+                appSettingsService, fixedClock);
+        // lenient : un produit introuvable arrête le calcul avant la lecture des paramètres
+        lenient().when(appSettingsService.current()).thenReturn(SettingsTestData.DEFAULT_SETTINGS);
     }
 
     @Test

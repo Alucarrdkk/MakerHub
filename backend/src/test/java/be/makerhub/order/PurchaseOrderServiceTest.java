@@ -39,6 +39,8 @@ import be.makerhub.order.dto.PurchaseOrderDetail;
 import be.makerhub.order.dto.PurchaseOrderSummary;
 import be.makerhub.product.Product;
 import be.makerhub.product.ProductService;
+import be.makerhub.settings.AppSettingsService;
+import be.makerhub.settings.SettingsTestData;
 import be.makerhub.supplier.Supplier;
 import be.makerhub.supplier.SupplierService;
 import be.makerhub.user.UserService;
@@ -77,6 +79,9 @@ class PurchaseOrderServiceTest {
     @Mock
     private NotificationService notificationService;
 
+    @Mock
+    private AppSettingsService appSettingsService;
+
     private PurchaseOrderService purchaseOrderService;
 
     private PurchaseOrderApprovalService purchaseOrderApprovalService;
@@ -85,9 +90,11 @@ class PurchaseOrderServiceTest {
     void setUp() {
         Clock clock = Clock.fixed(NOW, ZoneOffset.UTC);
         purchaseOrderService = new PurchaseOrderService(purchaseOrderRepository, purchaseOrderLineRepository,
-                supplierService, productService, userService, clock, APPROVAL_THRESHOLD);
+                supplierService, productService, userService, appSettingsService, clock);
         purchaseOrderApprovalService = new PurchaseOrderApprovalService(purchaseOrderService, userService,
-                notificationService, clock);
+                notificationService, appSettingsService, clock);
+        // lenient : seul le détail d'un bon (et sa validation) lit le seuil d'approbation
+        lenient().when(appSettingsService.current()).thenReturn(SettingsTestData.DEFAULT_SETTINGS);
         // lenient : seules la création et la validation lisent l'utilisateur connecté
         lenient().when(userService.getByUsername("magasinier")).thenReturn(AUTHOR);
     }
@@ -354,26 +361,18 @@ class PurchaseOrderServiceTest {
                 .hasMessage("Le bon BC-2026-0005 a le statut « validé » : seul un brouillon peut être validé");
     }
 
-    // ---------- Seuil d'approbation (configuration) ----------
+    // ---------- Seuil d'approbation (paramètres de gestion) ----------
 
-    /** Le seuil est ramené aux centimes : « 500 » s'affiche et se compare comme « 500,00 € ». */
+    /** Le détail affiche le seuil des paramètres de gestion en vigueur, relu à chaque lecture. */
     @Test
-    void approvalThreshold_isExposedWithTwoDecimalsAndInTheDetail() {
-        PurchaseOrderService service = serviceWithThreshold(new BigDecimal("500"));
+    void findById_exposesTheThresholdOfTheCurrentSettings() {
         givenOrder(draft(5L, supplier));
+        when(appSettingsService.current()).thenReturn(SettingsTestData.withApprovalThreshold("750.00"));
 
-        assertThat(service.approvalThreshold()).isEqualTo(new BigDecimal("500.00"));
-        PurchaseOrderDetail detail = service.findById(5L);
-        assertThat(detail.approvalThreshold()).isEqualTo(new BigDecimal("500.00"));
+        PurchaseOrderDetail detail = purchaseOrderService.findById(5L);
+
+        assertThat(detail.approvalThreshold()).isEqualTo(new BigDecimal("750.00"));
         assertThat(detail.approvalRequired()).isFalse();
-    }
-
-    @Test
-    void negativeApprovalThreshold_preventsTheStartWithAClearMessage() {
-        assertThatThrownBy(() -> serviceWithThreshold(new BigDecimal("-1")))
-                .isInstanceOf(IllegalStateException.class)
-                .hasMessageContaining("app.orders.approval-threshold")
-                .hasMessageContaining("ORDER_APPROVAL_THRESHOLD");
     }
 
     @Test
@@ -500,11 +499,6 @@ class PurchaseOrderServiceTest {
         assertThat(purchaseOrderService.quantityOnOrder(10L)).isEqualTo(25);
         // Produit sans commande en cours : absent du résultat agrégé
         assertThat(purchaseOrderService.quantityOnOrder(12L)).isZero();
-    }
-
-    private PurchaseOrderService serviceWithThreshold(BigDecimal threshold) {
-        return new PurchaseOrderService(purchaseOrderRepository, purchaseOrderLineRepository, supplierService,
-                productService, userService, Clock.fixed(NOW, ZoneOffset.UTC), threshold);
     }
 
     /** Bon n° 5 validé aujourd'hui avec une ligne (livraison prévue dans 6 jours). */

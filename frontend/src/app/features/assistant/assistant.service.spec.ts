@@ -36,11 +36,10 @@ describe('AssistantService', () => {
     });
   });
 
-  it('envoie la question, l’historique et le fournisseur choisi en POST', () => {
+  it('envoie la question et l’historique en POST', () => {
     const body = {
       message: 'Et chez Visserie ?',
       history: [{ role: 'USER' as const, content: 'Bonjour' }],
-      provider: 'google-genai' as const,
     };
     service.chat(body).subscribe();
     const request = http.expectOne('/api/assistant/chat');

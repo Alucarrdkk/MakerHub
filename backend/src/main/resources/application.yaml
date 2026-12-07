@@ -35,8 +35,8 @@ spring:
     locations: classpath:db/migration,classpath:db/seed
 
   # Assistant IA : Claude ET Gemini sont créés tous les deux (pas de spring.ai.model.chat : les deux
-  # autoconfigurations de Spring AI s'activent quand cette propriété est absente). L'utilisateur choisit son
-  # fournisseur à chaque question ; AI_PROVIDER ne fixe que le fournisseur par défaut (voir app.ai.default-provider).
+  # autoconfigurations de Spring AI s'activent quand cette propriété est absente). Le responsable choisit le
+  # fournisseur dans les paramètres de gestion ; AI_PROVIDER ne fixe que le fournisseur par défaut (voir app.ai.default-provider).
   # Un fournisseur sans clé (valeur "not-set") est « non configuré » ; sans aucune clé, l'application fonctionne
   # normalement et seul l'assistant répond « non configuré ».
   ai:
@@ -88,10 +88,6 @@ server:
 app:
   # Fuseau horaire de l'atelier : définit « aujourd'hui » pour les dates de rupture estimées
   time-zone: ${APP_TIME_ZONE:Europe/Brussels}
-  orders:
-    # Montant total (euros, hors taxes) au-delà duquel un bon doit être approuvé par un responsable.
-    # Seul endroit où il est défini ; contrôlé au démarrage (un montant négatif empêche le démarrage)
-    approval-threshold: ${ORDER_APPROVAL_THRESHOLD:500.00}
   # Vérification des ruptures prévues et des livraisons en retard (notifications)
   notifications:
     # Tous les jours à 7 h (secondes minutes heures jour mois jour-de-semaine), dans le fuseau app.time-zone
@@ -99,9 +95,9 @@ app:
     # Vérification aussi au démarrage, pour que la démo affiche des alertes dès le lancement
     check-on-startup: true
   ai:
-    # Fournisseur utilisé quand l'utilisateur n'en choisit pas, et pour le rapport hebdomadaire :
-    # "anthropic" (Claude) ou "google-genai" (Gemini). S'il n'a pas de clé, le premier fournisseur qui en a une
-    # est pris à sa place (Claude puis Gemini).
+    # Fournisseur par défaut (assistant et rapport hebdomadaire), tant que le responsable n'en a pas choisi un
+    # dans les paramètres ou si celui qu'il a choisi n'a pas de clé : "anthropic" (Claude) ou "google-genai"
+    # (Gemini). S'il n'a pas de clé, le premier fournisseur qui en a une est pris à sa place (Claude puis Gemini).
     default-provider: ${AI_PROVIDER:anthropic}
     # Échéance globale d'une question à l'assistant ou d'un rapport (appels d'outils compris) :
     # sous les 100 s du frontend et les 120 s de nginx. « 0 » = pas d'échéance (tests, même thread)

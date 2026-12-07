@@ -47,6 +47,13 @@ const MENU: MenuEntry[] = [
     section: 'Administration',
     roles: ['RESPONSABLE'],
   },
+  {
+    label: 'Paramètres',
+    icon: 'tune',
+    route: '/settings',
+    section: 'Administration',
+    roles: ['RESPONSABLE'],
+  },
 ];
 
 /** Menu visible pour ce rôle, regroupé par section ; une section vide n'est pas renvoyée. */
