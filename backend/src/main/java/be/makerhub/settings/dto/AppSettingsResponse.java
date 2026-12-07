@@ -12,6 +12,8 @@ import java.time.Instant;
  *                                sinon celui par défaut de la configuration (AI_PROVIDER, ou le premier configuré).
  *                                Seul cas hors de ces deux valeurs : aucune clé et AI_PROVIDER inconnu, la valeur brute
  *                                de AI_PROVIDER est alors renvoyée (comme GET /api/assistant/status)
+ * @param unavailableAiChoice     fournisseur choisi par le responsable mais dont la clé API a été retirée du serveur
+ *                                (aiProvider le remplace en attendant) ; null si le choix est utilisable ou absent
  * @param updatedAt               dernière modification ; null si les valeurs d'origine n'ont jamais été changées
  * @param updatedByName           nom complet de l'auteur de la dernière modification ; null si jamais modifié
  *                                ou si son compte a été supprimé
@@ -22,6 +24,7 @@ public record AppSettingsResponse(
         int coverageDays,
         BigDecimal unusualConsumptionRatio,
         String aiProvider,
+        String unavailableAiChoice,
         Instant updatedAt,
         String updatedByName) {
 }

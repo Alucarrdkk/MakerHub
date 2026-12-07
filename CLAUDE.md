@@ -157,7 +157,8 @@ Le **responsable** choisit le fournisseur d'IA (Claude ou Gemini) dans la page *
 `app_settings.ai_provider`, V10) : il sert à **toute** l'application (assistant, rapport hebdomadaire manuel et
 planifié). Le magasinier ne choisit pas de modèle (pas de champ `provider` dans `POST /api/assistant/chat`) :
 envoyer les données de l'entreprise à un fournisseur, et le payer, est une décision de gestion. Un fournisseur
-sans clé ne peut pas être choisi. Clés dans `.env` : `ANTHROPIC_API_KEY` et/ou `GEMINI_API_KEY` (jamais en base).
+sans clé ne peut pas être choisi ; si la clé du fournisseur choisi est retirée, l'autre prend le relais et la page
+Paramètres l'affiche en avertissement (`unavailableAiChoice`). Clés dans `.env` : `ANTHROPIC_API_KEY` et/ou `GEMINI_API_KEY` (jamais en base).
 Tant que le responsable n'a rien choisi (colonne NULL), ou si la clé du fournisseur choisi manque,
 `AI_PROVIDER` (`anthropic` ou `google-genai`) donne le fournisseur ; si sa clé manque, l'autre fournisseur
 configuré est pris. `spring.ai.model.chat` n'est

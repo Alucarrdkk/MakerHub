@@ -57,8 +57,10 @@ class UnknownAiProviderIntegrationTest extends IntegrationTest {
         chooseAiProvider("anthropic")
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.message").value("Données invalides"))
-                .andExpect(jsonPath("$.fieldErrors.aiProvider").value("Claude ne peut pas être choisi : sa clé API "
-                        + "(ANTHROPIC_API_KEY) n'est pas configurée sur le serveur."));
+                .andExpect(jsonPath("$.fieldErrors.aiProvider").value(
+                        "Claude n'est pas disponible : sa clé API n'est pas installée. "
+                        + "Demandez à l'administrateur de l'installation d'ajouter ANTHROPIC_API_KEY "
+                        + "dans la configuration du serveur, puis de redémarrer l'application."));
     }
 
     /** La valeur brute de AI_PROVIDER n'est pas acceptée : le fournisseur effectif est Gemini, pas « openai ». */

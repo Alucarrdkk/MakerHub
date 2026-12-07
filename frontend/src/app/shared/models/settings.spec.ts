@@ -13,6 +13,7 @@ const SAVED: Settings = {
   coverageDays: 14,
   unusualConsumptionRatio: 1.5,
   aiProvider: 'google-genai',
+  unavailableAiChoice: null,
   updatedAt: null,
   updatedByName: null,
 };

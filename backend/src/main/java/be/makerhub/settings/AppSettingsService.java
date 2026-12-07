@@ -77,7 +77,7 @@ public class AppSettingsService {
     /** Paramètres pour l'API, avec le fournisseur d'IA effectif, l'auteur et la date de la dernière modification. */
     public AppSettingsResponse find() {
         AppSettings settings = getSettings();
-        return AppSettingsMapper.toResponse(settings, effectiveAiProviderId(settings));
+        return AppSettingsMapper.toResponse(settings, effectiveAiProviderId(settings), unavailableAiChoiceId(settings));
     }
 
     /**
@@ -102,7 +102,7 @@ public class AppSettingsService {
                 describeChanges(before, settings.toValues(), providerBefore, providerAfter,
                         choiceBefore, settings.getAiProvider()));
         // Pas besoin de save() : l'entité est suivie par JPA et sera mise à jour à la fin de la transaction
-        return AppSettingsMapper.toResponse(settings, providerAfter);
+        return AppSettingsMapper.toResponse(settings, providerAfter, unavailableAiChoiceId(settings));
     }
 
     /**
@@ -126,8 +126,12 @@ public class AppSettingsService {
                     "Fournisseur d'IA inconnu : valeurs possibles " + AiProvider.acceptedIds() + ".");
         }
         AiProvider withoutKey = requested.get();
-        throw new InvalidFieldException(AI_PROVIDER_FIELD, withoutKey.label() + " ne peut pas être choisi : sa clé API ("
-                + withoutKey.apiKeyVariable() + ") n'est pas configurée sur le serveur.");
+        // Le message dit QUI peut agir : le responsable n'a pas accès au .env, l'administrateur de l'installation oui.
+        // Le nom de la variable est cité pour que le responsable puisse le transmettre tel quel.
+        throw new InvalidFieldException(AI_PROVIDER_FIELD, withoutKey.label()
+                + " n'est pas disponible : sa clé API n'est pas installée. Demandez à l'administrateur de l'installation"
+                + " d'ajouter " + withoutKey.apiKeyVariable() + " dans la configuration du serveur, puis de redémarrer"
+                + " l'application.");
     }
 
     /** Choix du responsable s'il est configuré, sinon le fournisseur par défaut (voir effectiveAiProvider()). */
@@ -135,6 +139,17 @@ public class AppSettingsService {
         return AiProvider.fromId(settings.getAiProvider())
                 .filter(chosen -> aiStatus.statusOf(chosen).configured())
                 .or(aiStatus::defaultProvider);
+    }
+
+    /**
+     * Choix du responsable devenu inutilisable (sa clé API a été retirée du serveur), ou null. Sans cette information,
+     * le remplacement par le fournisseur par défaut serait silencieux : la page Paramètres l'affiche en avertissement.
+     */
+    private String unavailableAiChoiceId(AppSettings settings) {
+        return AiProvider.fromId(settings.getAiProvider())
+                .filter(chosen -> !aiStatus.statusOf(chosen).configured())
+                .map(AiProvider::id)
+                .orElse(null);
     }
 
     /** Identifiant affiché du fournisseur effectif (valeur brute de AI_PROVIDER s'il n'y en a aucun de connu). */

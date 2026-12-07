@@ -39,14 +39,20 @@ class AppSettingsServiceTest {
 
         assertThat(service.effectiveAiProvider()).contains(AiProvider.GOOGLE_GEN_AI);
         assertThat(service.find().aiProvider()).isEqualTo("google-genai");
+        assertThat(service.find().unavailableAiChoice()).isNull();
     }
 
-    /** Clé du fournisseur choisi retirée du serveur : l'IA continue avec le défaut, sans rien bloquer. */
+    /**
+     * Clé du fournisseur choisi retirée du serveur : l'IA continue avec le défaut, sans rien bloquer, et la réponse
+     * signale le choix devenu inutilisable (avertissement de la page Paramètres).
+     */
     @Test
     void choiceWithoutKey_fallsBackToTheConfiguredDefault() {
         AppSettingsService service = serviceWith(onlyClaudeKey("anthropic"), settings("google-genai"));
 
         assertThat(service.effectiveAiProvider()).contains(AiProvider.ANTHROPIC);
+        assertThat(service.find().aiProvider()).isEqualTo("anthropic");
+        assertThat(service.find().unavailableAiChoice()).isEqualTo("google-genai");
     }
 
     /** Colonne NULL (base mise à jour, jamais choisi) : même comportement qu'avant, AI_PROVIDER. */
@@ -57,6 +63,8 @@ class AppSettingsServiceTest {
         // AI_PROVIDER sans clé : le premier fournisseur qui en a une
         assertThat(serviceWith(onlyClaudeKey("google-genai"), settings(null)).effectiveAiProvider())
                 .contains(AiProvider.ANTHROPIC);
+        // Rien n'a été choisi : aucun choix à signaler comme inutilisable
+        assertThat(serviceWith(onlyClaudeKey("google-genai"), settings(null)).find().unavailableAiChoice()).isNull();
     }
 
     /** Aucune clé et AI_PROVIDER inconnu : aucun fournisseur, la page Paramètres montre la valeur brute. */
@@ -95,8 +103,9 @@ class AppSettingsServiceTest {
 
         assertThatThrownBy(() -> service.update(request("google-genai"), "responsable"))
                 .isInstanceOf(InvalidFieldException.class)
-                .hasMessage("Gemini ne peut pas être choisi : sa clé API (GEMINI_API_KEY) n'est pas configurée "
-                        + "sur le serveur.");
+                .hasMessage("Gemini n'est pas disponible : sa clé API n'est pas installée. Demandez à l'administrateur"
+                        + " de l'installation d'ajouter GEMINI_API_KEY dans la configuration du serveur, puis de"
+                        + " redémarrer l'application.");
     }
 
     /**

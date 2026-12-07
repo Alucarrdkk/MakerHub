@@ -17,6 +17,7 @@ const SETTINGS: Settings = {
   coverageDays: 14,
   unusualConsumptionRatio: 1.8,
   aiProvider: 'google-genai',
+  unavailableAiChoice: null,
   updatedAt: null,
   updatedByName: null,
 };

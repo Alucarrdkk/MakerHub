@@ -12,6 +12,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.ApplicationContext;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.TestPropertySource;
 
 import be.makerhub.IntegrationTest;
@@ -27,6 +28,9 @@ class EmptyGeminiKeyIntegrationTest extends IntegrationTest {
 
     @Autowired
     private ApplicationContext context;
+
+    @Autowired
+    private JdbcTemplate jdbcTemplate;
 
     @Test
     void context_startsWithTheGeminiModel() {
@@ -54,8 +58,25 @@ class EmptyGeminiKeyIntegrationTest extends IntegrationTest {
                                  "unusualConsumptionRatio": 1.50, "aiProvider": "google-genai"}
                                 """))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.fieldErrors.aiProvider").value("Gemini ne peut pas être choisi : sa clé API "
-                        + "(GEMINI_API_KEY) n'est pas configurée sur le serveur."));
+                .andExpect(jsonPath("$.fieldErrors.aiProvider").value(
+                        "Gemini n'est pas disponible : sa clé API n'est pas installée. "
+                        + "Demandez à l'administrateur de l'installation d'ajouter GEMINI_API_KEY "
+                        + "dans la configuration du serveur, puis de redémarrer l'application."));
+    }
+
+    /**
+     * Gemini choisi avant que sa clé soit retirée du serveur : Claude répond à sa place, et la réponse le signale
+     * (avertissement de la page Paramètres) au lieu de remplacer le fournisseur en silence.
+     */
+    @Test
+    void choiceWithoutKey_isReplacedAndReported() throws Exception {
+        // Annulé à la fin du test (rollback de IntegrationTest)
+        jdbcTemplate.update("UPDATE app_settings SET ai_provider = 'google-genai' WHERE id = 1");
+
+        mockMvc.perform(get("/api/settings").header(HttpHeaders.AUTHORIZATION, bearer()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.aiProvider").value("anthropic"))
+                .andExpect(jsonPath("$.unavailableAiChoice").value("google-genai"));
     }
 
     private String bearer() throws Exception {

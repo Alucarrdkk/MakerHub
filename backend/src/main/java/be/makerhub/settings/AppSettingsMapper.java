@@ -15,14 +15,17 @@ public final class AppSettingsMapper {
     /**
      * @param aiProviderId fournisseur d'IA effectif, calculé par AppSettingsService : il dépend aussi des clés API
      *                     du serveur, pas seulement de la colonne ai_provider
+     * @param unavailableAiChoiceId choix du responsable resté sans clé API (remplacé par aiProviderId), ou null
      */
-    public static AppSettingsResponse toResponse(AppSettings settings, String aiProviderId) {
+    public static AppSettingsResponse toResponse(AppSettings settings, String aiProviderId,
+                                                 String unavailableAiChoiceId) {
         return new AppSettingsResponse(
                 settings.getApprovalThreshold(),
                 settings.getOrderMarginDays(),
                 settings.getCoverageDays(),
                 settings.getUnusualConsumptionRatio(),
                 aiProviderId,
+                unavailableAiChoiceId,
                 settings.getUpdatedAt(),
                 settings.getUpdatedBy() == null ? null : settings.getUpdatedBy().getFullName());
     }

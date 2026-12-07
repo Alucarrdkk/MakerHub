@@ -22,6 +22,11 @@ export interface Settings {
    * brute d'AI_PROVIDER. Aucune option n'est alors cochée, et l'enregistrement la renvoie telle quelle (acceptée).
    */
   aiProvider: AiProvider;
+  /**
+   * Fournisseur choisi par le responsable mais dont la clé API a été retirée du serveur : aiProvider le
+   * remplace en attendant. null si le choix est utilisable, ou si rien n'a été choisi.
+   */
+  unavailableAiChoice: AiProvider | null;
   /** Date ISO de la dernière modification ; null si les valeurs d'origine n'ont jamais été modifiées. */
   updatedAt: string | null;
   /** Nom complet de l'auteur de la dernière modification ; null si jamais modifiées. */
@@ -159,6 +164,20 @@ export function settingExample(key: NumericSettingKey, value: number): string {
 /** Exemple du réglage « Fournisseur d'IA » : il nomme le fournisseur et le modèle choisis. */
 export function aiProviderExample(provider: AssistantProviderInfo): string {
   return `Les réponses et les rapports seront rédigés par ${providerDisplayName(provider)}.`;
+}
+
+/**
+ * Avertissement quand le fournisseur choisi n'a plus de clé API : sans lui, le remplacement serait
+ * silencieux. Il dit qui peut agir (l'administrateur de l'installation, qui a accès au serveur) et
+ * prévient qu'un enregistrement fera du fournisseur de remplacement le nouveau choix.
+ */
+export function unavailableAiChoiceWarning(chosenLabel: string, replacementLabel: string): string {
+  return (
+    `${chosenLabel} avait été choisi, mais sa clé API n'est plus installée sur le serveur : en attendant, ` +
+    `les réponses et les rapports sont rédigés par ${replacementLabel}. Demandez à l'administrateur de ` +
+    `l'installation de remettre la clé. Si vous enregistrez cette page, ${replacementLabel} deviendra le ` +
+    'fournisseur choisi.'
+  );
 }
 
 /** « 0 jour », « 1 jour », « 7 jours » : pluriel à partir de 2, comme en français. */

@@ -217,8 +217,10 @@ class AppSettingsIntegrationTest extends IntegrationTest {
     void update_withProviderWithoutKey_returns400AndChangesNothing() throws Exception {
         update(responsible, settingsJson("750", 7, 14, "1.50", "google-genai"))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.fieldErrors.aiProvider").value("Gemini ne peut pas être choisi : sa clé API "
-                        + "(GEMINI_API_KEY) n'est pas configurée sur le serveur."));
+                .andExpect(jsonPath("$.fieldErrors.aiProvider").value(
+                        "Gemini n'est pas disponible : sa clé API n'est pas installée. "
+                        + "Demandez à l'administrateur de l'installation d'ajouter GEMINI_API_KEY "
+                        + "dans la configuration du serveur, puis de redémarrer l'application."));
 
         mockMvc.perform(get("/api/settings").header(HttpHeaders.AUTHORIZATION, responsible))
                 .andExpect(jsonPath("$.approvalThreshold").value(500.0))

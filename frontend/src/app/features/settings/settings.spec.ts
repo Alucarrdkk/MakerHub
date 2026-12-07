@@ -24,6 +24,7 @@ function settings(overrides: Partial<Settings> = {}): Settings {
     coverageDays: 14,
     unusualConsumptionRatio: 1.5,
     aiProvider: 'google-genai',
+    unavailableAiChoice: null,
     updatedAt: null,
     updatedByName: null,
     ...overrides,
@@ -293,7 +294,28 @@ describe('SettingsPage', () => {
 
       expect(providerRadio('Claude').disabled).toBe(true);
       expect(providerRadio('Gemini').disabled).toBe(false);
-      expect(text()).toContain('claude-opus-5-5 · clé API non configurée sur le serveur');
+      expect(text()).toContain(
+        "claude-opus-5-5 · non disponible : l'administrateur de l'installation doit d'abord ajouter " +
+          'la clé API de ce fournisseur.',
+      );
+    });
+
+    it('avertit quand le fournisseur choisi a perdu sa clé API', () => {
+      openWith(settings({ unavailableAiChoice: 'anthropic' }), status(false));
+
+      expect(text()).toContain(
+        "Claude avait été choisi, mais sa clé API n'est plus installée sur le serveur : en attendant, " +
+          'les réponses et les rapports sont rédigés par Gemini.',
+      );
+      expect(text()).toContain(
+        'Si vous enregistrez cette page, Gemini deviendra le fournisseur choisi.',
+      );
+    });
+
+    it('n’affiche aucun avertissement quand le choix est utilisable', () => {
+      openWith(settings(), status(false));
+
+      expect(text()).not.toContain('avait été choisi');
     });
 
     it('l’exemple suit le choix et le fournisseur choisi est envoyé dans le PUT', () => {

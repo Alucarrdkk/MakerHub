@@ -152,6 +152,12 @@
         <app-error-state class="compact" [message]="message" (retry)="loadAiProviders()" />
       }
       <div class="card-body">
+        @if (unavailableChoiceWarning(); as warning) {
+          <div class="notice notice--warning" role="status">
+            <mat-icon aria-hidden="true">key_off</mat-icon>
+            <p>{{ warning }}</p>
+          </div>
+        }
         <div class="setting">
           <div class="setting-field">
             <span id="ai-provider-label" class="setting-label">Fournisseur d'IA</span>
@@ -170,7 +176,8 @@
                       <span class="detail">
                         {{ provider.model }}
                         @if (!provider.configured) {
-                          · clé API non configurée sur le serveur
+                          · non disponible : l'administrateur de l'installation doit d'abord ajouter
+                          la clé API de ce fournisseur.
                         }
                       </span>
                     </span>

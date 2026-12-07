@@ -24,6 +24,7 @@ import {
   SETTINGS_LIMITS,
   SettingsRequest,
   toSettingsRequest,
+  unavailableAiChoiceWarning,
 } from '../../shared/models/settings';
 import { ToastService } from '../../shared/services/toast.service';
 import { integer, maxDecimals } from '../../shared/validators/number-validators';
@@ -149,6 +150,23 @@ export class SettingsPage {
       unusualConsumptionRatio: exampleFor('unusualConsumptionRatio'),
       aiProvider: this.aiProviderExampleFor(value.aiProvider),
     };
+  });
+
+  /**
+   * Avertissement si le fournisseur choisi par le responsable n'a plus de clé API (null sinon).
+   * Les noms viennent de la liste des fournisseurs ; l'identifiant brut sert tant qu'elle n'est pas chargée.
+   */
+  readonly unavailableChoiceWarning = computed(() => {
+    const saved = this.settings();
+    if (!saved?.unavailableAiChoice) {
+      return null;
+    }
+    const labelOf = (id: AiProvider) =>
+      this.aiProviders()?.find((provider) => provider.id === id)?.label ?? id;
+    return unavailableAiChoiceWarning(
+      labelOf(saved.unavailableAiChoice),
+      labelOf(saved.aiProvider),
+    );
   });
 
   constructor() {
