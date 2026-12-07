@@ -59,11 +59,6 @@ Les droits sont vérifiés par le serveur, pas seulement masqués dans l'interfa
 | `database/` | Schéma et données de démonstration (scripts SQL exécutés automatiquement) |
 | `backend/` | API REST — Java, Spring Boot |
 | `frontend/` | Interface — Angular, Angular Material |
-| `docs/` | Documentation : architecture, règles de calcul, parcours de démonstration |
-
-Pour une vue d'ensemble rapide : **[docs/MakerHub-documentation.pdf](docs/MakerHub-documentation.pdf)**
-(13 pages illustrées). Toute la documentation détaillée (architecture, modèle de données, règles de calcul,
-parcours de démonstration, questions de défense) est indexée dans **[docs/README.md](docs/README.md)**.
 
 ## Développer sans tout reconstruire
 

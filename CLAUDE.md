@@ -33,7 +33,8 @@ d'autres personnes : priorité à un code **simple, propre et commenté**.
 database/   schéma (migrations/) et données de démo (seed/) — seule source du schéma
 backend/    API REST Spring Boot, paquet racine be.makerhub
 frontend/   interface Angular + Angular Material
-docs/       support de défense (architecture, formules, parcours de démo)
+docs/       support de défense (architecture, formules, parcours de démo) — local uniquement,
+            ignoré par Git (.gitignore) : ne jamais le versionner
 ```
 
 - **Backend** : un paquet par fonctionnalité (`auth`, `user`, `supplier`, `product`, `stock`, `forecast`,

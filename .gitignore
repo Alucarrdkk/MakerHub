@@ -20,3 +20,6 @@ Thumbs.db
 
 # --- Fichiers temporaires Word ---
 ~$*
+
+# --- Documentation de défense : gardée en local, hors du dépôt ---
+docs/
