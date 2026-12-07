@@ -39,6 +39,124 @@ export const SETTINGS_LIMITS = {
   UNUSUAL_RATIO_DECIMALS: 2,
 } as const;
 
+/** Nom d'un des quatre paramètres réglables (nom du champ du formulaire). */
+export type SettingKey = keyof SettingsRequest;
+
+/** Erreurs de validation que peut porter un champ de la page « Paramètres ». */
+type SettingError = 'required' | 'integer' | 'maxDecimals' | 'min' | 'max';
+
+/** Ordre de priorité : on n'affiche qu'un message, celui qui aide le plus à corriger la saisie. */
+const ERROR_PRIORITY: SettingError[] = ['required', 'integer', 'maxDecimals', 'min', 'max'];
+
+const L = SETTINGS_LIMITS;
+
+/**
+ * Messages d'erreur, une phrase complète par paramètre et par cas : on dit ce qui ne va pas, la limite
+ * à respecter et, quand c'est utile, pourquoi elle existe. Un cas absent ne peut pas se produire
+ * (ex. « entier » pour un montant).
+ */
+const ERROR_MESSAGES: Record<SettingKey, Partial<Record<SettingError, string>>> = {
+  approvalThreshold: {
+    required: 'Indiquez un montant : au-delà, un bon devra être approuvé par un responsable.',
+    maxDecimals: 'Le montant ne peut avoir que 2 chiffres après la virgule (les centimes).',
+    min: 'Le seuil ne peut pas être négatif. Indiquez 0 pour faire approuver tous les bons.',
+    max: `Le seuil ne peut pas dépasser ${euros(L.APPROVAL_THRESHOLD_MAX)}.`,
+  },
+  orderMarginDays: {
+    required: 'Indiquez une marge en jours. Indiquez 0 pour commander au dernier moment.',
+    integer: 'La marge se compte en jours entiers, sans virgule.',
+    min: 'La marge ne peut pas être négative. Indiquez 0 pour ne prendre aucune marge.',
+    max: `La marge ne peut pas dépasser ${days(L.ORDER_MARGIN_DAYS_MAX)}.`,
+  },
+  coverageDays: {
+    required: 'Indiquez combien de jours de consommation une commande doit couvrir.',
+    integer: 'La couverture se compte en jours entiers, sans virgule.',
+    min: `La couverture doit être d'au moins ${days(L.COVERAGE_DAYS_MIN)}.`,
+    max: `La couverture ne peut pas dépasser ${days(L.COVERAGE_DAYS_MAX)} (environ six mois).`,
+  },
+  unusualConsumptionRatio: {
+    required: 'Indiquez un coefficient, par exemple 1,5.',
+    maxDecimals: 'Le coefficient ne peut avoir que 2 chiffres après la virgule (par exemple 1,25).',
+    min:
+      `Le coefficient doit être d'au moins ${ratio(L.UNUSUAL_RATIO_MIN)} : ` +
+      'en dessous, la moindre variation serait signalée comme une hausse.',
+    max:
+      `Le coefficient ne peut pas dépasser ${ratio(L.UNUSUAL_RATIO_MAX)} : ` +
+      'au-delà, presque aucune hausse ne serait signalée.',
+  },
+};
+
+/**
+ * Message d'erreur à afficher sous un champ, ou null si le champ est valide.
+ * `errors` est la propriété `errors` du contrôle Angular (clés des validateurs en échec).
+ */
+export function settingErrorMessage(
+  key: SettingKey,
+  errors: Record<string, unknown> | null,
+): string | null {
+  if (!errors) {
+    return null;
+  }
+  const error = ERROR_PRIORITY.find((candidate) => candidate in errors);
+  return (error && ERROR_MESSAGES[key][error]) ?? null;
+}
+
+/** Délai fournisseur fictif utilisé dans les exemples : le même pour les deux réglages en jours. */
+const EXAMPLE_LEAD_TIME_DAYS = 5;
+/** Consommation moyenne fictive utilisée dans l'exemple de la hausse inhabituelle. */
+const EXAMPLE_DAILY_CONSUMPTION = 4;
+
+/**
+ * Exemple chiffré qui suit la valeur saisie : il traduit le réglage en conséquence concrète.
+ * `value` doit être une valeur valide (la page n'affiche pas d'exemple pour une saisie en erreur).
+ */
+export function settingExample(key: SettingKey, value: number): string {
+  switch (key) {
+    case 'approvalThreshold':
+      return value === 0
+        ? 'Avec 0 € : tout bon de commande doit être approuvé par un responsable.'
+        : `Avec ${euros(value)} : un bon de ${euros(value)} ou moins est validé directement par le ` +
+            "magasinier ; un bon plus cher attend l'accord d'un responsable.";
+    case 'orderMarginDays':
+      return (
+        `Exemple : pour un fournisseur qui livre en ${days(EXAMPLE_LEAD_TIME_DAYS)}, un produit passe ` +
+        `« À commander » dès qu'il ne lui reste que ${days(EXAMPLE_LEAD_TIME_DAYS + value)} de stock.`
+      );
+    case 'coverageDays':
+      return (
+        `Exemple : pour un fournisseur qui livre en ${days(EXAMPLE_LEAD_TIME_DAYS)}, la quantité ` +
+        `proposée correspond à ${days(EXAMPLE_LEAD_TIME_DAYS + value)} de consommation, plus le seuil ` +
+        'minimum, moins le stock et ce qui est déjà commandé.'
+      );
+    case 'unusualConsumptionRatio':
+      return (
+        `Exemple : pour un produit consommé ${EXAMPLE_DAILY_CONSUMPTION} fois par jour en moyenne, une ` +
+        `hausse est signalée si la dernière semaine dépasse ${decimal(EXAMPLE_DAILY_CONSUMPTION * value, 1)} ` +
+        'par jour.'
+      );
+  }
+}
+
+/** « 0 jour », « 1 jour », « 7 jours » : pluriel à partir de 2, comme en français. */
+function days(count: number): string {
+  return `${count} ${count >= 2 ? 'jours' : 'jour'}`;
+}
+
+/** « 500 € », « 1 000 000 € », « 499,99 € » : centimes affichés seulement s'il y en a. */
+function euros(amount: number): string {
+  return `${decimal(amount, Number.isInteger(amount) ? 0 : 2)} €`;
+}
+
+/** Coefficient toujours écrit avec 2 décimales, comme dans le champ : « 1,10 », « 5,00 ». */
+function ratio(value: number): string {
+  return value.toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+}
+
+/** Nombre à la française (virgule décimale, espace des milliers) avec au plus `maxDigits` décimales. */
+function decimal(value: number, maxDigits: number): string {
+  return value.toLocaleString('fr-FR', { maximumFractionDigits: maxDigits });
+}
+
 /** Extrait d'une réponse les seules valeurs réglables (valeurs du formulaire, corps du PUT). */
 export function toSettingsRequest(settings: Settings): SettingsRequest {
   const { approvalThreshold, orderMarginDays, coverageDays, unusualConsumptionRatio } = settings;

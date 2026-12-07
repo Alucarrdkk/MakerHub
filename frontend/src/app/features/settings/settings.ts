@@ -1,4 +1,4 @@
-import { DatePipe, DecimalPipe } from '@angular/common';
+import { DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
@@ -13,6 +13,9 @@ import { ErrorState, LoadingState } from '../../shared/components/states/states'
 import { getErrorMessage } from '../../shared/models/api-error';
 import {
   sameSettings,
+  SettingKey,
+  settingErrorMessage,
+  settingExample,
   Settings,
   SETTINGS_LIMITS,
   SettingsRequest,
@@ -33,7 +36,6 @@ const L = SETTINGS_LIMITS;
   selector: 'app-settings',
   imports: [
     DatePipe,
-    DecimalPipe,
     ReactiveFormsModule,
     MatButtonModule,
     MatFormFieldModule,
@@ -111,8 +113,33 @@ export class SettingsPage {
   });
   readonly canSave = computed(() => this.hasChanges() && this.formValid() && !this.saving());
 
+  /**
+   * Exemple chiffré de chaque réglage, recalculé à chaque frappe : il montre l'effet concret de la valeur
+   * saisie. Pas d'exemple pour une saisie vide ou invalide (le message d'erreur prend sa place).
+   */
+  readonly examples = computed(() => {
+    const value = this.formValue();
+    const exampleFor = (key: SettingKey): string | null => {
+      const current = value[key];
+      return current !== null && this.form.controls[key].valid
+        ? settingExample(key, current)
+        : null;
+    };
+    return {
+      approvalThreshold: exampleFor('approvalThreshold'),
+      orderMarginDays: exampleFor('orderMarginDays'),
+      coverageDays: exampleFor('coverageDays'),
+      unusualConsumptionRatio: exampleFor('unusualConsumptionRatio'),
+    };
+  });
+
   constructor() {
     this.loadSettings();
+  }
+
+  /** Message d'erreur d'un champ, en phrase complète (null si le champ est valide). */
+  errorMessage(key: SettingKey): string | null {
+    return settingErrorMessage(key, this.form.controls[key].errors);
   }
 
   loadSettings(): void {

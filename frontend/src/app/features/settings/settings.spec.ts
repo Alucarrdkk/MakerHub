@@ -158,6 +158,22 @@ describe('SettingsPage', () => {
     }
   });
 
+  it('affiche un message clair sous un champ invalide et l’exemple suit la valeur saisie', () => {
+    openWith(settings());
+    expect(text()).toContain('ne lui reste que 12 jours de stock');
+
+    const coverage = page.form.controls.coverageDays;
+    coverage.setValue(181);
+    coverage.markAsTouched();
+    fixture.detectChanges();
+    expect(text()).toContain('La couverture ne peut pas dépasser 180 jours (environ six mois).');
+    expect(text()).not.toContain('correspond à');
+
+    page.form.controls.orderMarginDays.setValue(10);
+    fixture.detectChanges();
+    expect(text()).toContain('ne lui reste que 15 jours de stock');
+  });
+
   it('désactive « Enregistrer » si le formulaire est invalide, même modifié', () => {
     openWith(settings());
     page.form.controls.orderMarginDays.setValue(61);
