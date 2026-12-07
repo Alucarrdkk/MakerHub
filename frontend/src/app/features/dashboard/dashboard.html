@@ -98,7 +98,6 @@
         </div>
         @if (data.lateDeliveries.length === 0) {
           <app-empty-state
-            class="card-body"
             icon="check_circle"
             tone="success"
             [compact]="true"
@@ -134,7 +133,6 @@
         </div>
         @if (visibleOrders().length === 0) {
           <app-empty-state
-            class="card-body"
             icon="local_shipping"
             [compact]="true"
             message="Aucune commande en attente de livraison."

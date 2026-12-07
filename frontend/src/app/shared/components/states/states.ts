@@ -21,10 +21,11 @@ const STATE_STYLES = `
     color: var(--app-text-secondary);
   }
 
+  /* Dans une carte : mêmes marges qu'une ligne de liste, pour s'aligner sur le titre de la carte. */
   :host(.compact) {
     flex-direction: row;
     justify-content: flex-start;
-    padding: var(--app-space-3) 0;
+    padding: var(--app-space-3) var(--app-space-4);
     text-align: left;
   }
 
