@@ -33,6 +33,7 @@ import {
 } from '../../../shared/components/product-picker/product-picker';
 import { getErrorMessage } from '../../../shared/models/api-error';
 import { Product } from '../../../shared/models/product';
+import { QUANTITY_MAX } from '../../../shared/models/quantity-limits';
 import {
   StockMovement,
   stockAfterMovement,
@@ -45,8 +46,6 @@ import { StockMovementService } from '../stock-movement.service';
 
 /** Mêmes limites que les annotations de validation du DTO du backend. */
 const QUANTITY_MIN = 1;
-// Plafond du backend : bloque une faute de frappe (zéros en trop) avant qu'elle ne fausse le stock.
-const QUANTITY_MAX = 1_000_000;
 const REASON_MAX = 200;
 
 /** Données d'ouverture : produit et type présélectionnés, tous deux facultatifs. */

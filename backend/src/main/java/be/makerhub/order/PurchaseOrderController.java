@@ -49,8 +49,8 @@ import be.makerhub.order.dto.UpdateLineRequest;
         Circuit d'approbation : au-delà du seuil d'approbation (montant total strictement supérieur, voir \
         approvalThreshold dans le détail), un magasinier ne valide pas lui-même (403) : il SOUMET le bon \
         (DRAFT → PENDING_APPROVAL, plus modifiable), qu'un responsable APPROUVE (→ VALIDATED) ou REFUSE avec un \
-        motif (→ DRAFT). Le demandeur peut RETIRER sa demande (→ DRAFT). Un responsable valide directement un bon \
-        au-delà du seuil. Approuver, refuser et annuler sont réservés au responsable (403 pour un magasinier, \
+        motif (→ DRAFT). Tout utilisateur connecté (en pratique le magasinier) peut RETIRER la demande \
+        (→ DRAFT). Un responsable valide directement un bon au-delà du seuil. Approuver, refuser et annuler sont réservés au responsable (403 pour un magasinier, \
         avant toute lecture du bon). Un bon à approuver n'est ni attendu, ni en retard, ni exportable en PDF.""")
 @RestController
 @RequestMapping("/api/purchase-orders")
@@ -214,7 +214,7 @@ public class PurchaseOrderController {
         return receptionService.close(id);
     }
 
-    @Operation(summary = "Supprimer un brouillon (un bon validé s'annule)")
+    @Operation(summary = "Supprimer un brouillon (un bon validé ne se supprime pas : seul un responsable peut l'annuler)")
     @DeleteMapping("/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void delete(@PathVariable Long id) {

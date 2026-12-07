@@ -33,7 +33,8 @@ d'autres personnes : priorité à un code **simple, propre et commenté**.
 database/   schéma (migrations/) et données de démo (seed/) — seule source du schéma
 backend/    API REST Spring Boot, paquet racine be.makerhub
 frontend/   interface Angular + Angular Material
-docs/       support de défense (architecture, formules, parcours de démo)
+docs/       support de défense (architecture, formules, parcours de démo) — local uniquement,
+            ignoré par Git (.gitignore) : ne jamais le versionner
 ```
 
 - **Backend** : un paquet par fonctionnalité (`auth`, `user`, `supplier`, `product`, `stock`, `forecast`,
@@ -63,7 +64,8 @@ Données de démonstration (`database/seed/R__demo_data.sql`, principe détaill�
 5 fournisseurs, 26 produits et environ trois ans d'historique depuis le 1er janvier N−2 (≈ 6 700 mouvements,
 ≈ 320 bons reçus, soldés ou annulés), reconstitué en partant du stock actuel et en remontant le temps, de
 façon déterministe. Les 30 derniers jours sont un profil fixe pour la démo (une rupture, un critique, des
-produits à commander, des hausses inhabituelles) ; deux bons restent ouverts, dont un en retard. Le jeu
+produits à commander, des hausses inhabituelles) ; deux bons restent ouverts, dont un en retard, et un bon de plus de 500 € attend l'approbation du
+responsable (avec sa notification). Le jeu
 n'est chargé que dans une base vide (aucun produit) : ne jamais renommer ce fichier, et recréer la base
 pour recevoir une nouvelle version. Les tests d'intégration s'appuient sur ces profils.
 
@@ -116,7 +118,8 @@ Swagger : http://localhost:8080/swagger-ui.html
   Total ≤ seuil : le magasinier valide. Total > seuil (strictement) : le magasinier ne peut que **soumettre**
   (`DRAFT` → `PENDING_APPROVAL`, plus modifiable ; valider renvoie 403) ; un responsable **approuve**
   (→ `VALIDATED`) ou **refuse** avec un motif obligatoire (→ `DRAFT`, motif conservé) ; le magasinier peut
-  **retirer** sa demande (→ `DRAFT`). Le responsable peut valider directement un bon au-delà du seuil.
+  **retirer** sa demande (→ `DRAFT`) ; soumettre et retirer ne sont pas réservés à un rôle côté serveur,
+  l'interface les propose au magasinier. Le responsable peut valider directement un bon au-delà du seuil.
   Un produit d'un bon `PENDING_APPROVAL` est ignoré par les propositions, comme celui d'un brouillon.
 - Réception (`ReceptionService`) : sur un bon `VALIDATED` ou `PARTIALLY_RECEIVED` ; quantité reçue ≤ reste
   à recevoir (un surplus se saisit par un mouvement manuel) ; chaque ligne reçue crée un mouvement `IN`
@@ -145,8 +148,13 @@ Swagger : http://localhost:8080/swagger-ui.html
 
 ## Choix du LLM
 
-Variable `AI_PROVIDER` dans `.env` : `anthropic` (Claude) ou `google-genai` (Gemini), avec la clé
-correspondante (`ANTHROPIC_API_KEY` / `GEMINI_API_KEY`). Aucun changement de code.
+Les deux modèles (Claude et Gemini) sont disponibles en même temps : l'utilisateur choisit **à chaque question**
+sur la page Assistant (sélecteur « Claude | Gemini », champ `provider` de `POST /api/assistant/chat` ; un
+fournisseur sans clé est grisé). Clés dans `.env` : `ANTHROPIC_API_KEY` et/ou `GEMINI_API_KEY`.
+`AI_PROVIDER` (`anthropic` ou `google-genai`) ne fixe que le fournisseur **par défaut** (sélection initiale et
+rapport hebdomadaire) ; si sa clé manque, l'autre fournisseur configuré est pris. `spring.ai.model.chat` n'est
+plus utilisé et `ChatClientAutoConfiguration` est désactivée : `AiConfig` construit un `ChatClient` par modèle
+(classes `AiProvider`, `AiStatus`, `AiChatClients`). Aucun changement de code pour basculer.
 Modèles surchargeables par `ANTHROPIC_MODEL` (défaut `claude-opus-5-5`) et `GEMINI_MODEL` (défaut `gemini-3.5-flash`).
 Le `.env` est lu comme fichier de propriétés : une variable laissée vide vaut « vide », pas la valeur par défaut
 (clés à `not-set`, lignes de modèle commentées, voir `.env.example`). Sans clé (valeur `not-set`), l'application fonctionne et l'IA répond « assistant non configuré » (HTTP 503) ;
@@ -180,4 +188,4 @@ Chaque étape est vérifiée (build, tests, navigateur) avant la suivante.
 | 7b | Refonte visuelle du frontend (identité, thème, coquille, tableaux, dialogues) | fait |
 | 8 | Assistant IA et rapport hebdomadaire (conception : `docs/architecture/assistant-ia.md`) | fait — recette faite avec Gemini (`gemini-3.5-flash-lite`), Claude non testé |
 | 8b | Circuit d'approbation des bons au-delà d'un seuil et répartition des rôles (conception : `docs/architecture/approbation-des-bons.md`) | fait |
-| 9 | Finitions et documentation de défense | à faire |
+| 9 | Finitions et documentation de défense (index : `docs/README.md`) | fait |

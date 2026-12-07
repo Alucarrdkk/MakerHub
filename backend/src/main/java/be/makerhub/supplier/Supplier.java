@@ -28,7 +28,8 @@ public class Supplier {
     @Column(length = 30)
     private String phone;
 
-    // Délai de livraison en jours, utilisé plus tard par la prévision des ruptures et les propositions de commande
+    // Délai de livraison en jours, utilisé par la prévision des ruptures, les propositions de commande
+    // et la date de livraison prévue d'un bon validé
     @Column(name = "lead_time_days", nullable = false)
     private int leadTimeDays;
 

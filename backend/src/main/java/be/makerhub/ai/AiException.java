@@ -19,6 +19,20 @@ public class AiException extends RuntimeException {
         this.failure = failure;
     }
 
+    private AiException(AiFailure failure, String message) {
+        super(message);
+        this.failure = failure;
+    }
+
+    /**
+     * Fournisseur choisi par l'utilisateur mais sans clé API, alors qu'un autre fournisseur est configuré :
+     * le message le nomme, pour que l'utilisateur sache qu'il peut choisir l'autre. Même motif (503).
+     */
+    public static AiException providerNotConfigured(AiProvider provider) {
+        return new AiException(AiFailure.NOT_CONFIGURED, provider.label() + " n'est pas configuré : clé API absente ("
+                + provider.apiKeyVariable() + " dans le fichier .env). Choisissez un autre fournisseur.");
+    }
+
     public AiFailure getFailure() {
         return failure;
     }

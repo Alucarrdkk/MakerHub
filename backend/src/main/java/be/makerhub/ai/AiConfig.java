@@ -1,11 +1,22 @@
 package be.makerhub.ai;
 
+import java.util.EnumMap;
 import java.util.Map;
 
+import com.google.genai.Client;
+import io.micrometer.observation.ObservationRegistry;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.ai.anthropic.AnthropicChatModel;
+import org.springframework.ai.chat.client.ChatClient;
+import org.springframework.ai.chat.client.advisor.ToolCallingAdvisor;
+import org.springframework.ai.chat.model.ChatModel;
+import org.springframework.ai.google.genai.GoogleGenAiChatModel;
+import org.springframework.ai.model.tool.ToolCallingManager;
 import org.springframework.ai.tool.execution.ToolExecutionException;
 import org.springframework.ai.tool.execution.ToolExecutionExceptionProcessor;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import tools.jackson.databind.json.JsonMapper;
@@ -23,6 +34,59 @@ public class AiConfig {
 
     /** Message renvoyé au modèle pour une erreur imprévue : aucun détail technique ne lui est montré. */
     static final String UNEXPECTED_TOOL_ERROR = "Erreur interne de l'outil";
+
+    /**
+     * Un ChatClient pour Claude et un pour Gemini, afin que l'utilisateur choisisse son fournisseur question par
+     * question, sans redémarrer.
+     *
+     * Pourquoi les construire ici : le ChatClient.Builder de Spring AI (ChatClientAutoConfiguration) attend UN seul
+     * ChatModel ; avec deux modèles il serait ambigu. Il est donc désactivé (spring.ai.chat.client.enabled=false)
+     * et remplacé par ces quelques lignes, qui reprennent ce qu'il apportait d'utile :
+     * - le ToolCallingManager de Spring AI (bean), qui porte les limites d'appels d'outils (spring.ai.tools.limits)
+     *   et notre traitement des erreurs d'outils (bean ci-dessous). Sans lui, ChatClient en créerait un par défaut,
+     *   SANS ces garde-fous ;
+     * - l'ObservationRegistry de l'application (observations des appels).
+     * Les ChatClientCustomizer et les propriétés spring.ai.chat.client.* ne s'appliquent donc pas (aucun utilisé).
+     * Le reste (modèle, clé, délais, nouvelles tentatives) est porté par chaque ChatModel, créé par Spring AI à
+     * partir de application.yaml (pour Gemini, avec le client Google déclaré plus bas).
+     * ObjectProvider : un modèle absent (désactivé par configuration) n'empêche pas
+     * le démarrage, son fournisseur sera simplement « non configuré ».
+     */
+    @Bean
+    AiChatClients aiChatClients(ObjectProvider<AnthropicChatModel> claude, ObjectProvider<GoogleGenAiChatModel> gemini,
+                                ToolCallingManager toolCallingManager,
+                                ObjectProvider<ObservationRegistry> observationRegistry) {
+        ObservationRegistry registry = observationRegistry.getIfUnique(() -> ObservationRegistry.NOOP);
+        Map<AiProvider, ChatClient> clients = new EnumMap<>(AiProvider.class);
+        claude.ifAvailable(model ->
+                clients.put(AiProvider.ANTHROPIC, chatClient(model, toolCallingManager, registry)));
+        gemini.ifAvailable(model ->
+                clients.put(AiProvider.GOOGLE_GEN_AI, chatClient(model, toolCallingManager, registry)));
+        return new AiChatClients(clients);
+    }
+
+    /** Même construction que l'autoconfiguration de Spring AI : boucle d'outils par le ToolCallingManager partagé. */
+    private static ChatClient chatClient(ChatModel model, ToolCallingManager toolCallingManager,
+                                         ObservationRegistry registry) {
+        return ChatClient.builder(model, registry, null, null,
+                ToolCallingAdvisor.builder().toolCallingManager(toolCallingManager)).build();
+    }
+
+    /**
+     * Client du SDK Google utilisé par le modèle Gemini ; remplace celui de l'autoconfiguration de Spring AI
+     * (bean googleGenAiClient, @ConditionalOnMissingBean).
+     *
+     * Pourquoi : Gemini est désormais toujours créé, même si l'on n'utilise que Claude. Or le client de Spring AI
+     * refuse une clé VIDE (IllegalStateException), ce qui empêcherait toute l'application de démarrer : le fichier
+     * .env est lu comme des propriétés, une ligne « GEMINI_API_KEY= » vaut "" et non la valeur par défaut. Ici, une
+     * clé absente ou vide est remplacée par « not-set » : l'application démarre et Gemini est simplement « non
+     * configuré » (AiStatus), sans aucun appel réseau. Seul le mode « clé API » (Gemini Developer API) est pris en
+     * charge : le mode Vertex AI (projet + région Google Cloud) n'est pas utilisé par MakerHub.
+     */
+    @Bean
+    Client googleGenAiClient(@Value("${spring.ai.google.genai.api-key:}") String apiKey) {
+        return Client.builder().apiKey(AiStatus.hasKey(apiKey) ? apiKey : AiStatus.KEY_NOT_SET).build();
+    }
 
     /**
      * Ce que le modèle reçoit quand un outil échoue (produit inconnu, référence introuvable…) : il peut alors

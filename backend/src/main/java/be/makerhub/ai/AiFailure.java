@@ -6,9 +6,12 @@ package be.makerhub.ai;
  */
 public enum AiFailure {
 
-    /** Aucune clé API pour le fournisseur choisi, ou fournisseur inconnu : aucun appel n'est tenté. */
-    NOT_CONFIGURED("L'assistant IA n'est pas configuré : renseignez la clé API du fournisseur choisi (AI_PROVIDER) "
-            + "dans le fichier .env, puis redémarrez l'application."),
+    /**
+     * Aucune clé API pour le fournisseur demandé : aucun appel n'est tenté. Ce message est celui du cas
+     * « aucun fournisseur configuré » ; un fournisseur précis sans clé est nommé (AiException.providerNotConfigured).
+     */
+    NOT_CONFIGURED("L'assistant IA n'est pas configuré : renseignez au moins une clé API (ANTHROPIC_API_KEY pour "
+            + "Claude, GEMINI_API_KEY pour Gemini) dans le fichier .env, puis redémarrez l'application."),
 
     /**
      * Le modèle a refusé de répondre (refus de Claude, filtre de sécurité de Gemini), ou n'a renvoyé aucun

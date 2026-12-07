@@ -2,8 +2,17 @@
    Couleurs et tailles : uniquement les jetons de src/styles/_tokens.scss. */
 @use 'icons';
 
-.model-badge {
-  align-self: center;
+/* Sélecteur Claude | Gemini dans l'en-tête, avec le nom du modèle choisi en dessous. */
+.provider-picker {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--app-space-1);
+}
+
+/* Aligné en haut, sur le sélecteur, plutôt qu'étiré sur la hauteur du sélecteur et de son modèle. */
+.new-conversation {
+  align-self: flex-start;
 }
 
 /* --- Conversation vide : suggestions sous le message --- */
@@ -118,8 +127,14 @@
   @include icons.size(var(--app-icon-sm));
 }
 
-.sources {
+.sources,
+.answered-by {
   margin: var(--app-space-3) 0 0;
+}
+
+/* « Qui a répondu » suit immédiatement les sources : simple ligne de détail en dessous. */
+.sources + .answered-by {
+  margin-top: var(--app-space-1);
 }
 
 /* --- Saisie : reste visible en bas de l'écran quand la conversation défile --- */

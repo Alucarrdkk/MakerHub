@@ -1,5 +1,7 @@
 package be.makerhub.order;
 
+import static be.makerhub.common.QuantityLimits.MAX_QUANTITY;
+
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 
@@ -10,7 +12,8 @@ import java.math.RoundingMode;
  * besoin = consommation moyenne/jour × (délai fournisseur + couverture) + seuil minimum
  *          − stock actuel − quantité déjà en commande
  * Si le besoin est nul ou négatif, rien à commander ; sinon il est arrondi au multiple SUPÉRIEUR
- * du conditionnement (on ne commande que des colis entiers).
+ * du conditionnement (on ne commande que des colis entiers), puis plafonné à la borne de saisie
+ * d'une ligne de bon (QuantityLimits.MAX_QUANTITY).
  */
 public final class OrderQuantityCalculator {
 
@@ -54,14 +57,28 @@ public final class OrderQuantityCalculator {
         return BigDecimal.valueOf(need).setScale(NEED_SCALE, RoundingMode.HALF_UP);
     }
 
-    /** 7,2 avec un conditionnement de 5 → 10 ; un besoin nul ou négatif → 0 (rien à commander). */
+    /**
+     * 7,2 avec un conditionnement de 5 → 10 ; un besoin nul ou négatif → 0 (rien à commander).
+     * Le calcul reste en BigDecimal jusqu'au bout : avec une consommation ou un seuil démesuré, un calcul
+     * en int déborderait (quantité négative ou erreur 500) et ferait échouer toutes les propositions.
+     * Au-delà de MAX_QUANTITY, la proposition est ramenée au plus grand nombre de colis entiers qui reste
+     * saisissable sur une ligne de bon : le brouillon reste modifiable par l'utilisateur.
+     */
     private static int roundUpToPackSize(double need, int packSize) {
         BigDecimal cleanNeed = cleanNeed(need);
         if (cleanNeed.signum() <= 0) {
             return 0;
         }
         BigDecimal pack = BigDecimal.valueOf(packSize);
-        int packs = cleanNeed.divide(pack, 0, RoundingMode.CEILING).intValueExact();
-        return packs * packSize;
+        BigDecimal quantity = cleanNeed.divide(pack, 0, RoundingMode.CEILING).multiply(pack);
+        if (quantity.compareTo(BigDecimal.valueOf(MAX_QUANTITY)) > 0) {
+            return largestPackMultipleWithinLimit(packSize);
+        }
+        return quantity.intValueExact();
+    }
+
+    /** Plus grand multiple du conditionnement ≤ MAX_QUANTITY (au moins un colis, même énorme). */
+    private static int largestPackMultipleWithinLimit(int packSize) {
+        return Math.max(MAX_QUANTITY / packSize, 1) * packSize;
     }
 }

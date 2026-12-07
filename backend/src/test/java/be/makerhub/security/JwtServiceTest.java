@@ -6,9 +6,14 @@ import java.nio.charset.StandardCharsets;
 import java.util.Base64;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
+
 /**
  * Tests unitaires de JwtService, sans Spring : on instancie directement le service.
  */
+@ExtendWith(OutputCaptureExtension.class)
 class JwtServiceTest {
 
     private static final String SECRET = "test-secret-key-with-at-least-32-characters";
@@ -65,6 +70,35 @@ class JwtServiceTest {
         String payload = new String(Base64.getUrlDecoder().decode(token.split("\\.")[1]), StandardCharsets.UTF_8);
 
         assertThat(payload).contains("\"sub\":\"magasinier\"").doesNotContain("role");
+    }
+
+    // ---------- Clé de développement ----------
+
+    @Test
+    void constructor_withDevelopmentSecret_logsWarning(CapturedOutput output) {
+        JwtService developmentService = new JwtService(JwtService.DEVELOPMENT_SECRET, 60);
+
+        assertThat(output).contains("Secret JWT de développement", "JWT_SECRET");
+        assertThat(developmentService.extractValidUsername(developmentService.generateToken("magasinier")))
+                .contains("magasinier");
+    }
+
+    @Test
+    void constructor_withBlankSecret_fallsBackToDevelopmentSecretAndWarns(CapturedOutput output) {
+        // Variable JWT_SECRET vide : on démarre quand même, avec la clé de développement
+        JwtService blankSecretService = new JwtService("  ", 60);
+        JwtService developmentService = new JwtService(JwtService.DEVELOPMENT_SECRET, 60);
+
+        assertThat(output).contains("Secret JWT de développement");
+        assertThat(developmentService.extractValidUsername(blankSecretService.generateToken("magasinier")))
+                .contains("magasinier");
+    }
+
+    @Test
+    void constructor_withCustomSecret_doesNotWarn(CapturedOutput output) {
+        new JwtService(SECRET, 60);
+
+        assertThat(output).doesNotContain("Secret JWT de développement");
     }
 
     private static String base64Url(String json) {

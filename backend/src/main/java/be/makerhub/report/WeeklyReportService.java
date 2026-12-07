@@ -106,14 +106,15 @@ public class WeeklyReportService {
         }
         ReportWeek week = ReportWeek.lastCompleted(clock);
         WeeklyReportFacts facts = factsService.calculate(week);
-        // Le JSON est le message de l'utilisateur ; aucun outil : le modèle ne peut ni chercher ni écrire
+        // Le JSON est le message de l'utilisateur ; aucun outil : le modèle ne peut ni chercher ni écrire.
+        // Fournisseur null : le rapport est toujours rédigé par le fournisseur par défaut (AI_PROVIDER)
         AiAnswer answer = aiClient.generate(new AiPrompt(WeeklyReportPrompts.SYSTEM_PROMPT, List.of(),
-                jsonMapper.writeValueAsString(facts), null, Map.of(), username));
+                jsonMapper.writeValueAsString(facts), null, Map.of(), username, null));
         if (answer.truncated()) {
             log.warn("Rapport hebdomadaire de la semaine du {} incomplet : rédaction coupée par la limite de jetons",
                     week.start());
         }
-        return transactionTemplate.execute(status -> save(week, contentOf(answer), mode, username, answer.model()));
+        return transactionTemplate.execute(status -> save(week, contentOf(answer), mode, username, answer));
     }
 
     /**
@@ -121,7 +122,7 @@ public class WeeklyReportService {
      * si un utilisateur en a généré un entre-temps, le rapport planifié (sans auteur) ne doit pas l'écraser.
      */
     private WeeklyReportDetail save(ReportWeek week, String content, GenerationMode mode, String username,
-                                    String model) {
+                                    AiAnswer answer) {
         Optional<WeeklyReport> existing = weeklyReportRepository.findByWeekStart(week.start());
         if (mode == GenerationMode.SCHEDULED && existing.isPresent()) {
             log.info("Rapport hebdomadaire planifié non enregistré : un rapport de la semaine du {} a été généré "
@@ -131,11 +132,11 @@ public class WeeklyReportService {
         User author = mode == GenerationMode.MANUAL ? userService.getByUsername(username) : null;
         WeeklyReport report = existing
                 .map(current -> {
-                    current.replaceContent(content, mode, author, clock.instant(), aiStatus.provider(), model);
+                    current.replaceContent(content, mode, author, clock.instant(), answer.provider().id(), answer.model());
                     return current;
                 })
                 .orElseGet(() -> new WeeklyReport(week.start(), content, mode, author, clock.instant(),
-                        aiStatus.provider(), model));
+                        answer.provider().id(), answer.model()));
         // saveAndFlush : une violation de la contrainte unique est levée ici, traduite par Spring en
         // DataIntegrityViolationException (409), plutôt qu'au moment du commit
         return WeeklyReportMapper.toDetail(weeklyReportRepository.saveAndFlush(report));

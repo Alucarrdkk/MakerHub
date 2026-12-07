@@ -1,5 +1,7 @@
 package be.makerhub.stock.dto;
 
+import static be.makerhub.common.QuantityLimits.MAX_QUANTITY;
+
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotNull;
@@ -23,7 +25,7 @@ public record StockMovementRequest(
         // Borne haute : une valeur énorme ferait dépasser la capacité de la colonne INTEGER du stock
         @NotNull(message = "La quantité est obligatoire")
         @Min(value = 1, message = "La quantité doit être d'au moins 1")
-        @Max(value = 1_000_000, message = "La quantité ne peut pas dépasser 1 000 000")
+        @Max(value = MAX_QUANTITY, message = "La quantité ne peut pas dépasser 1 000 000")
         Integer quantity,
 
         @Size(max = 200, message = "Le motif ne peut pas dépasser 200 caractères")

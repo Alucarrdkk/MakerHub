@@ -84,13 +84,79 @@ class AssistantChatIntegrationTest extends AiIntegrationTest {
         assertThat(model.callCount()).isZero();
     }
 
+    /** Deux clés : les deux fournisseurs sont proposés, Claude (AI_PROVIDER) par défaut. */
     @Test
-    void status_withKey_isConfigured() throws Exception {
+    void status_withBothKeys_listsBothProvidersAndTheDefault() throws Exception {
         mockMvc.perform(get("/api/assistant/status").header(HttpHeaders.AUTHORIZATION, bearer))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.configured").value(true))
                 .andExpect(jsonPath("$.provider").value("anthropic"))
+                .andExpect(jsonPath("$.model").value("claude-opus-5-5"))
+                .andExpect(jsonPath("$.providers.length()").value(2))
+                .andExpect(jsonPath("$.providers[0].id").value("anthropic"))
+                .andExpect(jsonPath("$.providers[0].label").value("Claude"))
+                .andExpect(jsonPath("$.providers[0].model").value("claude-opus-5-5"))
+                .andExpect(jsonPath("$.providers[0].configured").value(true))
+                .andExpect(jsonPath("$.providers[1].id").value("google-genai"))
+                .andExpect(jsonPath("$.providers[1].label").value("Gemini"))
+                .andExpect(jsonPath("$.providers[1].model").value("gemini-3.5-flash"))
+                .andExpect(jsonPath("$.providers[1].configured").value(true));
+    }
+
+    // ---------- Choix du fournisseur ----------
+
+    /** Question pour Gemini : seul Gemini est appelé, avec les outils, et la réponse le dit. */
+    @Test
+    void chat_withGemini_callsGeminiOnlyAndReturnsItsProviderAndModel() throws Exception {
+        gemini.thenReply("Réponse de Gemini");
+
+        chatWith("google-genai")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.reply").value("Réponse de Gemini"))
+                .andExpect(jsonPath("$.provider").value("google-genai"))
+                .andExpect(jsonPath("$.model").value("gemini-3.5-flash"));
+
+        assertThat(model.callCount()).isZero();
+        // Même chaîne que pour Claude : les outils de l'assistant sont proposés à Gemini
+        assertThat(((ToolCallingChatOptions) gemini.lastPrompt().getOptions()).getToolCallbacks()).hasSize(9);
+    }
+
+    /** Questions successives : chacune va au fournisseur choisi, sans redémarrer. */
+    @Test
+    void chat_switchesProviderFromOneQuestionToTheNext() throws Exception {
+        model.thenReply("Réponse de Claude");
+        gemini.thenReply("Réponse de Gemini");
+
+        chatWith("anthropic").andExpect(status().isOk())
+                .andExpect(jsonPath("$.provider").value("anthropic"))
                 .andExpect(jsonPath("$.model").value("claude-opus-5-5"));
+        chatWith("google-genai").andExpect(status().isOk())
+                .andExpect(jsonPath("$.provider").value("google-genai"));
+
+        assertThat(model.callCount()).isEqualTo(1);
+        assertThat(gemini.callCount()).isEqualTo(1);
+    }
+
+    @Test
+    void chat_withoutProvider_usesTheDefaultProvider() throws Exception {
+        model.thenReply("Réponse de Claude");
+
+        chatWith(null).andExpect(status().isOk())
+                .andExpect(jsonPath("$.provider").value("anthropic"))
+                .andExpect(jsonPath("$.model").value("claude-opus-5-5"));
+
+        assertThat(gemini.callCount()).isZero();
+    }
+
+    @Test
+    void chat_withUnknownProvider_returns400WithoutCallingAnyModel() throws Exception {
+        chatWith("openai").andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message")
+                        .value("Fournisseur d'IA inconnu : « openai » (valeurs possibles : anthropic, google-genai)"));
+        chatWith("Gemini").andExpect(status().isBadRequest());
+
+        assertThat(model.callCount()).isZero();
+        assertThat(gemini.callCount()).isZero();
     }
 
     @Test
@@ -334,6 +400,17 @@ class AssistantChatIntegrationTest extends AiIntegrationTest {
         expectTooManySteps();
     }
 
+    /** Les limites d'outils (ToolCallingManager partagé, voir AiConfig) s'appliquent aussi à Gemini. */
+    @Test
+    void chat_withGemini_toolLimitsApplyToo() throws Exception {
+        gemini.thenCallTools(repeat("getStockOverview", "{}", 5));
+
+        chatWith("google-genai")
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.message").value(AiFailure.TOO_MANY_STEPS.getMessage()));
+        assertThat(model.callCount()).isZero();
+    }
+
     /** prepareDraftOrder a sa propre limite, plus basse : 3. */
     @Test
     void chat_whenPrepareDraftOrderIsCalledFourTimes_returns422() throws Exception {
@@ -414,6 +491,15 @@ class AssistantChatIntegrationTest extends AiIntegrationTest {
         request.put("message", message);
         request.put("history", history);
         return mockMvc.perform(post("/api/assistant/chat").header(HttpHeaders.AUTHORIZATION, token)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(jsonMapper.writeValueAsString(request)));
+    }
+
+    private ResultActions chatWith(String provider) throws Exception {
+        Map<String, Object> request = new HashMap<>();
+        request.put("message", "Bonjour");
+        request.put("provider", provider);
+        return mockMvc.perform(post("/api/assistant/chat").header(HttpHeaders.AUTHORIZATION, bearer)
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(jsonMapper.writeValueAsString(request)));
     }

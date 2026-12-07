@@ -91,8 +91,9 @@ class GlobalExceptionHandlerTest {
     /** Chaque échec d'un appel à l'IA a son code HTTP et son message français, prêt à afficher. */
     @Test
     void aiFailures_returnTheirStatusAndFrenchMessage() throws Exception {
-        assertAiFailure(AiFailure.NOT_CONFIGURED, 503, "L'assistant IA n'est pas configuré : renseignez la clé API "
-                + "du fournisseur choisi (AI_PROVIDER) dans le fichier .env, puis redémarrez l'application.");
+        assertAiFailure(AiFailure.NOT_CONFIGURED, 503, "L'assistant IA n'est pas configuré : renseignez au moins une "
+                + "clé API (ANTHROPIC_API_KEY pour Claude, GEMINI_API_KEY pour Gemini) dans le fichier .env, puis "
+                + "redémarrez l'application.");
         assertAiFailure(AiFailure.REFUSED, 422, "L'assistant n'a pas pu répondre à cette demande. Reformulez-la "
                 + "en restant sur le stock, les prévisions ou les commandes.");
         assertAiFailure(AiFailure.TOO_MANY_STEPS, 422, "La question demande trop de recherches à la fois : "

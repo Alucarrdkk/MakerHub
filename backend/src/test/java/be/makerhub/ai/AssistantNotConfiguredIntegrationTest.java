@@ -35,7 +35,23 @@ class AssistantNotConfiguredIntegrationTest extends IntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.configured").value(false))
                 .andExpect(jsonPath("$.provider").value("anthropic"))
-                .andExpect(jsonPath("$.model").value("claude-opus-5-5"));
+                .andExpect(jsonPath("$.model").value("claude-opus-5-5"))
+                .andExpect(jsonPath("$.providers[0].id").value("anthropic"))
+                .andExpect(jsonPath("$.providers[0].configured").value(false))
+                .andExpect(jsonPath("$.providers[1].id").value("google-genai"))
+                .andExpect(jsonPath("$.providers[1].model").value("gemini-3.5-flash"))
+                .andExpect(jsonPath("$.providers[1].configured").value(false));
+    }
+
+    /** Aucune clé : même un fournisseur choisi explicitement reçoit le message général (503). */
+    @Test
+    void chat_withChosenProviderButNoKeyAtAll_returns503() throws Exception {
+        mockMvc.perform(post("/api/assistant/chat")
+                        .header(HttpHeaders.AUTHORIZATION, bearerTokenFor(MAGASINIER, MAGASINIER_PASSWORD))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"message\": \"Bonjour\", \"provider\": \"google-genai\"}"))
+                .andExpect(status().isServiceUnavailable())
+                .andExpect(jsonPath("$.message").value(AiFailure.NOT_CONFIGURED.getMessage()));
     }
 
     @Test

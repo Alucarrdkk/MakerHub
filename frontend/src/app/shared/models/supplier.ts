@@ -8,7 +8,10 @@ export interface Supplier {
   /** Coordonnées facultatives : null si non renseignées. */
   email: string | null;
   phone: string | null;
-  /** Délai de livraison en jours, utilisé plus tard pour calculer les quantités à commander. */
+  /**
+   * Délai de livraison en jours. Il sert à la prévision des ruptures (statuts CRITICAL / TO_ORDER),
+   * au calcul de la quantité proposée et à la date de livraison prévue d'un bon validé.
+   */
   leadTimeDays: number;
 }
 

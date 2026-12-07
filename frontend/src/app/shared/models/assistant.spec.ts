@@ -1,18 +1,26 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { TimeoutError } from 'rxjs';
 
-import { aiErrorMessage, CLIENT_TIMEOUT_MESSAGE, modelLabel } from './assistant';
+import {
+  aiErrorMessage,
+  answeredByLabel,
+  AssistantProviderInfo,
+  CLIENT_TIMEOUT_MESSAGE,
+} from './assistant';
 
-/** Pastille du modèle et messages d'erreur de l'IA. */
+/** Mention « qui a répondu » et messages d'erreur de l'IA. */
 describe('Assistant IA : modèles', () => {
-  it('nomme le fournisseur dans la pastille du modèle', () => {
-    expect(modelLabel({ configured: true, provider: 'anthropic', model: 'claude-opus-5-5' })).toBe(
+  it('nomme le fournisseur qui a répondu à partir de la liste du statut', () => {
+    const providers: AssistantProviderInfo[] = [
+      { id: 'anthropic', label: 'Claude', model: 'claude-opus-5-5', configured: true },
+    ];
+    expect(answeredByLabel(providers, { provider: 'anthropic', model: 'claude-opus-5-5' })).toBe(
       'Claude · claude-opus-5-5',
     );
-    expect(
-      modelLabel({ configured: true, provider: 'google-genai', model: 'gemini-3.5-flash' }),
-    ).toBe('Gemini · gemini-3.5-flash');
-    expect(modelLabel({ configured: false, provider: 'openai', model: 'x' })).toBe('openai · x');
+    // Absent de la liste : l'identifiant est affiché tel quel.
+    expect(answeredByLabel(providers, { provider: 'google-genai', model: 'gemini-x' })).toBe(
+      'google-genai · gemini-x',
+    );
   });
 
   it('affiche tel quel le message français renvoyé par le serveur', () => {

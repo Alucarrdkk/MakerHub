@@ -5,6 +5,7 @@
  * quantités restant à recevoir).
  */
 import { Product } from './product';
+import { QUANTITY_MAX } from './quantity-limits';
 import { Role } from './user';
 
 /**
@@ -240,7 +241,7 @@ export interface UpdatePurchaseOrderLineRequest {
 
 /** Mêmes bornes que la validation du backend pour la quantité d'une ligne. */
 export const ORDER_QUANTITY_MIN = 1;
-export const ORDER_QUANTITY_MAX = 1_000_000;
+export const ORDER_QUANTITY_MAX = QUANTITY_MAX;
 
 /**
  * Vrai si la quantité correspond à un nombre entier de colis. Une quantité hors conditionnement

@@ -34,6 +34,7 @@ import be.makerhub.ai.AiClient;
 import be.makerhub.ai.AiException;
 import be.makerhub.ai.AiFailure;
 import be.makerhub.ai.AiPrompt;
+import be.makerhub.ai.AiProvider;
 import be.makerhub.ai.AiStatus;
 import be.makerhub.report.dto.WeeklyReportDetail;
 import be.makerhub.user.Role;
@@ -92,7 +93,7 @@ class WeeklyReportServiceTest {
     void generate_sendsTheFactsAsJsonWithoutTools() {
         WeeklyReportFacts facts = facts();
         when(factsService.calculate(ReportWeek.of(WEEK_START, BRUSSELS))).thenReturn(facts);
-        when(aiClient.generate(any())).thenReturn(new AiAnswer("Rapport", false, "claude-opus-5-5"));
+        when(aiClient.generate(any())).thenReturn(claudeAnswer("Rapport", false));
         when(weeklyReportRepository.findByWeekStart(WEEK_START)).thenReturn(Optional.empty());
 
         WeeklyReportDetail detail = service(CONFIGURED).generate(GenerationMode.SCHEDULED, null);
@@ -103,6 +104,8 @@ class WeeklyReportServiceTest {
         assertThat(prompt.getValue().history()).isEmpty();
         assertThat(prompt.getValue().tools()).isNull();
         assertThat(prompt.getValue().toolContext()).isEmpty();
+        // Aucun fournisseur imposé : le rapport est rédigé par le fournisseur par défaut
+        assertThat(prompt.getValue().provider()).isNull();
         assertThat(jsonMapper.readTree(prompt.getValue().userMessage()))
                 .isEqualTo(jsonMapper.readTree(jsonMapper.writeValueAsString(facts)));
         assertThat(detail.weekStart()).isEqualTo(WEEK_START);
@@ -133,7 +136,7 @@ class WeeklyReportServiceTest {
         WeeklyReport manual = new WeeklyReport(WEEK_START, "Rapport manuel", GenerationMode.MANUAL, AUTHOR,
                 CLOCK.instant(), "anthropic", "claude-opus-5-5");
         when(factsService.calculate(any())).thenReturn(facts());
-        when(aiClient.generate(any())).thenReturn(new AiAnswer("Rapport planifié", false, "claude-opus-5-5"));
+        when(aiClient.generate(any())).thenReturn(claudeAnswer("Rapport planifié", false));
         when(weeklyReportRepository.findByWeekStart(WEEK_START)).thenReturn(Optional.of(manual));
 
         WeeklyReportDetail detail = service(CONFIGURED).generate(GenerationMode.SCHEDULED, null);
@@ -151,7 +154,7 @@ class WeeklyReportServiceTest {
         WeeklyReport scheduled = new WeeklyReport(WEEK_START, "Ancien rapport", GenerationMode.SCHEDULED, null,
                 CLOCK.instant(), "anthropic", "claude-opus-5-5");
         when(factsService.calculate(any())).thenReturn(facts());
-        when(aiClient.generate(any())).thenReturn(new AiAnswer("Nouveau rapport", false, "claude-opus-5-5"));
+        when(aiClient.generate(any())).thenReturn(claudeAnswer("Nouveau rapport", false));
         when(weeklyReportRepository.findByWeekStart(WEEK_START)).thenReturn(Optional.of(scheduled));
         when(userService.getByUsername("magasinier")).thenReturn(AUTHOR);
 
@@ -166,7 +169,7 @@ class WeeklyReportServiceTest {
     @Test
     void generate_withTruncatedAnswer_marksTheReportIncomplete(CapturedOutput output) {
         when(factsService.calculate(any())).thenReturn(facts());
-        when(aiClient.generate(any())).thenReturn(new AiAnswer("## En bref\nDébut du rapport", true, "claude-opus-5-5"));
+        when(aiClient.generate(any())).thenReturn(claudeAnswer("## En bref\nDébut du rapport", true));
         when(weeklyReportRepository.findByWeekStart(WEEK_START)).thenReturn(Optional.empty());
 
         WeeklyReportDetail detail = service(CONFIGURED).generate(GenerationMode.SCHEDULED, null);
@@ -180,10 +183,30 @@ class WeeklyReportServiceTest {
     @Test
     void contentOf_keepsTheNoticeWithinTheMaximumLength() {
         String content = WeeklyReportService.contentOf(
-                new AiAnswer("x".repeat(WeeklyReport.MAX_CONTENT_LENGTH + 10), true, "claude-opus-5-5"));
+                claudeAnswer("x".repeat(WeeklyReport.MAX_CONTENT_LENGTH + 10), true));
 
         assertThat(content).hasSize(WeeklyReport.MAX_CONTENT_LENGTH).endsWith(WeeklyReportService.TRUNCATED_NOTICE);
-        assertThat(WeeklyReportService.contentOf(new AiAnswer("Complet", false, "m"))).isEqualTo("Complet");
+        assertThat(WeeklyReportService.contentOf(claudeAnswer("Complet", false))).isEqualTo("Complet");
+    }
+
+    /** Le rapport garde le fournisseur et le modèle qui l'ont réellement rédigé (ici Gemini, par défaut). */
+    @Test
+    void generate_storesTheProviderAndModelThatAnswered() {
+        when(factsService.calculate(any())).thenReturn(facts());
+        when(aiClient.generate(any()))
+                .thenReturn(new AiAnswer("Rapport", false, AiProvider.GOOGLE_GEN_AI, "gemini-3.5-flash"));
+        when(weeklyReportRepository.findByWeekStart(WEEK_START)).thenReturn(Optional.empty());
+
+        WeeklyReportDetail detail = service(CONFIGURED).generate(GenerationMode.SCHEDULED, null);
+
+        ArgumentCaptor<WeeklyReport> saved = ArgumentCaptor.forClass(WeeklyReport.class);
+        verify(weeklyReportRepository).saveAndFlush(saved.capture());
+        assertThat(saved.getValue().getAiProvider()).isEqualTo("google-genai");
+        assertThat(detail.aiModel()).isEqualTo("gemini-3.5-flash");
+    }
+
+    private static AiAnswer claudeAnswer(String text, boolean truncated) {
+        return new AiAnswer(text, truncated, AiProvider.ANTHROPIC, "claude-opus-5-5");
     }
 
     private WeeklyReportService service(AiStatus status) {

@@ -2,19 +2,45 @@
   heading="Assistant IA"
   subtitle="Posez vos questions sur le stock, les prévisions et les commandes. Les réponses s'appuient sur les données de MakerHub."
 >
-  @if (modelLabel(); as label) {
-    <span class="badge badge--primary model-badge">{{ label }}</span>
-  }
-  @if (status()?.configured) {
-    <button
-      mat-stroked-button
-      type="button"
-      [disabled]="pending() || exchanges().length === 0"
-      (click)="newConversation()"
-    >
-      <mat-icon>add_comment</mat-icon>
-      Nouvelle conversation
-    </button>
+  @if (status(); as status) {
+    @if (status.configured) {
+      <!-- Choix du fournisseur d'IA, question par question. Un fournisseur sans clé reste visible mais
+           désactivé (disabledInteractive : son infobulle s'affiche quand même au survol et au focus). -->
+      <div class="provider-picker">
+        <mat-button-toggle-group
+          aria-label="Modèle d'IA"
+          hideSingleSelectionIndicator
+          disabledInteractive
+          [value]="provider()"
+          [disabled]="pending()"
+          (change)="selectProvider($event.value)"
+        >
+          @for (option of status.providers; track option.id) {
+            <mat-button-toggle
+              [value]="option.id"
+              [disabled]="!option.configured"
+              [matTooltip]="option.configured ? option.model : providerNotConfiguredHint"
+            >
+              {{ option.label }}
+            </mat-button-toggle>
+          }
+        </mat-button-toggle-group>
+        @if (selectedModel(); as model) {
+          <span class="detail">Modèle : {{ model }}</span>
+        }
+      </div>
+
+      <button
+        mat-stroked-button
+        type="button"
+        class="new-conversation"
+        [disabled]="pending() || exchanges().length === 0"
+        (click)="newConversation()"
+      >
+        <mat-icon>add_comment</mat-icon>
+        Nouvelle conversation
+      </button>
+    }
   }
 </app-page-header>
 
@@ -100,6 +126,11 @@
                       Données consultées : {{ exchange.response.sources.join(', ') }}
                     </p>
                   }
+
+                  <p class="detail answered-by">
+                    <span class="visually-hidden">Réponse fournie par</span>
+                    {{ answeredBy(exchange.response) }}
+                  </p>
                 </div>
               } @else {
                 <div class="message message--error" role="alert">
