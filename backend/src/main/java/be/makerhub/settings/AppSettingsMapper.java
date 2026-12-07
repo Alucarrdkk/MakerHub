@@ -12,17 +12,22 @@ public final class AppSettingsMapper {
     private AppSettingsMapper() {
     }
 
-    public static AppSettingsResponse toResponse(AppSettings settings) {
+    /**
+     * @param aiProviderId fournisseur d'IA effectif, calculé par AppSettingsService : il dépend aussi des clés API
+     *                     du serveur, pas seulement de la colonne ai_provider
+     */
+    public static AppSettingsResponse toResponse(AppSettings settings, String aiProviderId) {
         return new AppSettingsResponse(
                 settings.getApprovalThreshold(),
                 settings.getOrderMarginDays(),
                 settings.getCoverageDays(),
                 settings.getUnusualConsumptionRatio(),
+                aiProviderId,
                 settings.getUpdatedAt(),
                 settings.getUpdatedBy() == null ? null : settings.getUpdatedBy().getFullName());
     }
 
-    /** Requête déjà validée (@Valid) : aucun champ n'est null. */
+    /** Requête déjà validée (@Valid) : aucun champ n'est null. Le fournisseur d'IA est validé à part (service). */
     public static ManagementSettings toValues(AppSettingsRequest request) {
         return new ManagementSettings(
                 request.approvalThreshold(),

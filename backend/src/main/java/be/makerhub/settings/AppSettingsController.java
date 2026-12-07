@@ -24,7 +24,9 @@ import be.makerhub.settings.dto.AppSettingsResponse;
         2 décimales) ; orderMarginDays = marge ajoutée au délai fournisseur pour le statut TO_ORDER (0 à 60 jours) ; \
         coverageDays = jours de consommation couverts par une commande après sa livraison (1 à 180 jours) ; \
         unusualConsumptionRatio = consommation récente au-delà de ce coefficient × la moyenne = situation \
-        inhabituelle (1,10 à 5,00, 2 décimales). Un bon déjà à approuver le reste si le seuil change.""")
+        inhabituelle (1,10 à 5,00, 2 décimales) ; aiProvider = fournisseur d'IA (anthropic = Claude, google-genai = \
+        Gemini) qui rédige les réponses de l'assistant et les rapports hebdomadaires, pour toute l'application. \
+        Un bon déjà à approuver le reste si le seuil change.""")
 @RestController
 @RequestMapping("/api/settings")
 public class AppSettingsController {
@@ -36,8 +38,11 @@ public class AppSettingsController {
     }
 
     @Operation(summary = "Consulter les paramètres de gestion",
-            description = "updatedAt et updatedByName valent null tant que les valeurs d'origine n'ont jamais été "
-                    + "modifiées ; updatedByName vaut aussi null si le compte de l'auteur a été supprimé.")
+            description = "aiProvider = fournisseur d'IA EFFECTIF : celui choisi par le responsable s'il a une clé "
+                    + "API, sinon le fournisseur par défaut de la configuration (AI_PROVIDER s'il a une clé, sinon le "
+                    + "premier configuré) ; sans aucune clé et avec AI_PROVIDER inconnu, la valeur brute de "
+                    + "AI_PROVIDER. updatedAt et updatedByName valent null tant que les valeurs d'origine n'ont "
+                    + "jamais été modifiées ; updatedByName vaut aussi null si le compte de l'auteur a été supprimé.")
     @GetMapping
     public AppSettingsResponse find() {
         return appSettingsService.find();
@@ -45,7 +50,9 @@ public class AppSettingsController {
 
     @Operation(summary = "Modifier les paramètres de gestion (responsable uniquement)",
             description = "Tous les champs sont obligatoires. 400 avec fieldErrors si une valeur est absente ou hors "
-                    + "bornes ; 403 pour un magasinier. Renvoie les paramètres enregistrés.")
+                    + "bornes, ou si aiProvider est inconnu ou sans clé API sur le serveur (la valeur actuellement "
+                    + "renvoyée par GET reste toujours acceptée) ; 403 pour un magasinier. Le fournisseur n'est "
+                    + "vérifié qu'une fois les autres champs valides. Renvoie les paramètres enregistrés.")
     @PutMapping
     public AppSettingsResponse update(@Valid @RequestBody AppSettingsRequest request,
                                       @AuthenticationPrincipal UserDetails currentUser) {

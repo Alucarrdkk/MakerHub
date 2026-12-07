@@ -14,7 +14,9 @@ import org.springframework.ai.chat.messages.Message;
  * @param tools        objet portant les méthodes @Tool proposées au modèle ; null = aucun outil (rapport)
  * @param toolContext  données transmises aux outils sans être montrées au modèle ; vide si aucun outil
  * @param username     utilisateur à l'origine de l'appel, pour le journal ; null pour une tâche planifiée
- * @param provider     fournisseur choisi par l'utilisateur ; null = fournisseur par défaut (AI_PROVIDER, voir AiStatus)
+ *
+ * Aucun fournisseur ici : AiClient appelle toujours le fournisseur effectif, choisi par le responsable dans les
+ * paramètres de gestion (AppSettingsService.effectiveAiProvider).
  */
 public record AiPrompt(
         String systemPrompt,
@@ -22,6 +24,5 @@ public record AiPrompt(
         String userMessage,
         Object tools,
         Map<String, Object> toolContext,
-        String username,
-        AiProvider provider) {
+        String username) {
 }

@@ -144,6 +144,63 @@
       </div>
     </section>
 
+    <section class="card" aria-labelledby="ai-title">
+      <div class="card-header">
+        <h2 id="ai-title" class="card-title">Assistant IA</h2>
+      </div>
+      @if (aiProvidersError(); as message) {
+        <app-error-state class="compact" [message]="message" (retry)="loadAiProviders()" />
+      }
+      <div class="card-body">
+        <div class="setting">
+          <div class="setting-field">
+            <span id="ai-provider-label" class="setting-label">Fournisseur d'IA</span>
+            @if (aiProviders(); as providers) {
+              <!-- Un fournisseur sans clé reste visible, désactivé, avec la raison écrite en clair. -->
+              <mat-radio-group
+                class="provider-options"
+                formControlName="aiProvider"
+                aria-labelledby="ai-provider-label"
+                aria-describedby="ai-provider-help"
+              >
+                @for (provider of providers; track provider.id) {
+                  <mat-radio-button [value]="provider.id" [disabled]="!provider.configured">
+                    <span class="provider-option">
+                      <span>{{ provider.label }}</span>
+                      <span class="detail">
+                        {{ provider.model }}
+                        @if (!provider.configured) {
+                          · clé API non configurée sur le serveur
+                        }
+                      </span>
+                    </span>
+                  </mat-radio-button>
+                }
+              </mat-radio-group>
+            } @else if (!aiProvidersError()) {
+              <p class="detail">Chargement des fournisseurs…</p>
+            }
+            @if (errorMessage('aiProvider'); as message) {
+              <p class="setting-error" role="alert">{{ message }}</p>
+            }
+          </div>
+          <div id="ai-provider-help" class="setting-help">
+            <p class="setting-role">
+              Décide quel modèle rédige les réponses de l'assistant et le rapport hebdomadaire.
+            </p>
+            <p>
+              Les questions et les données nécessaires (stocks, fournisseurs, prix) sont envoyées à
+              ce fournisseur : le choisir, c'est choisir à qui elles sont confiées et ce que
+              l'entreprise paie. Le changement s'applique dès la question suivante.
+            </p>
+            @if (examples().aiProvider; as example) {
+              <p class="setting-example">{{ example }}</p>
+            }
+          </div>
+        </div>
+      </div>
+    </section>
+
     <div class="settings-footer">
       <p class="settings-audit">
         @if (saved.updatedAt) {

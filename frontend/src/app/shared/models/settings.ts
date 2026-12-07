@@ -1,3 +1,5 @@
+import { AiProvider, AssistantProviderInfo, providerDisplayName } from './assistant';
+
 /**
  * Paramètres de gestion réglables par le responsable (page « Paramètres »), calqués exactement
  * sur le DTO de GET / PUT /api/settings. Ils s'appliquent immédiatement à toute l'application.
@@ -13,16 +15,27 @@ export interface Settings {
   coverageDays: number;
   /** Coefficient appliqué à la moyenne sur 30 jours pour signaler une hausse inhabituelle. */
   unusualConsumptionRatio: number;
+  /**
+   * Fournisseur d'IA en vigueur (Claude ou Gemini) pour l'assistant et le rapport hebdomadaire :
+   * choisi par le responsable pour toute l'application.
+   * Seule exception au type : sans aucune clé API et avec un AI_PROVIDER inconnu, le serveur renvoie la valeur
+   * brute d'AI_PROVIDER. Aucune option n'est alors cochée, et l'enregistrement la renvoie telle quelle (acceptée).
+   */
+  aiProvider: AiProvider;
   /** Date ISO de la dernière modification ; null si les valeurs d'origine n'ont jamais été modifiées. */
   updatedAt: string | null;
   /** Nom complet de l'auteur de la dernière modification ; null si jamais modifiées. */
   updatedByName: string | null;
 }
 
-/** Corps de PUT /api/settings : les quatre valeurs réglables, sans les informations de traçabilité. */
+/** Corps de PUT /api/settings : les valeurs réglables, sans les informations de traçabilité. */
 export type SettingsRequest = Pick<
   Settings,
-  'approvalThreshold' | 'orderMarginDays' | 'coverageDays' | 'unusualConsumptionRatio'
+  | 'approvalThreshold'
+  | 'orderMarginDays'
+  | 'coverageDays'
+  | 'unusualConsumptionRatio'
+  | 'aiProvider'
 >;
 
 /** Bornes des paramètres : mêmes valeurs que la validation du backend (qui revalide de toute façon). */
@@ -39,8 +52,11 @@ export const SETTINGS_LIMITS = {
   UNUSUAL_RATIO_DECIMALS: 2,
 } as const;
 
-/** Nom d'un des quatre paramètres réglables (nom du champ du formulaire). */
+/** Nom d'un des paramètres réglables (nom du champ du formulaire). */
 export type SettingKey = keyof SettingsRequest;
+
+/** Paramètres chiffrés, saisis dans un champ numérique : leur exemple est calculé par settingExample. */
+export type NumericSettingKey = Exclude<SettingKey, 'aiProvider'>;
 
 /** Erreurs de validation que peut porter un champ de la page « Paramètres ». */
 type SettingError = 'required' | 'integer' | 'maxDecimals' | 'min' | 'max';
@@ -84,6 +100,9 @@ const ERROR_MESSAGES: Record<SettingKey, Partial<Record<SettingError, string>>> 
       `Le coefficient ne peut pas dépasser ${ratio(L.UNUSUAL_RATIO_MAX)} : ` +
       'au-delà, presque aucune hausse ne serait signalée.',
   },
+  aiProvider: {
+    required: "Choisissez le fournisseur d'IA qui rédigera les réponses et les rapports.",
+  },
 };
 
 /**
@@ -110,7 +129,7 @@ const EXAMPLE_DAILY_CONSUMPTION = 4;
  * Exemple chiffré qui suit la valeur saisie : il traduit le réglage en conséquence concrète.
  * `value` doit être une valeur valide (la page n'affiche pas d'exemple pour une saisie en erreur).
  */
-export function settingExample(key: SettingKey, value: number): string {
+export function settingExample(key: NumericSettingKey, value: number): string {
   switch (key) {
     case 'approvalThreshold':
       return value === 0
@@ -137,6 +156,11 @@ export function settingExample(key: SettingKey, value: number): string {
   }
 }
 
+/** Exemple du réglage « Fournisseur d'IA » : il nomme le fournisseur et le modèle choisis. */
+export function aiProviderExample(provider: AssistantProviderInfo): string {
+  return `Les réponses et les rapports seront rédigés par ${providerDisplayName(provider)}.`;
+}
+
 /** « 0 jour », « 1 jour », « 7 jours » : pluriel à partir de 2, comme en français. */
 function days(count: number): string {
   return `${count} ${count >= 2 ? 'jours' : 'jour'}`;
@@ -159,8 +183,9 @@ function decimal(value: number, maxDigits: number): string {
 
 /** Extrait d'une réponse les seules valeurs réglables (valeurs du formulaire, corps du PUT). */
 export function toSettingsRequest(settings: Settings): SettingsRequest {
-  const { approvalThreshold, orderMarginDays, coverageDays, unusualConsumptionRatio } = settings;
-  return { approvalThreshold, orderMarginDays, coverageDays, unusualConsumptionRatio };
+  const { approvalThreshold, orderMarginDays, coverageDays, unusualConsumptionRatio, aiProvider } =
+    settings;
+  return { approvalThreshold, orderMarginDays, coverageDays, unusualConsumptionRatio, aiProvider };
 }
 
 /**
@@ -170,9 +195,7 @@ export function toSettingsRequest(settings: Settings): SettingsRequest {
  */
 export function sameSettings(
   saved: SettingsRequest,
-  edited: { [K in keyof SettingsRequest]: number | null },
+  edited: { [K in SettingKey]: SettingsRequest[K] | null },
 ): boolean {
-  return (Object.keys(saved) as (keyof SettingsRequest)[]).every(
-    (key) => saved[key] === edited[key],
-  );
+  return (Object.keys(saved) as SettingKey[]).every((key) => saved[key] === edited[key]);
 }

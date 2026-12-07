@@ -16,6 +16,7 @@ const SETTINGS: Settings = {
   orderMarginDays: 10,
   coverageDays: 14,
   unusualConsumptionRatio: 1.8,
+  aiProvider: 'google-genai',
   updatedAt: null,
   updatedByName: null,
 };

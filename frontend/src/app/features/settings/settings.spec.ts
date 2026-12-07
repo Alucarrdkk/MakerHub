@@ -6,11 +6,13 @@ import { LOCALE_ID } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import type { Mock } from 'vitest';
 
+import { AssistantStatus } from '../../shared/models/assistant';
 import { Settings } from '../../shared/models/settings';
 import { ToastService } from '../../shared/services/toast.service';
 import { SettingsPage } from './settings';
 
 const URL = '/api/settings';
+const STATUS_URL = '/api/assistant/status';
 
 registerLocaleData(localeFr);
 
@@ -21,9 +23,23 @@ function settings(overrides: Partial<Settings> = {}): Settings {
     orderMarginDays: 7,
     coverageDays: 14,
     unusualConsumptionRatio: 1.5,
+    aiProvider: 'google-genai',
     updatedAt: null,
     updatedByName: null,
     ...overrides,
+  };
+}
+
+/** Fournisseurs d'IA connus du serveur : Gemini toujours configuré, Claude selon le test. */
+function status(claudeConfigured = true): AssistantStatus {
+  return {
+    configured: true,
+    provider: 'google-genai',
+    model: 'gemini-3.5-flash-lite',
+    providers: [
+      { id: 'anthropic', label: 'Claude', model: 'claude-opus-5-5', configured: claudeConfigured },
+      { id: 'google-genai', label: 'Gemini', model: 'gemini-3.5-flash-lite', configured: true },
+    ],
   };
 }
 
@@ -45,16 +61,27 @@ describe('SettingsPage', () => {
     )!;
   }
 
-  /** Crée la page sans répondre encore au chargement. */
-  function createPage(): void {
+  /** Bouton radio du fournisseur d'IA portant ce libellé (« Claude », « Gemini »). */
+  function providerRadio(label: string): HTMLInputElement {
+    const options = (fixture.nativeElement as HTMLElement).querySelectorAll('mat-radio-button');
+    const option = Array.from(options).find((radio) => radio.textContent?.includes(label));
+    return option!.querySelector<HTMLInputElement>('input[type="radio"]')!;
+  }
+
+  /**
+   * Crée la page et répond à la liste des fournisseurs d'IA (chargée en même temps que les paramètres),
+   * sans répondre encore au chargement des paramètres.
+   */
+  function createPage(aiStatus: AssistantStatus = status()): void {
     fixture = TestBed.createComponent(SettingsPage);
     page = fixture.componentInstance;
     fixture.detectChanges();
+    http.expectOne(STATUS_URL).flush(aiStatus);
   }
 
   /** Crée la page et répond au chargement des paramètres. */
-  function openWith(loaded: Settings): void {
-    createPage();
+  function openWith(loaded: Settings, aiStatus: AssistantStatus = status()): void {
+    createPage(aiStatus);
     http.expectOne(URL).flush(loaded);
     fixture.detectChanges();
   }
@@ -87,6 +114,7 @@ describe('SettingsPage', () => {
       orderMarginDays: 7,
       coverageDays: 14,
       unusualConsumptionRatio: 1.5,
+      aiProvider: 'google-genai',
     });
     expect(text()).toContain("Valeurs d'origine, jamais modifiées");
   });
@@ -196,6 +224,7 @@ describe('SettingsPage', () => {
       orderMarginDays: 7,
       coverageDays: 14,
       unusualConsumptionRatio: 1.75,
+      aiProvider: 'google-genai',
     });
     expect(saveButton().disabled).toBe(true);
     expect(saveButton().textContent).toContain('Enregistrement…');
@@ -245,5 +274,80 @@ describe('SettingsPage', () => {
 
     expect(page.form.controls.approvalThreshold.value).toBe(500);
     expect(saveButton().disabled).toBe(true);
+  });
+
+  describe('fournisseur d’IA', () => {
+    it('propose les fournisseurs du serveur et coche celui en vigueur', () => {
+      openWith(settings());
+
+      expect(providerRadio('Gemini').checked).toBe(true);
+      expect(providerRadio('Claude').checked).toBe(false);
+      expect(text()).toContain('claude-opus-5-5');
+      expect(text()).toContain(
+        'Les réponses et les rapports seront rédigés par Gemini (gemini-3.5-flash-lite).',
+      );
+    });
+
+    it('désactive un fournisseur sans clé API, avec la raison', () => {
+      openWith(settings(), status(false));
+
+      expect(providerRadio('Claude').disabled).toBe(true);
+      expect(providerRadio('Gemini').disabled).toBe(false);
+      expect(text()).toContain('claude-opus-5-5 · clé API non configurée sur le serveur');
+    });
+
+    it('l’exemple suit le choix et le fournisseur choisi est envoyé dans le PUT', () => {
+      openWith(settings());
+      providerRadio('Claude').click();
+      fixture.detectChanges();
+
+      expect(text()).toContain(
+        'Les réponses et les rapports seront rédigés par Claude (claude-opus-5-5).',
+      );
+      expect(saveButton().disabled).toBe(false);
+      saveButton().click();
+
+      const request = http.expectOne(URL);
+      expect(request.request.method).toBe('PUT');
+      expect(request.request.body.aiProvider).toBe('anthropic');
+      request.flush(settings({ aiProvider: 'anthropic' }));
+    });
+
+    it('demande de choisir un fournisseur si aucun n’est choisi', () => {
+      openWith(settings());
+      page.form.controls.aiProvider.setValue(null);
+      fixture.detectChanges();
+
+      expect(text()).toContain(
+        "Choisissez le fournisseur d'IA qui rédigera les réponses et les rapports.",
+      );
+      expect(saveButton().disabled).toBe(true);
+    });
+
+    it('garde la page utilisable si la liste des fournisseurs ne peut pas être lue', () => {
+      fixture = TestBed.createComponent(SettingsPage);
+      page = fixture.componentInstance;
+      fixture.detectChanges();
+      http
+        .expectOne(STATUS_URL)
+        .flush(
+          { status: 500, message: 'Erreur interne.', fieldErrors: null },
+          { status: 500, statusText: 'Server Error' },
+        );
+      http.expectOne(URL).flush(settings());
+      fixture.detectChanges();
+
+      expect(text()).toContain("La liste des fournisseurs d'IA n'a pas pu être chargée");
+      expect(page.form.controls.aiProvider.disabled).toBe(true);
+      expect((fixture.nativeElement as HTMLElement).querySelector('mat-radio-group')).toBeNull();
+
+      // Les autres réglages s'enregistrent ; le fournisseur en vigueur est renvoyé inchangé.
+      page.form.controls.coverageDays.setValue(21);
+      fixture.detectChanges();
+      saveButton().click();
+      const request = http.expectOne(URL);
+      expect(request.request.body).toMatchObject({ coverageDays: 21, aiProvider: 'google-genai' });
+      request.flush(settings({ coverageDays: 21 }));
+    });
   });
 });

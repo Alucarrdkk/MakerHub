@@ -84,9 +84,9 @@ class AssistantChatIntegrationTest extends AiIntegrationTest {
         assertThat(model.callCount()).isZero();
     }
 
-    /** Deux clés : les deux fournisseurs sont proposés, Claude (AI_PROVIDER) par défaut. */
+    /** Deux clés, aucun choix du responsable : les deux fournisseurs sont proposés, Claude (AI_PROVIDER) répond. */
     @Test
-    void status_withBothKeys_listsBothProvidersAndTheDefault() throws Exception {
+    void status_withBothKeys_listsBothProvidersAndTheEffectiveOne() throws Exception {
         mockMvc.perform(get("/api/assistant/status").header(HttpHeaders.AUTHORIZATION, bearer))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.configured").value(true))
@@ -103,14 +103,22 @@ class AssistantChatIntegrationTest extends AiIntegrationTest {
                 .andExpect(jsonPath("$.providers[1].configured").value(true));
     }
 
-    // ---------- Choix du fournisseur ----------
+    // ---------- Fournisseur choisi par le responsable ----------
 
-    /** Question pour Gemini : seul Gemini est appelé, avec les outils, et la réponse le dit. */
+    /**
+     * Le responsable choisit Gemini dans les paramètres : l'état de l'assistant l'affiche, et la question
+     * suivante du magasinier est traitée par Gemini seul, avec les outils, sans redémarrer.
+     */
     @Test
-    void chat_withGemini_callsGeminiOnlyAndReturnsItsProviderAndModel() throws Exception {
+    void chat_afterTheResponsibleChoosesGemini_isAnsweredByGeminiOnly() throws Exception {
         gemini.thenReply("Réponse de Gemini");
 
-        chatWith("google-genai")
+        chooseAiProvider("google-genai");
+
+        mockMvc.perform(get("/api/assistant/status").header(HttpHeaders.AUTHORIZATION, bearer))
+                .andExpect(jsonPath("$.provider").value("google-genai"))
+                .andExpect(jsonPath("$.model").value("gemini-3.5-flash"));
+        chat(bearer, "Bonjour", List.of())
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.reply").value("Réponse de Gemini"))
                 .andExpect(jsonPath("$.provider").value("google-genai"))
@@ -121,41 +129,37 @@ class AssistantChatIntegrationTest extends AiIntegrationTest {
         assertThat(((ToolCallingChatOptions) gemini.lastPrompt().getOptions()).getToolCallbacks()).hasSize(9);
     }
 
-    /** Questions successives : chacune va au fournisseur choisi, sans redémarrer. */
+    /** Retour à Claude : la question suivante va de nouveau à Claude. */
     @Test
-    void chat_switchesProviderFromOneQuestionToTheNext() throws Exception {
+    void chat_followsEachChangeOfTheSetting() throws Exception {
         model.thenReply("Réponse de Claude");
         gemini.thenReply("Réponse de Gemini");
 
-        chatWith("anthropic").andExpect(status().isOk())
+        chooseAiProvider("google-genai");
+        chat(bearer, "Question 1", List.of()).andExpect(status().isOk())
+                .andExpect(jsonPath("$.provider").value("google-genai"));
+        chooseAiProvider("anthropic");
+        chat(bearer, "Question 2", List.of()).andExpect(status().isOk())
                 .andExpect(jsonPath("$.provider").value("anthropic"))
                 .andExpect(jsonPath("$.model").value("claude-opus-5-5"));
-        chatWith("google-genai").andExpect(status().isOk())
-                .andExpect(jsonPath("$.provider").value("google-genai"));
 
         assertThat(model.callCount()).isEqualTo(1);
         assertThat(gemini.callCount()).isEqualTo(1);
     }
 
+    /**
+     * Le magasinier ne choisit plus le fournisseur : un ancien client qui envoie encore « provider » n'est pas
+     * refusé (propriété ignorée), et c'est le fournisseur effectif qui répond, quelle que soit la valeur envoyée.
+     */
     @Test
-    void chat_withoutProvider_usesTheDefaultProvider() throws Exception {
-        model.thenReply("Réponse de Claude");
+    void chat_withAProviderField_ignoresItAndUsesTheEffectiveProvider() throws Exception {
+        model.thenReply("Réponse de Claude").thenReply("Réponse de Claude");
 
-        chatWith(null).andExpect(status().isOk())
-                .andExpect(jsonPath("$.provider").value("anthropic"))
-                .andExpect(jsonPath("$.model").value("claude-opus-5-5"));
+        chatWithProviderField("google-genai").andExpect(status().isOk())
+                .andExpect(jsonPath("$.provider").value("anthropic"));
+        chatWithProviderField("openai").andExpect(status().isOk())
+                .andExpect(jsonPath("$.provider").value("anthropic"));
 
-        assertThat(gemini.callCount()).isZero();
-    }
-
-    @Test
-    void chat_withUnknownProvider_returns400WithoutCallingAnyModel() throws Exception {
-        chatWith("openai").andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.message")
-                        .value("Fournisseur d'IA inconnu : « openai » (valeurs possibles : anthropic, google-genai)"));
-        chatWith("Gemini").andExpect(status().isBadRequest());
-
-        assertThat(model.callCount()).isZero();
         assertThat(gemini.callCount()).isZero();
     }
 
@@ -404,8 +408,9 @@ class AssistantChatIntegrationTest extends AiIntegrationTest {
     @Test
     void chat_withGemini_toolLimitsApplyToo() throws Exception {
         gemini.thenCallTools(repeat("getStockOverview", "{}", 5));
+        chooseAiProvider("google-genai");
 
-        chatWith("google-genai")
+        chat(bearer, "Question", List.of())
                 .andExpect(status().isUnprocessableContent())
                 .andExpect(jsonPath("$.message").value(AiFailure.TOO_MANY_STEPS.getMessage()));
         assertThat(model.callCount()).isZero();
@@ -495,7 +500,8 @@ class AssistantChatIntegrationTest extends AiIntegrationTest {
                 .content(jsonMapper.writeValueAsString(request)));
     }
 
-    private ResultActions chatWith(String provider) throws Exception {
+    /** Requête d'un ancien client, qui choisissait encore le fournisseur à chaque question. */
+    private ResultActions chatWithProviderField(String provider) throws Exception {
         Map<String, Object> request = new HashMap<>();
         request.put("message", "Bonjour");
         request.put("provider", provider);

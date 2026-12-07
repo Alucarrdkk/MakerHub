@@ -6,12 +6,16 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
+import { MatRadioModule } from '@angular/material/radio';
 import { map } from 'rxjs';
 
 import { PageHeader } from '../../shared/components/page-header/page-header';
 import { ErrorState, LoadingState } from '../../shared/components/states/states';
 import { getErrorMessage } from '../../shared/models/api-error';
+import { AiProvider, AssistantProviderInfo } from '../../shared/models/assistant';
 import {
+  aiProviderExample,
+  NumericSettingKey,
   sameSettings,
   SettingKey,
   settingErrorMessage,
@@ -23,14 +27,19 @@ import {
 } from '../../shared/models/settings';
 import { ToastService } from '../../shared/services/toast.service';
 import { integer, maxDecimals } from '../../shared/validators/number-validators';
+import { AssistantService } from '../assistant/assistant.service';
 import { SettingsService } from './settings.service';
 
 const L = SETTINGS_LIMITS;
 
 /**
- * Page « Paramètres » (réservée au RESPONSABLE) : réglage des quatre paramètres de gestion
- * (seuil d'approbation, marge « À commander », jours de couverture, seuil de hausse inhabituelle).
+ * Page « Paramètres » (réservée au RESPONSABLE) : réglage des paramètres de gestion (seuil d'approbation,
+ * marge « À commander », jours de couverture, seuil de hausse inhabituelle) et du fournisseur d'IA.
  * Le serveur les applique immédiatement ; la page ne fait qu'afficher, valider et envoyer les valeurs.
+ *
+ * La liste des fournisseurs d'IA (avec ou sans clé) vient de /api/assistant/status, chargé en même
+ * temps que les paramètres. S'il échoue, seul le choix du fournisseur est indisponible : le champ est
+ * désactivé (le fournisseur en vigueur est renvoyé tel quel) et les autres réglages restent modifiables.
  */
 @Component({
   selector: 'app-settings',
@@ -41,6 +50,7 @@ const L = SETTINGS_LIMITS;
     MatFormFieldModule,
     MatIconModule,
     MatInputModule,
+    MatRadioModule,
     ErrorState,
     LoadingState,
     PageHeader,
@@ -51,6 +61,7 @@ const L = SETTINGS_LIMITS;
 })
 export class SettingsPage {
   private readonly settingsService = inject(SettingsService);
+  private readonly assistantService = inject(AssistantService);
   private readonly toast = inject(ToastService);
 
   readonly limits = L;
@@ -63,6 +74,11 @@ export class SettingsPage {
   readonly saving = signal(false);
   /** Message d'erreur du serveur après un enregistrement refusé, affiché en tête du formulaire. */
   readonly saveError = signal<string | null>(null);
+
+  /** Fournisseurs d'IA proposés ; null tant qu'ils ne sont pas chargés (ou si leur lecture a échoué). */
+  readonly aiProviders = signal<AssistantProviderInfo[] | null>(null);
+  /** Message affiché dans la carte « Assistant IA » si la liste des fournisseurs n'a pas pu être lue. */
+  readonly aiProvidersError = signal<string | null>(null);
 
   private readonly formBuilder = inject(NonNullableFormBuilder);
   // Validateurs identiques aux bornes du backend. Validators.required affiche aussi l'astérisque.
@@ -91,6 +107,7 @@ export class SettingsPage {
       Validators.max(L.UNUSUAL_RATIO_MAX),
       maxDecimals(L.UNUSUAL_RATIO_DECIMALS),
     ]),
+    aiProvider: this.formBuilder.control<AiProvider | null>(null, Validators.required),
   });
 
   /*
@@ -119,7 +136,7 @@ export class SettingsPage {
    */
   readonly examples = computed(() => {
     const value = this.formValue();
-    const exampleFor = (key: SettingKey): string | null => {
+    const exampleFor = (key: NumericSettingKey): string | null => {
       const current = value[key];
       return current !== null && this.form.controls[key].valid
         ? settingExample(key, current)
@@ -130,11 +147,13 @@ export class SettingsPage {
       orderMarginDays: exampleFor('orderMarginDays'),
       coverageDays: exampleFor('coverageDays'),
       unusualConsumptionRatio: exampleFor('unusualConsumptionRatio'),
+      aiProvider: this.aiProviderExampleFor(value.aiProvider),
     };
   });
 
   constructor() {
     this.loadSettings();
+    this.loadAiProviders();
   }
 
   /** Message d'erreur d'un champ, en phrase complète (null si le champ est valide). */
@@ -153,6 +172,29 @@ export class SettingsPage {
       error: (error: unknown) => {
         this.loading.set(false);
         this.loadError.set(getErrorMessage(error));
+      },
+    });
+  }
+
+  /**
+   * Charge la liste des fournisseurs d'IA. Le champ est désactivé tant qu'elle manque : sans elle, on ne
+   * saurait pas quels fournisseurs ont une clé. Désactivé, il est ignoré par la validation du formulaire
+   * mais garde sa valeur (getRawValue), qui est donc renvoyée inchangée à l'enregistrement.
+   */
+  loadAiProviders(): void {
+    const field = this.form.controls.aiProvider;
+    field.disable();
+    this.aiProvidersError.set(null);
+    this.assistantService.getStatus().subscribe({
+      next: (status) => {
+        this.aiProviders.set(status.providers);
+        field.enable();
+      },
+      error: (error: unknown) => {
+        this.aiProvidersError.set(
+          `La liste des fournisseurs d'IA n'a pas pu être chargée (${getErrorMessage(error)}). ` +
+            'Le fournisseur actuel reste en vigueur ; les autres paramètres peuvent être enregistrés.',
+        );
       },
     });
   }
@@ -195,15 +237,28 @@ export class SettingsPage {
     this.form.reset(toSettingsRequest(settings));
   }
 
+  /** Exemple du fournisseur choisi, ou null si aucun n'est choisi ou si la liste n'est pas connue. */
+  private aiProviderExampleFor(id: AiProvider | null): string | null {
+    const provider = this.aiProviders()?.find((candidate) => candidate.id === id);
+    return provider ? aiProviderExample(provider) : null;
+  }
+
   private buildRequest(): SettingsRequest {
-    const { approvalThreshold, orderMarginDays, coverageDays, unusualConsumptionRatio } =
-      this.form.getRawValue();
-    // Les « ! » sont sûrs : save() n'envoie qu'un formulaire valide, donc sans champ vide.
+    const {
+      approvalThreshold,
+      orderMarginDays,
+      coverageDays,
+      unusualConsumptionRatio,
+      aiProvider,
+    } = this.form.getRawValue();
+    // Les « ! » sont sûrs : save() n'envoie qu'un formulaire valide, donc sans champ vide. Le fournisseur,
+    // seul champ qui peut être désactivé (liste indisponible), garde alors la valeur chargée du serveur.
     return {
       approvalThreshold: approvalThreshold!,
       orderMarginDays: orderMarginDays!,
       coverageDays: coverageDays!,
       unusualConsumptionRatio: unusualConsumptionRatio!,
+      aiProvider: aiProvider!,
     };
   }
 }

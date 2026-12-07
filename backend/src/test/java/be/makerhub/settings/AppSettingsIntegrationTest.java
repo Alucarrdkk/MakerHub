@@ -37,11 +37,15 @@ import be.makerhub.order.ProposalPreview;
  * Paramètres de gestion par l'API, sur une vraie base : droits (lecture pour tous, modification par le responsable),
  * validation des bornes, auteur de la modification, et surtout application IMMÉDIATE des nouvelles valeurs
  * (prévisions, propositions, approbation des bons). Valeurs d'origine (migration V9) : 500,00 € / 7 j / 14 j / 1,50.
+ * Fournisseur d'IA : contexte de test sans aucune clé, le fournisseur effectif est donc AI_PROVIDER (anthropic) ;
+ * son changement effectif est testé avec de fausses clés dans AiProviderSettingIntegrationTest.
  * Chaque test est annulé à la fin (rollback) : les paramètres d'origine sont rétablis pour les autres tests.
  */
 class AppSettingsIntegrationTest extends IntegrationTest {
 
     private static final String ROUTE_FORBIDDEN = "Accès refusé : droits insuffisants";
+    private static final String CHOOSE_AI_PROVIDER =
+            "Choisissez le fournisseur d'IA qui rédigera les réponses et les rapports.";
 
     @Autowired
     private OrderProposalService orderProposalService;
@@ -81,6 +85,7 @@ class AppSettingsIntegrationTest extends IntegrationTest {
                     .andExpect(jsonPath("$.orderMarginDays").value(7))
                     .andExpect(jsonPath("$.coverageDays").value(14))
                     .andExpect(jsonPath("$.unusualConsumptionRatio").value(1.5))
+                    .andExpect(jsonPath("$.aiProvider").value("anthropic"))
                     .andExpect(jsonPath("$.updatedAt").value(nullValue()))
                     .andExpect(jsonPath("$.updatedByName").value(nullValue()));
         }
@@ -173,12 +178,68 @@ class AppSettingsIntegrationTest extends IntegrationTest {
     void update_withMissingFields_returns400() throws Exception {
         update(responsible, "{}")
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.fieldErrors", aMapWithSize(4)))
+                .andExpect(jsonPath("$.fieldErrors", aMapWithSize(5)))
                 .andExpect(jsonPath("$.fieldErrors.approvalThreshold").value("Le seuil d'approbation est obligatoire"))
                 .andExpect(jsonPath("$.fieldErrors.orderMarginDays").value("La marge de commande est obligatoire"))
                 .andExpect(jsonPath("$.fieldErrors.coverageDays").value("La couverture est obligatoire"))
                 .andExpect(jsonPath("$.fieldErrors.unusualConsumptionRatio")
-                        .value("Le coefficient de consommation inhabituelle est obligatoire"));
+                        .value("Le coefficient de consommation inhabituelle est obligatoire"))
+                .andExpect(jsonPath("$.fieldErrors.aiProvider").value(CHOOSE_AI_PROVIDER));
+    }
+
+    // ---------- Fournisseur d'IA ----------
+
+    @Test
+    void update_withBlankAiProvider_returns400() throws Exception {
+        for (String blank : List.of("", "   ")) {
+            update(responsible, settingsJson("500", 7, 14, "1.50", blank))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.fieldErrors", aMapWithSize(1)))
+                    .andExpect(jsonPath("$.fieldErrors.aiProvider").value(CHOOSE_AI_PROVIDER));
+        }
+    }
+
+    /** Vérifié par le service, mais même format que Bean Validation : message sous le champ. */
+    @Test
+    void update_withUnknownAiProvider_returns400() throws Exception {
+        for (String unknown : List.of("openai", "Gemini", "ANTHROPIC")) {
+            update(responsible, settingsJson("500", 7, 14, "1.50", unknown))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.message").value("Données invalides"))
+                    .andExpect(jsonPath("$.fieldErrors", aMapWithSize(1)))
+                    .andExpect(jsonPath("$.fieldErrors.aiProvider").value("Fournisseur d'IA inconnu : valeurs "
+                            + "possibles anthropic (Claude) ou google-genai (Gemini)."));
+        }
+    }
+
+    /** Aucune clé dans les tests : Gemini ne peut pas être choisi, et rien n'est enregistré. */
+    @Test
+    void update_withProviderWithoutKey_returns400AndChangesNothing() throws Exception {
+        update(responsible, settingsJson("750", 7, 14, "1.50", "google-genai"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.fieldErrors.aiProvider").value("Gemini ne peut pas être choisi : sa clé API "
+                        + "(GEMINI_API_KEY) n'est pas configurée sur le serveur."));
+
+        mockMvc.perform(get("/api/settings").header(HttpHeaders.AUTHORIZATION, responsible))
+                .andExpect(jsonPath("$.approvalThreshold").value(500.0))
+                .andExpect(jsonPath("$.aiProvider").value("anthropic"))
+                .andExpect(jsonPath("$.updatedByName").value(nullValue()));
+    }
+
+    /**
+     * Le fournisseur affiché (anthropic) n'a pas de clé, mais il reste accepté : sinon, sans clé, le formulaire ne
+     * pourrait plus être enregistré. Il n'est pas enregistré comme un choix (colonne toujours NULL).
+     */
+    @Test
+    void update_withTheCurrentProviderWithoutKey_isAcceptedWithoutStoringIt() throws Exception {
+        update(responsible, settingsJson("750", 7, 14, "1.50", "anthropic"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.approvalThreshold").value(750.0))
+                .andExpect(jsonPath("$.aiProvider").value("anthropic"));
+
+        entityManager.flush();
+        assertThat(jdbcTemplate.queryForObject("SELECT ai_provider FROM app_settings WHERE id = 1", String.class))
+                .isNull();
     }
 
     // ---------- Application immédiate ----------
@@ -276,10 +337,17 @@ class AppSettingsIntegrationTest extends IntegrationTest {
                 .content(json));
     }
 
+    /** Formulaire complet avec le fournisseur d'IA actuellement affiché (anthropic, toujours accepté). */
     private static String settingsJson(String threshold, int marginDays, int coverageDays, String ratio) {
+        return settingsJson(threshold, marginDays, coverageDays, ratio, "anthropic");
+    }
+
+    private static String settingsJson(String threshold, int marginDays, int coverageDays, String ratio,
+                                       String aiProvider) {
         return """
-                {"approvalThreshold": %s, "orderMarginDays": %d, "coverageDays": %d, "unusualConsumptionRatio": %s}
-                """.formatted(threshold, marginDays, coverageDays, ratio);
+                {"approvalThreshold": %s, "orderMarginDays": %d, "coverageDays": %d, "unusualConsumptionRatio": %s,
+                 "aiProvider": "%s"}
+                """.formatted(threshold, marginDays, coverageDays, ratio, aiProvider);
     }
 
     /**

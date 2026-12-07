@@ -84,3 +84,36 @@
   gap: var(--app-space-2);
   margin-left: auto;
 }
+
+/* Réglage sans champ Material (choix du fournisseur d'IA) : libellé au-dessus des options. */
+.setting-field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--app-space-2);
+
+  p {
+    margin: 0;
+  }
+}
+
+.setting-label {
+  font-weight: var(--app-weight-medium);
+  color: var(--app-text);
+}
+
+/* Une option par ligne : le nom du fournisseur, puis son modèle (et l'absence de clé) en petit. */
+.provider-options {
+  display: flex;
+  flex-direction: column;
+  gap: var(--app-space-1);
+}
+
+.provider-option {
+  display: flex;
+  flex-direction: column;
+}
+
+.setting-error {
+  font-size: var(--app-text-sm);
+  color: var(--app-error);
+}

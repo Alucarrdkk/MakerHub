@@ -1,4 +1,5 @@
 import {
+  aiProviderExample,
   sameSettings,
   settingErrorMessage,
   settingExample,
@@ -11,18 +12,20 @@ const SAVED: Settings = {
   orderMarginDays: 7,
   coverageDays: 14,
   unusualConsumptionRatio: 1.5,
+  aiProvider: 'google-genai',
   updatedAt: null,
   updatedByName: null,
 };
 
 /** Extraction des valeurs réglables et détection d'une modification réelle. */
 describe('Modèle des paramètres', () => {
-  it('ne garde que les quatre valeurs réglables', () => {
+  it('ne garde que les valeurs réglables, fournisseur d’IA compris', () => {
     expect(toSettingsRequest(SAVED)).toEqual({
       approvalThreshold: 500,
       orderMarginDays: 7,
       coverageDays: 14,
       unusualConsumptionRatio: 1.5,
+      aiProvider: 'google-genai',
     });
   });
 
@@ -31,6 +34,8 @@ describe('Modèle des paramètres', () => {
     expect(sameSettings(saved, { ...saved })).toBe(true);
     expect(sameSettings(saved, { ...saved, coverageDays: 15 })).toBe(false);
     expect(sameSettings(saved, { ...saved, approvalThreshold: null })).toBe(false);
+    expect(sameSettings(saved, { ...saved, aiProvider: 'anthropic' })).toBe(false);
+    expect(sameSettings(saved, { ...saved, aiProvider: null })).toBe(false);
   });
 });
 
@@ -69,6 +74,12 @@ describe('Messages d’erreur des paramètres', () => {
       'La marge se compte en jours entiers, sans virgule.',
     );
   });
+
+  it('demande de choisir un fournisseur d’IA si aucun n’est choisi', () => {
+    expect(settingErrorMessage('aiProvider', { required: true })).toBe(
+      "Choisissez le fournisseur d'IA qui rédigera les réponses et les rapports.",
+    );
+  });
 });
 
 /** Exemples chiffrés : ils suivent la valeur saisie. */
@@ -84,5 +95,16 @@ describe('Exemples des paramètres', () => {
     expect(settingExample('unusualConsumptionRatio', 1.5)).toContain('dépasse 6 par jour');
     expect(settingExample('unusualConsumptionRatio', 1.25)).toContain('dépasse 5 par jour');
     expect(settingExample('unusualConsumptionRatio', 1.8)).toContain('dépasse 7,2 par jour');
+  });
+
+  it('nomme le fournisseur d’IA choisi et son modèle', () => {
+    expect(
+      aiProviderExample({
+        id: 'google-genai',
+        label: 'Gemini',
+        model: 'gemini-3.5-flash-lite',
+        configured: true,
+      }),
+    ).toBe('Les réponses et les rapports seront rédigés par Gemini (gemini-3.5-flash-lite).');
   });
 });

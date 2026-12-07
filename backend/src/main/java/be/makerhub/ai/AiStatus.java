@@ -10,8 +10,11 @@ import org.springframework.stereotype.Component;
 
 /**
  * Configuration de l'IA telle qu'elle est lue au démarrage : pour CHAQUE fournisseur (Claude, Gemini), son modèle
- * et la présence de sa clé API ; puis le fournisseur par défaut, utilisé quand l'utilisateur n'en choisit pas
- * (et toujours pour le rapport hebdomadaire).
+ * et la présence de sa clé API ; puis le fournisseur par défaut, utilisé tant que le responsable n'en a pas choisi
+ * un (paramètres de gestion) ou si celui qu'il a choisi n'a plus de clé (voir AppSettingsService.effectiveAiProvider).
+ *
+ * Ne dépend d'aucun autre bean : AppSettingsService peut s'appuyer dessus pour valider le choix du responsable
+ * sans créer de dépendance circulaire.
  *
  * Fournisseur par défaut : AI_PROVIDER s'il a une clé ; sinon le premier fournisseur qui en a une (Claude puis
  * Gemini) ; sinon AI_PROVIDER tel quel, et l'IA est « non configurée ».
@@ -69,21 +72,25 @@ public class AiStatus {
     }
 
     /**
-     * Fournisseur utilisé quand aucun n'est choisi. Si au moins un fournisseur est configuré, il est
-     * configuré lui aussi ; vide seulement si AI_PROVIDER est inconnu et qu'aucun fournisseur n'a de clé.
+     * Fournisseur utilisé quand le responsable n'en a pas choisi de configuré. Si au moins un fournisseur est
+     * configuré, il est configuré lui aussi ; vide seulement si AI_PROVIDER est inconnu et qu'aucun fournisseur
+     * n'a de clé.
      */
     public Optional<AiProvider> defaultProvider() {
         return defaultProvider;
     }
 
-    /** Identifiant du fournisseur par défaut à afficher ; la valeur brute de AI_PROVIDER s'il est inconnu. */
-    public String defaultProviderId() {
-        return defaultProvider.map(AiProvider::id).orElse(requestedDefault);
+    /**
+     * Identifiant à afficher pour un fournisseur (effectif ou par défaut) ; sans fournisseur connu, la valeur brute
+     * de AI_PROVIDER : l'interface montre ainsi ce qui est réellement configuré plutôt qu'une valeur vide.
+     */
+    public String idToDisplay(Optional<AiProvider> provider) {
+        return provider.map(AiProvider::id).orElse(requestedDefault);
     }
 
-    /** Modèle du fournisseur par défaut ; vide si ce fournisseur est inconnu. */
-    public String defaultModel() {
-        return defaultProvider.map(provider -> statusOf(provider).model()).orElse("");
+    /** Modèle à afficher pour un fournisseur (effectif ou par défaut) ; vide sans fournisseur connu. */
+    public String modelToDisplay(Optional<AiProvider> provider) {
+        return provider.map(known -> statusOf(known).model()).orElse("");
     }
 
     /** AI_PROVIDER s'il a une clé ; sinon le premier fournisseur qui en a une ; sinon AI_PROVIDER tel quel. */
@@ -114,7 +121,7 @@ public class AiStatus {
         }
         if (isConfigured()) {
             log.info("Assistant IA configuré : fournisseur par défaut {}, modèle {}",
-                    defaultProviderId(), defaultModel());
+                    idToDisplay(defaultProvider), modelToDisplay(defaultProvider));
         } else {
             log.info("Assistant IA non configuré : aucune clé API renseignée");
         }

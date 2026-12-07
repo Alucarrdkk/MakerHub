@@ -30,12 +30,15 @@ import org.springframework.ai.model.tool.ToolCallLimitExceededException;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
+import be.makerhub.settings.AppSettingsService;
+
 /**
  * SEUL point d'accès au modèle d'IA, partagé par l'assistant et le rapport hebdomadaire.
  *
  * Il n'utilise que l'API commune de Spring AI (ChatClient) : le même code sert pour Claude et pour Gemini.
- * Le fournisseur est celui choisi par l'utilisateur (AiPrompt.provider), sinon celui par défaut (AiStatus). Il :
- * - refuse l'appel si le fournisseur retenu n'a pas de clé API (aucun appel réseau) ;
+ * Le fournisseur est TOUJOURS le fournisseur effectif, choisi par le responsable dans les paramètres de gestion
+ * (AppSettingsService.effectiveAiProvider), relu à chaque appel : un changement s'applique dès l'appel suivant. Il :
+ * - refuse l'appel si aucun fournisseur n'a de clé API (aucun appel réseau) ;
  * - applique une échéance globale (app.ai.request-timeout), boucle d'outils comprise ;
  * - interprète la fin de la réponse (refus, limite d'outils, réponse coupée) ;
  * - traduit toute erreur en AiException, avec un message français prêt à afficher ;
@@ -75,6 +78,8 @@ public class AiClient {
 
     private final AiChatClients chatClients;
     private final AiStatus aiStatus;
+    // Source du fournisseur effectif. Pas de cycle : AppSettingsService ne dépend que d'AiStatus côté IA
+    private final AppSettingsService appSettingsService;
     private final Duration requestTimeout;
 
     /**
@@ -88,10 +93,11 @@ public class AiClient {
      * @param chatClients    un ChatClient par fournisseur (construits par AiConfig)
      * @param requestTimeout échéance globale d'un appel ; 0 = pas d'échéance, appel dans le thread courant (tests)
      */
-    public AiClient(AiChatClients chatClients, AiStatus aiStatus,
+    public AiClient(AiChatClients chatClients, AiStatus aiStatus, AppSettingsService appSettingsService,
                     @Value("${app.ai.request-timeout}") Duration requestTimeout) {
         this.chatClients = chatClients;
         this.aiStatus = aiStatus;
+        this.appSettingsService = appSettingsService;
         this.requestTimeout = requestTimeout;
     }
 
@@ -101,7 +107,7 @@ public class AiClient {
      * @throws AiException NOT_CONFIGURED, REFUSED, TOO_MANY_STEPS, TOO_COMPLEX, PROVIDER_ERROR ou TIMEOUT
      */
     public AiAnswer generate(AiPrompt prompt) {
-        AiProviderStatus target = chooseProvider(prompt);
+        AiProviderStatus target = effectiveProvider();
         ChatClient chatClient = chatClients.forProvider(target.provider())
                 .orElseThrow(() -> new AiException(AiFailure.NOT_CONFIGURED));
         long start = System.nanoTime();
@@ -118,20 +124,16 @@ public class AiClient {
     }
 
     /**
-     * Fournisseur qui répondra : celui choisi, sinon celui par défaut. Aucune clé nulle part : message général ;
-     * fournisseur choisi sans clé alors qu'un autre en a une : message qui le nomme (les deux en 503).
+     * Fournisseur qui répondra : le fournisseur effectif. Vérifié AVANT de lire les paramètres : sans aucune clé,
+     * la réponse « non configuré » (503) ne demande même pas d'accès à la base.
      */
-    private AiProviderStatus chooseProvider(AiPrompt prompt) {
+    private AiProviderStatus effectiveProvider() {
         if (!aiStatus.isConfigured()) {
             throw new AiException(AiFailure.NOT_CONFIGURED);
         }
-        // Au moins un fournisseur est configuré : le fournisseur par défaut l'est donc aussi (voir AiStatus)
-        AiProvider provider = prompt.provider() != null ? prompt.provider() : aiStatus.defaultProvider().orElseThrow();
-        AiProviderStatus status = aiStatus.statusOf(provider);
-        if (!status.configured()) {
-            throw AiException.providerNotConfigured(provider);
-        }
-        return status;
+        // Au moins un fournisseur est configuré : le fournisseur effectif l'est donc aussi (repli sur un
+        // fournisseur qui a une clé, voir AppSettingsService.effectiveAiProvider)
+        return aiStatus.statusOf(appSettingsService.effectiveAiProvider().orElseThrow());
     }
 
     /** Appel Spring AI : consignes, historique, puis le dernier message ; la boucle d'outils est gérée par ChatClient. */

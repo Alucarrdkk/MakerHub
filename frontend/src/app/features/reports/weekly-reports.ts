@@ -25,7 +25,11 @@ import {
 import { PageHeader } from '../../shared/components/page-header/page-header';
 import { EmptyState, ErrorState, LoadingState } from '../../shared/components/states/states';
 import { getErrorMessage } from '../../shared/models/api-error';
-import { aiErrorMessage, AssistantStatus } from '../../shared/models/assistant';
+import {
+  aiErrorMessage,
+  AssistantStatus,
+  currentProviderName,
+} from '../../shared/models/assistant';
 import { emptyPage } from '../../shared/models/page';
 import {
   generatedByLabel,
@@ -90,6 +94,11 @@ export class WeeklyReports {
   /** Null tant que le statut n'est pas connu, ou s'il n'a pas pu être lu : le bouton reste alors actif. */
   private readonly status = signal<AssistantStatus | null>(null);
   readonly notConfigured = computed(() => this.status()?.configured === false);
+  /** Fournisseur d'IA en vigueur (choisi par le responsable), rappelé sous le bouton « Générer ». */
+  readonly providerName = computed(() => {
+    const status = this.status();
+    return status?.configured ? currentProviderName(status) : null;
+  });
   /** Vérification, avant de générer, qu'un rapport existe déjà pour la semaine (courte requête). */
   readonly checking = signal(false);
   readonly generating = signal(false);

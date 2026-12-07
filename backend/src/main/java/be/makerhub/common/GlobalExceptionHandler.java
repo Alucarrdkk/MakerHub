@@ -37,6 +37,9 @@ public class GlobalExceptionHandler {
 
     private static final Logger log = LoggerFactory.getLogger(GlobalExceptionHandler.class);
 
+    /** Message commun des erreurs par champ, qu'elles viennent de @Valid ou d'un service. */
+    private static final String INVALID_DATA = "Données invalides";
+
     /** Échec de @Valid sur un corps de requête : on renvoie le message de chaque champ en erreur. */
     @ExceptionHandler(MethodArgumentNotValidException.class)
     public ResponseEntity<ApiError> handleValidation(MethodArgumentNotValidException exception) {
@@ -45,7 +48,15 @@ public class GlobalExceptionHandler {
             // putIfAbsent : si un champ viole plusieurs règles, on garde un seul message
             fieldErrors.putIfAbsent(error.getField(), error.getDefaultMessage());
         }
-        ApiError body = new ApiError(HttpStatus.BAD_REQUEST.value(), "Données invalides", fieldErrors);
+        ApiError body = new ApiError(HttpStatus.BAD_REQUEST.value(), INVALID_DATA, fieldErrors);
+        return ResponseEntity.badRequest().body(body);
+    }
+
+    /** Champ refusé par un service : même réponse qu'un échec de @Valid, pour que le front n'ait qu'un cas. */
+    @ExceptionHandler(InvalidFieldException.class)
+    public ResponseEntity<ApiError> handleInvalidField(InvalidFieldException exception) {
+        ApiError body = new ApiError(HttpStatus.BAD_REQUEST.value(), INVALID_DATA,
+                Map.of(exception.getField(), exception.getMessage()));
         return ResponseEntity.badRequest().body(body);
     }
 

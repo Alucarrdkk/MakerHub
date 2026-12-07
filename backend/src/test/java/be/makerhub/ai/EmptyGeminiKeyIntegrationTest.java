@@ -2,7 +2,7 @@ package be.makerhub.ai;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -43,14 +43,19 @@ class EmptyGeminiKeyIntegrationTest extends IntegrationTest {
                 .andExpect(jsonPath("$.providers[1].configured").value(false));
     }
 
+    /** Gemini sans clé ne peut pas être choisi par le responsable : 400 sous le champ, en nommant sa clé. */
     @Test
-    void chat_withGemini_returns503NamingIt() throws Exception {
-        mockMvc.perform(post("/api/assistant/chat").header(HttpHeaders.AUTHORIZATION, bearer())
+    void choosingGemini_returns400NamingItsKey() throws Exception {
+        mockMvc.perform(put("/api/settings")
+                        .header(HttpHeaders.AUTHORIZATION, bearerTokenFor(RESPONSABLE, RESPONSABLE_PASSWORD))
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"message\": \"Bonjour\", \"provider\": \"google-genai\"}"))
-                .andExpect(status().isServiceUnavailable())
-                .andExpect(jsonPath("$.message").value("Gemini n'est pas configuré : clé API absente "
-                        + "(GEMINI_API_KEY dans le fichier .env). Choisissez un autre fournisseur."));
+                        .content("""
+                                {"approvalThreshold": 500, "orderMarginDays": 7, "coverageDays": 14,
+                                 "unusualConsumptionRatio": 1.50, "aiProvider": "google-genai"}
+                                """))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.fieldErrors.aiProvider").value("Gemini ne peut pas être choisi : sa clé API "
+                        + "(GEMINI_API_KEY) n'est pas configurée sur le serveur."));
     }
 
     private String bearer() throws Exception {

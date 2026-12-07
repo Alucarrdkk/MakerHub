@@ -2,19 +2,6 @@
    Couleurs et tailles : uniquement les jetons de src/styles/_tokens.scss. */
 @use 'icons';
 
-/* Sélecteur Claude | Gemini dans l'en-tête, avec le nom du modèle choisi en dessous. */
-.provider-picker {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: var(--app-space-1);
-}
-
-/* Aligné en haut, sur le sélecteur, plutôt qu'étiré sur la hauteur du sélecteur et de son modèle. */
-.new-conversation {
-  align-self: flex-start;
-}
-
 /* --- Conversation vide : suggestions sous le message --- */
 
 .suggestions {
@@ -143,6 +130,7 @@
   position: sticky;
   bottom: 0;
   display: flex;
+  flex-wrap: wrap;
   align-items: flex-start;
   gap: var(--app-space-3);
   padding: var(--app-space-4);
@@ -159,4 +147,10 @@
 /* Aligné sur le champ (et non sur le texte d'aide en dessous). */
 .send-button {
   margin-top: var(--app-space-2);
+}
+
+/* Rappel du fournisseur d'IA en vigueur : ligne discrète sous le champ et le bouton. */
+.provider-note {
+  flex-basis: 100%;
+  margin: 0;
 }

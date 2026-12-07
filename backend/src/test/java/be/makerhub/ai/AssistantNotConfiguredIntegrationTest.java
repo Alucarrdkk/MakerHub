@@ -43,9 +43,9 @@ class AssistantNotConfiguredIntegrationTest extends IntegrationTest {
                 .andExpect(jsonPath("$.providers[1].configured").value(false));
     }
 
-    /** Aucune clé : même un fournisseur choisi explicitement reçoit le message général (503). */
+    /** Aucune clé : un ancien client qui envoie encore « provider » est traité comme les autres (503 général). */
     @Test
-    void chat_withChosenProviderButNoKeyAtAll_returns503() throws Exception {
+    void chat_withAProviderFieldButNoKeyAtAll_returns503() throws Exception {
         mockMvc.perform(post("/api/assistant/chat")
                         .header(HttpHeaders.AUTHORIZATION, bearerTokenFor(MAGASINIER, MAGASINIER_PASSWORD))
                         .contentType(MediaType.APPLICATION_JSON)

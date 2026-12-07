@@ -213,7 +213,33 @@ class WeeklyReportIntegrationTest extends AiIntegrationTest {
         assertThat(model.callCount()).isZero();
     }
 
+    /** Le responsable a choisi Gemini : le rapport manuel est rédigé par Gemini, et le rapport le mémorise. */
+    @Test
+    void generate_afterTheResponsibleChoosesGemini_isWrittenByGemini() throws Exception {
+        gemini.thenReply(REPORT);
+        chooseAiProvider("google-genai");
+
+        generate(MAGASINIER, MAGASINIER_PASSWORD)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.aiModel").value("gemini-3.5-flash"));
+
+        assertThat(model.callCount()).isZero();
+        assertThat(storedProviderOfTheWeek()).isEqualTo("google-genai");
+    }
+
     // ---------- Génération planifiée ----------
+
+    /** La tâche planifiée utilise elle aussi le fournisseur choisi par le responsable. */
+    @Test
+    void scheduledGeneration_afterTheResponsibleChoosesGemini_isWrittenByGemini() throws Exception {
+        gemini.thenReply(REPORT);
+        chooseAiProvider("google-genai");
+
+        weeklyReportScheduler.generateWeeklyReport();
+
+        assertThat(model.callCount()).isZero();
+        assertThat(storedProviderOfTheWeek()).isEqualTo("google-genai");
+    }
 
     @Test
     void scheduledGeneration_createsAScheduledReportWithoutAuthor() {
@@ -307,6 +333,12 @@ class WeeklyReportIntegrationTest extends AiIntegrationTest {
     private WeeklyReport saveReport(LocalDate monday, GenerationMode mode) {
         return weeklyReportRepository.saveAndFlush(new WeeklyReport(monday, "Rapport du " + monday, mode, null,
                 Instant.parse("2020-02-03T06:00:00Z"), "anthropic", "claude-opus-5-5"));
+    }
+
+    private String storedProviderOfTheWeek() {
+        entityManager.flush();
+        return jdbcTemplate.queryForObject("SELECT ai_provider FROM weekly_reports WHERE week_start = ?", String.class,
+                week.start());
     }
 
     private int reportCountForWeek() {

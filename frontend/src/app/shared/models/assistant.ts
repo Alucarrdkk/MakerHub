@@ -21,13 +21,12 @@ export interface AssistantChatMessage {
 export type AiProvider = 'anthropic' | 'google-genai';
 
 /**
- * Corps de POST /api/assistant/chat : la question, les derniers échanges réussis et, facultatif,
- * le fournisseur choisi sur la page (absent : fournisseur par défaut du serveur).
+ * Corps de POST /api/assistant/chat : la question et les derniers échanges réussis. Le fournisseur
+ * d'IA n'y figure pas : c'est le responsable qui le choisit, pour tous, dans la page « Paramètres ».
  */
 export interface AssistantChatRequest {
   message: string;
   history: AssistantChatMessage[];
-  provider?: AiProvider;
 }
 
 /** Réponse de POST /api/assistant/chat. */
@@ -45,7 +44,7 @@ export interface AssistantChatResponse {
   model: string;
 }
 
-/** Un fournisseur d'IA proposé sur la page : utilisable seulement si sa clé API est renseignée. */
+/** Un fournisseur d'IA connu du serveur : utilisable seulement si sa clé API y est renseignée. */
 export interface AssistantProviderInfo {
   id: AiProvider;
   /** Nom affiché (« Claude », « Gemini »), fourni par le serveur. */
@@ -55,8 +54,9 @@ export interface AssistantProviderInfo {
 }
 
 /**
- * Réponse de GET /api/assistant/status. `provider` et `model` désignent le fournisseur par défaut ;
- * `configured` vaut true dès qu'au moins un fournisseur est utilisable.
+ * Réponse de GET /api/assistant/status. `provider` et `model` désignent le fournisseur en vigueur
+ * (choisi par le responsable dans « Paramètres ») ; `configured` vaut true dès qu'au moins un
+ * fournisseur est utilisable ; `providers` liste tous les fournisseurs, avec ou sans clé.
  */
 export interface AssistantStatus {
   configured: boolean;
@@ -64,6 +64,22 @@ export interface AssistantStatus {
   provider: string;
   model: string;
   providers: AssistantProviderInfo[];
+}
+
+/** « Gemini (gemini-3.5-flash-lite) » : nom d'un fournisseur suivi de son modèle. */
+export function providerDisplayName(
+  provider: Pick<AssistantProviderInfo, 'label' | 'model'>,
+): string {
+  return `${provider.label} (${provider.model})`;
+}
+
+/**
+ * Fournisseur en vigueur d'après le statut, ex. « Gemini (gemini-3.5-flash-lite) ». Le nom vient de la
+ * liste des fournisseurs ; absent de la liste, le fournisseur est affiché par son identifiant.
+ */
+export function currentProviderName(status: AssistantStatus): string {
+  const label = status.providers.find((provider) => provider.id === status.provider)?.label;
+  return providerDisplayName({ label: label ?? status.provider, model: status.model });
 }
 
 // --- Limites de la conversation : mêmes valeurs que la validation du backend (§5) ---

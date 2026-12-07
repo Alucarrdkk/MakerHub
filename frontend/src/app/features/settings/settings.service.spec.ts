@@ -27,12 +27,13 @@ describe('SettingsService', () => {
     request.flush({});
   });
 
-  it('enregistre les quatre valeurs avec PUT', () => {
+  it('enregistre les valeurs réglables, fournisseur d’IA compris, avec PUT', () => {
     const body: SettingsRequest = {
       approvalThreshold: 750.5,
       orderMarginDays: 10,
       coverageDays: 21,
       unusualConsumptionRatio: 1.75,
+      aiProvider: 'anthropic',
     };
     service.update(body).subscribe();
     const request = http.expectOne('/api/settings');
