@@ -42,7 +42,8 @@ import be.makerhub.settings.AppSettingsService;
  * - applique une échéance globale (app.ai.request-timeout), boucle d'outils comprise ;
  * - interprète la fin de la réponse (refus, limite d'outils, réponse coupée) ;
  * - traduit toute erreur en AiException, avec un message français prêt à afficher ;
- * - journalise une ligne par appel (fournisseur, modèle, durée, jetons, issue), JAMAIS la clé ni le contenu échangé.
+ * - calcule le coût estimé de l'appel (AiCostCalculator), à partir des jetons renvoyés par le fournisseur ;
+ * - journalise une ligne par appel (fournisseur, modèle, durée, jetons, coût, issue), JAMAIS la clé ni le contenu échangé.
  *
  * Aucune température, top_p, top_k ni tool_choice n'est fixée ici : claude-opus-5-5 les refuse (erreur 400),
  * et Spring AI ne les envoie que si on les renseigne.
@@ -80,6 +81,7 @@ public class AiClient {
     private final AiStatus aiStatus;
     // Source du fournisseur effectif. Pas de cycle : AppSettingsService ne dépend que d'AiStatus côté IA
     private final AppSettingsService appSettingsService;
+    private final AiCostCalculator costCalculator;
     private final Duration requestTimeout;
 
     /**
@@ -94,10 +96,11 @@ public class AiClient {
      * @param requestTimeout échéance globale d'un appel ; 0 = pas d'échéance, appel dans le thread courant (tests)
      */
     public AiClient(AiChatClients chatClients, AiStatus aiStatus, AppSettingsService appSettingsService,
-                    @Value("${app.ai.request-timeout}") Duration requestTimeout) {
+                    AiCostCalculator costCalculator, @Value("${app.ai.request-timeout}") Duration requestTimeout) {
         this.chatClients = chatClients;
         this.aiStatus = aiStatus;
         this.appSettingsService = appSettingsService;
+        this.costCalculator = costCalculator;
         this.requestTimeout = requestTimeout;
     }
 
@@ -114,13 +117,24 @@ public class AiClient {
         ChatResponse response = null;
         try {
             response = callWithDeadline(() -> call(chatClient, prompt));
-            AiAnswer answer = toAnswer(response, target);
-            logCall(prompt, target, start, response, answer.truncated() ? "TRUNCATED" : "OK");
+            AiCost cost = costOf(target, response);
+            AiAnswer answer = toAnswer(response, target, cost);
+            logCall(prompt, target, start, cost, answer.truncated() ? "TRUNCATED" : "OK");
             return answer;
         } catch (AiException exception) {
-            logCall(prompt, target, start, response, exception.getFailure().name());
+            // Un appel en échec peut avoir consommé des jetons (et donc coûté) : ils sont journalisés aussi
+            logCall(prompt, target, start, costOf(target, response), exception.getFailure().name());
             throw exception;
         }
+    }
+
+    /**
+     * Coût de l'appel. Les jetons lus sont ceux de TOUTE la question : le ToolCallingAdvisor de Spring AI
+     * additionne ceux de chaque aller-retour de la boucle d'outils (vérifié par AiClientTest).
+     */
+    private AiCost costOf(AiProviderStatus target, ChatResponse response) {
+        Usage usage = response == null ? null : response.getMetadata().getUsage();
+        return costCalculator.costOf(target.model(), usage);
     }
 
     /**
@@ -230,7 +244,7 @@ public class AiClient {
      * Vérifie la fin de la réponse. Les refus et la limite d'outils n'arrivent pas comme des exceptions mais
      * comme une « raison de fin » (finishReason) : on les y lit.
      */
-    private static AiAnswer toAnswer(ChatResponse response, AiProviderStatus target) {
+    private static AiAnswer toAnswer(ChatResponse response, AiProviderStatus target, AiCost cost) {
         List<Generation> generations = response == null ? List.of() : response.getResults();
         // Réponse SANS AUCUN morceau : la raison de fin est perdue. Cas connu : Claude refuse sans écrire un mot
         // (stop_reason « refusal », contenu vide) ; Spring AI 2.0.1 renvoie alors une réponse vide, sans
@@ -256,7 +270,7 @@ public class AiClient {
             // Ce n'est pas une panne : la question doit être plus précise
             throw new AiException(truncated ? AiFailure.TOO_COMPLEX : AiFailure.PROVIDER_ERROR);
         }
-        return new AiAnswer(text.strip(), truncated, target.provider(), target.model());
+        return new AiAnswer(text.strip(), truncated, target.provider(), target.model(), cost);
     }
 
     /**
@@ -282,16 +296,19 @@ public class AiClient {
      * Une ligne par appel, sans contenu : on y lit qui a demandé quoi, combien de temps et de jetons cela
      * a coûté, et comment cela s'est terminé. Les outils appelés sont journalisés par l'assistant.
      */
-    private static void logCall(AiPrompt prompt, AiProviderStatus target, long start, ChatResponse response,
+    private static void logCall(AiPrompt prompt, AiProviderStatus target, long start, AiCost cost,
                                 String outcome) {
         long durationMs = Duration.ofNanos(System.nanoTime() - start).toMillis();
-        Usage usage = response == null ? null : response.getMetadata().getUsage();
         log.info("Appel IA : utilisateur={}, fournisseur={}, modèle={}, durée={} ms, jetons entrée={} sortie={}, "
-                        + "longueur du message={}, issue={}",
+                        + "coût estimé={} $, longueur du message={}, issue={}",
                 Objects.requireNonNullElse(prompt.username(), "tâche planifiée"), target.provider().id(),
-                target.model(), durationMs,
-                usage == null ? "?" : usage.getPromptTokens(), usage == null ? "?" : usage.getCompletionTokens(),
-                prompt.userMessage().length(), outcome);
+                target.model(), durationMs, orUnknown(cost.inputTokens()), orUnknown(cost.outputTokens()),
+                orUnknown(cost.estimatedUsd()), prompt.userMessage().length(), outcome);
+    }
+
+    /** « ? » pour une valeur inconnue dans le journal. */
+    private static Object orUnknown(Object value) {
+        return value == null ? "?" : value;
     }
 
     /** Arrête proprement les threads encore en cours à l'arrêt de l'application. */

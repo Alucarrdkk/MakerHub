@@ -52,6 +52,9 @@ describe('AssistantService', () => {
       truncated: false,
       provider: 'google-genai',
       model: 'gemini-3.5-flash-lite',
+      inputTokens: 1200,
+      outputTokens: 80,
+      estimatedCostUsd: 0.0006,
     });
   });
 

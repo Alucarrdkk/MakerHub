@@ -1,5 +1,6 @@
 package be.makerhub.ai.dto;
 
+import java.math.BigDecimal;
 import java.util.List;
 
 import be.makerhub.order.dto.PurchaseOrderSummary;
@@ -14,6 +15,9 @@ import be.makerhub.order.dto.PurchaseOrderSummary;
  * @param truncated   réponse coupée par la limite de longueur du modèle
  * @param provider    fournisseur qui a répondu (« anthropic » ou « google-genai ») : le fournisseur effectif
  * @param model       modèle qui a répondu (ex. claude-opus-5-5)
+ * @param inputTokens      jetons envoyés au modèle pendant la question (outils compris) ; null si inconnus
+ * @param outputTokens     jetons produits par le modèle, réflexion comprise ; null si inconnus
+ * @param estimatedCostUsd coût ESTIMÉ en dollars (la facture du fournisseur fait foi) ; null si inconnu
  */
 public record AssistantChatResponse(
         String reply,
@@ -21,5 +25,8 @@ public record AssistantChatResponse(
         List<String> sources,
         boolean truncated,
         String provider,
-        String model) {
+        String model,
+        Integer inputTokens,
+        Integer outputTokens,
+        BigDecimal estimatedCostUsd) {
 }

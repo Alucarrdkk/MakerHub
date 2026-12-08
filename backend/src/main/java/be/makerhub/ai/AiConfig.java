@@ -17,6 +17,7 @@ import org.springframework.ai.tool.execution.ToolExecutionException;
 import org.springframework.ai.tool.execution.ToolExecutionExceptionProcessor;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import tools.jackson.databind.json.JsonMapper;
@@ -28,6 +29,8 @@ import be.makerhub.common.ResourceNotFoundException;
  * Réglages de Spring AI propres à MakerHub.
  */
 @Configuration
+// Prix des modèles (app.ai.pricing), utilisés par AiCostCalculator
+@EnableConfigurationProperties(AiPricing.class)
 public class AiConfig {
 
     private static final Logger log = LoggerFactory.getLogger(AiConfig.class);

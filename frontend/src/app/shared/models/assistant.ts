@@ -42,6 +42,12 @@ export interface AssistantChatResponse {
   /** Fournisseur et modèle qui ont réellement répondu, affichés sous la réponse. */
   provider: AiProvider;
   model: string;
+  /** Jetons de toute la question (appels d'outils compris) ; null si le fournisseur ne les a pas donnés. */
+  inputTokens: number | null;
+  /** Jetons produits, réflexion du modèle comprise ; null si inconnus. */
+  outputTokens: number | null;
+  /** Coût ESTIMÉ en dollars (la facture du fournisseur fait foi) ; null si le modèle n'a pas de prix configuré. */
+  estimatedCostUsd: number | null;
 }
 
 /** Un fournisseur d'IA connu du serveur : utilisable seulement si sa clé API y est renseignée. */
@@ -107,6 +113,29 @@ export function answeredByLabel(
 ): string {
   const label = providers.find((provider) => provider.id === response.provider)?.label;
   return `${label ?? response.provider} · ${response.model}`;
+}
+
+/** Jetons au format belge : « 13 331 ». */
+const TOKEN_FORMAT = new Intl.NumberFormat('fr-BE');
+/** Coût avec deux chiffres significatifs : « 0,0018 », « 0,071 » (une estimation, pas une facture). */
+const COST_FORMAT = new Intl.NumberFormat('fr-BE', { maximumSignificantDigits: 2 });
+
+/**
+ * Consommation d'une réponse, ex. « 13 331 + 876 jetons · ≈ 0,0018 $ ». Chaîne vide si les jetons sont
+ * inconnus ; « coût inconnu » si le modèle n'a pas de prix configuré sur le serveur.
+ */
+export function usageLabel(
+  response: Pick<AssistantChatResponse, 'inputTokens' | 'outputTokens' | 'estimatedCostUsd'>,
+): string {
+  if (response.inputTokens === null || response.outputTokens === null) {
+    return '';
+  }
+  const tokens = `${TOKEN_FORMAT.format(response.inputTokens)} + ${TOKEN_FORMAT.format(response.outputTokens)} jetons`;
+  const cost =
+    response.estimatedCostUsd === null
+      ? 'coût inconnu'
+      : `≈ ${COST_FORMAT.format(response.estimatedCostUsd)} $`;
+  return `${tokens} · ${cost}`;
 }
 
 // --- Messages d'erreur de l'IA ---

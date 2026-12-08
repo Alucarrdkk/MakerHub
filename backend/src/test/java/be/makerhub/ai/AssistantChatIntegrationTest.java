@@ -73,6 +73,24 @@ class AssistantChatIntegrationTest extends AiIntegrationTest {
         bearer = bearerTokenFor(MAGASINIER, MAGASINIER_PASSWORD);
     }
 
+    // ---------- Coût estimé ----------
+
+    /** Les prix de application.yaml (app.ai.pricing) sont bien lus : jetons et coût estimé dans la réponse. */
+    @Test
+    void chat_returnsTokensAndEstimatedCostFromTheConfiguredPrices() throws Exception {
+        model.thenRespond(ScriptedChatModel.withUsage(ScriptedChatModel.text("Le stock va bien."),
+                13_331, 876, 14_207));
+
+        mockMvc.perform(post("/api/assistant/chat").header(HttpHeaders.AUTHORIZATION, bearer)
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"message\": \"Comment va le stock ?\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.model").value("claude-opus-5-5"))
+                .andExpect(jsonPath("$.inputTokens").value(13_331))
+                .andExpect(jsonPath("$.outputTokens").value(876))
+                // 13 331 × 4 / 1 000 000 + 876 × 20 / 1 000 000
+                .andExpect(jsonPath("$.estimatedCostUsd").value(0.070844));
+    }
+
     // ---------- Accès ----------
 
     @Test

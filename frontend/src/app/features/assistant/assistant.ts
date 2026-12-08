@@ -32,6 +32,7 @@ import {
   AssistantStatus,
   currentProviderName,
   QUESTION_MAX_LENGTH,
+  usageLabel,
 } from '../../shared/models/assistant';
 import { toPlainText } from '../../shared/utils/markdown-lite';
 import { notBlank } from '../../shared/validators/not-blank';
@@ -174,9 +175,14 @@ export class Assistant {
     this.send();
   }
 
-  /** Mention discrète sous une réponse : « Claude · claude-opus-5-5 ». */
+  /**
+   * Mention discrète sous une réponse : qui a répondu et ce que cela a coûté, ex.
+   * « Claude · claude-haiku-5-5 · 13 331 + 876 jetons · ≈ 0,0018 $ ».
+   */
   answeredBy(response: AssistantChatResponse): string {
-    return answeredByLabel(this.status()?.providers ?? [], response);
+    const answeredBy = answeredByLabel(this.status()?.providers ?? [], response);
+    const usage = usageLabel(response);
+    return usage ? `${answeredBy} · ${usage}` : answeredBy;
   }
 
   askSuggestion(suggestion: string): void {
