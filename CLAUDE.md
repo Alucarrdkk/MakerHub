@@ -116,7 +116,8 @@ Swagger : http://localhost:8080/swagger-ui.html
 - Bon de commande : seul un `DRAFT` est modifiable ou supprimable ; validation `DRAFT` → `VALIDATED`
   (au moins une ligne, livraison prévue = aujourd'hui + délai fournisseur) ; annulation `VALIDATED` →
   `CANCELLED` (responsable uniquement) ; PDF uniquement pour `VALIDATED`, `PARTIALLY_RECEIVED`, `RECEIVED`,
-  `CLOSED`. Les règles de statut sont dans l'entité `PurchaseOrder` ; toute écriture passe par
+  `CLOSED` (mise en page aux couleurs de l'application ; seul le PDF montre une TVA **indicative** à 21 % pour
+  tous les produits, `IndicativeVat` : le reste de l'application, seuil compris, reste HTVA). Les règles de statut sont dans l'entité `PurchaseOrder` ; toute écriture passe par
   `PurchaseOrderService.getOrderForUpdate`.
 - Approbation (`PurchaseOrderApprovalService`, conception : `docs/architecture/approbation-des-bons.md`) :
   seuil lu dans les paramètres de gestion (500 € par défaut, réglable par le responsable).
@@ -199,3 +200,4 @@ Chaque étape est vérifiée (build, tests, navigateur) avant la suivante.
 | 8b | Circuit d'approbation des bons au-delà d'un seuil et répartition des rôles (conception : `docs/architecture/approbation-des-bons.md`) | fait |
 | 9 | Finitions et documentation de défense (index : `docs/README.md`) | fait |
 | 10 | Paramètres de gestion réglables par le responsable (seuil d'approbation, marge, couverture, hausse inhabituelle, fournisseur d'IA) | fait |
+| 11 | Nouvelle mise en page du PDF des bons de commande (couleurs de l'application, chiffres clés, TVA indicative 21 %) | en cours |

@@ -204,8 +204,10 @@ class PurchaseOrderIntegrationTest extends IntegrationTest {
                 .andReturn().getResponse().getContentAsByteArray();
         assertThat(new String(pdf, 0, 4)).isEqualTo("%PDF");
         String text = new PdfTextExtractor(new PdfReader(pdf)).getTextFromPage(1);
-        assertThat(text).contains("Bon de commande " + reference, "Atelier Fournitures",
-                "Alcool isopropylique", "Marc Magasinier", "129,30");
+        // Total HTVA 129,30 € ; TVA indicative à 21 % : 27,153 arrondi à 27,15 € ; total TVAC 156,45 €
+        assertThat(text).contains("BON DE COMMANDE", reference, "Atelier Fournitures", "Alcool isopropylique",
+                "Établi par Marc Magasinier", "Livraison prévue", "129,30", "TVA 21 %", "27,15", "Total TVAC",
+                "156,45");
 
         // 8. Annulation, une seule fois, par le responsable (le magasinier reçoit 403 avant même la lecture du bon)
         postAction(bearer, orderId, "cancel").andExpect(status().isForbidden());
