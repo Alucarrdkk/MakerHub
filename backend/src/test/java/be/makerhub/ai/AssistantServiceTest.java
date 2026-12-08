@@ -95,18 +95,22 @@ class AssistantServiceTest {
         assertThat(status.model()).isEqualTo("gemini-3.5-flash-lite");
     }
 
-    /** La réponse indique le fournisseur qui a réellement répondu (décidé par AiClient), et son modèle. */
+    /** La réponse indique le fournisseur qui a réellement répondu (décidé par AiClient), son modèle et son coût. */
     @Test
-    void chat_returnsTheProviderAndModelThatAnswered() {
+    void chat_returnsTheProviderModelAndCostOfTheAnswer() {
         givenUser("magasinier", "Marc Magasinier", Role.MAGASINIER);
         when(aiClient.generate(any()))
-                .thenReturn(new AiAnswer("Réponse", false, AiProvider.GOOGLE_GEN_AI, "gemini-3.5-flash-lite"));
+                .thenReturn(new AiAnswer("Réponse", false, AiProvider.GOOGLE_GEN_AI, "gemini-3.5-flash-lite",
+                        new AiCost(13_331, 876, new BigDecimal("0.006189"))));
 
         AssistantChatResponse response =
                 assistantService.chat(new AssistantChatRequest("Bonjour", null), "magasinier");
 
         assertThat(response.provider()).isEqualTo("google-genai");
         assertThat(response.model()).isEqualTo("gemini-3.5-flash-lite");
+        assertThat(response.inputTokens()).isEqualTo(13_331);
+        assertThat(response.outputTokens()).isEqualTo(876);
+        assertThat(response.estimatedCostUsd()).isEqualByComparingTo("0.006189");
     }
 
     @Test
@@ -209,7 +213,8 @@ class AssistantServiceTest {
             turn.addSource("Préparation d'un brouillon");
             turn.addSource("Produits à commander");
             turn.addDraftOrder(draft);
-            return new AiAnswer("Brouillon prêt (voir BC-2099-9999)", true, AiProvider.ANTHROPIC, "claude-opus-5-5");
+            return new AiAnswer("Brouillon prêt (voir BC-2099-9999)", true, AiProvider.ANTHROPIC, "claude-opus-5-5",
+                    AiCost.UNKNOWN);
         });
 
         AssistantChatResponse response =
@@ -250,7 +255,7 @@ class AssistantServiceTest {
 
     private void givenAnswer(String text, boolean truncated) {
         when(aiClient.generate(any()))
-                .thenReturn(new AiAnswer(text, truncated, AiProvider.ANTHROPIC, "claude-opus-5-5"));
+                .thenReturn(new AiAnswer(text, truncated, AiProvider.ANTHROPIC, "claude-opus-5-5", AiCost.UNKNOWN));
     }
 
     private AiPrompt sentPrompt() {

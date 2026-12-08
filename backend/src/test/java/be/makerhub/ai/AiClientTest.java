@@ -3,7 +3,11 @@ package be.makerhub.ai;
 import static be.makerhub.ai.ScriptedChatModel.generation;
 import static be.makerhub.ai.ScriptedChatModel.reasoning;
 import static be.makerhub.ai.ScriptedChatModel.response;
+import static be.makerhub.ai.ScriptedChatModel.text;
 import static be.makerhub.ai.ScriptedChatModel.textWithFinishReason;
+import static be.makerhub.ai.ScriptedChatModel.toolCall;
+import static be.makerhub.ai.ScriptedChatModel.toolCalls;
+import static be.makerhub.ai.ScriptedChatModel.withUsage;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.mock;
@@ -11,6 +15,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import java.math.BigDecimal;
 import java.time.Duration;
 import java.util.List;
 import java.util.Map;
@@ -53,6 +58,10 @@ class AiClientTest {
     /** Deux clés, Gemini par défaut. */
     private static final AiStatus BOTH_GEMINI_BY_DEFAULT =
             new AiStatus("google-genai", "test-key", "claude-opus-5-5", "gemini-key", "gemini-3.5-flash");
+
+    /** Prix de test : 4 $ / 20 $ par million de jetons pour claude-opus-5-5, aucun prix pour Gemini. */
+    private static final AiCostCalculator COST_CALCULATOR = new AiCostCalculator(new AiPricing(List.of(
+            new AiPricing.ModelPrice("claude-opus-5-5", new BigDecimal("4.00"), new BigDecimal("20.00")))));
 
     /** Faux Claude (fournisseur par défaut de la plupart des tests) et faux Gemini. */
     private final ScriptedChatModel model = new ScriptedChatModel();
@@ -269,6 +278,41 @@ class AiClientTest {
         assertThat(aiClient.generate(prompt("?")).text()).isEqualTo("Réponse finale.");
     }
 
+    // ---------- Jetons et coût ----------
+
+    /**
+     * Une question avec un appel d'outil = deux allers-retours avec le modèle : le coût porte sur les jetons
+     * des DEUX (additionnés par le ToolCallingAdvisor de Spring AI), pas seulement sur ceux du dernier.
+     */
+    @Test
+    void generate_withToolLoop_costsTheTokensOfEveryRound() {
+        model.thenRespond(withUsage(toolCalls(toolCall("sampleTool", "{}")), 1_000, 50, 1_050))
+                .thenRespond(withUsage(text("Fini."), 1_200, 80, 1_280));
+
+        AiAnswer answer = aiClient.generate(new AiPrompt("Consignes", List.of(), "Question", new SampleTools(),
+                Map.of(), "magasinier"));
+
+        // 2 200 × 4 / 1 000 000 + 130 × 20 / 1 000 000 = 0,0088 + 0,0026
+        assertThat(answer.cost()).isEqualTo(new AiCost(2_200, 130, new BigDecimal("0.011400")));
+    }
+
+    @Test
+    void generate_logsTokensAndEstimatedCost(CapturedOutput output) {
+        model.thenRespond(withUsage(text("ok"), 13_331, 876, 14_207));
+
+        aiClient.generate(prompt("?"));
+
+        assertThat(output).contains("jetons entrée=13331 sortie=876, coût estimé=0.070844 $");
+    }
+
+    /** Sans jetons renvoyés par le fournisseur : coût inconnu, rien d'inventé. */
+    @Test
+    void generate_withoutUsage_hasAnUnknownCost() {
+        model.thenReply("ok");
+
+        assertThat(aiClient.generate(prompt("?")).cost()).isEqualTo(AiCost.UNKNOWN);
+    }
+
     // ---------- Configuration ----------
 
     @Test
@@ -284,7 +328,8 @@ class AiClientTest {
     /** Modèle désactivé par configuration : Spring AI ne l'a pas créé, il n'a donc pas de ChatClient. */
     @Test
     void generate_whenNoChatClientIsAvailable_throwsNotConfigured() {
-        aiClient = new AiClient(new AiChatClients(Map.of()), CONFIGURED, appSettingsService, Duration.ZERO);
+        aiClient = new AiClient(new AiChatClients(Map.of()), CONFIGURED, appSettingsService, COST_CALCULATOR,
+                Duration.ZERO);
 
         assertFailure(() -> aiClient.generate(prompt("?")), AiFailure.NOT_CONFIGURED);
     }
@@ -433,7 +478,7 @@ class AiClientTest {
                 AiProvider.ANTHROPIC, ChatClient.builder(model).build(),
                 AiProvider.GOOGLE_GEN_AI, ChatClient.builder(gemini).build()));
         givenEffectiveProvider(status.defaultProvider().orElse(null));
-        return new AiClient(chatClients, status, appSettingsService, timeout);
+        return new AiClient(chatClients, status, appSettingsService, COST_CALCULATOR, timeout);
     }
 
     private void givenEffectiveProvider(AiProvider provider) {

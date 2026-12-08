@@ -31,6 +31,7 @@ import tools.jackson.databind.json.JsonMapper;
 
 import be.makerhub.ai.AiAnswer;
 import be.makerhub.ai.AiClient;
+import be.makerhub.ai.AiCost;
 import be.makerhub.ai.AiException;
 import be.makerhub.ai.AiFailure;
 import be.makerhub.ai.AiPrompt;
@@ -192,7 +193,8 @@ class WeeklyReportServiceTest {
     void generate_storesTheProviderAndModelThatAnswered() {
         when(factsService.calculate(any())).thenReturn(facts());
         when(aiClient.generate(any()))
-                .thenReturn(new AiAnswer("Rapport", false, AiProvider.GOOGLE_GEN_AI, "gemini-3.5-flash"));
+                .thenReturn(new AiAnswer("Rapport", false, AiProvider.GOOGLE_GEN_AI, "gemini-3.5-flash",
+                        AiCost.UNKNOWN));
         when(weeklyReportRepository.findByWeekStart(WEEK_START)).thenReturn(Optional.empty());
 
         WeeklyReportDetail detail = service(CONFIGURED).generate(GenerationMode.SCHEDULED, null);
@@ -204,7 +206,7 @@ class WeeklyReportServiceTest {
     }
 
     private static AiAnswer claudeAnswer(String text, boolean truncated) {
-        return new AiAnswer(text, truncated, AiProvider.ANTHROPIC, "claude-opus-5-5");
+        return new AiAnswer(text, truncated, AiProvider.ANTHROPIC, "claude-opus-5-5", AiCost.UNKNOWN);
     }
 
     private WeeklyReportService service(AiStatus status) {

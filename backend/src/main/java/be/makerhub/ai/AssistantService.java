@@ -92,8 +92,10 @@ public class AssistantService {
         try {
             AiAnswer answer = aiClient.generate(new AiPrompt(systemPrompt, toMessages(history), request.message(),
                     assistantTools, Map.of(AssistantTurn.CONTEXT_KEY, turn), username));
+            AiCost cost = answer.cost();
             return new AssistantChatResponse(answer.text(), turn.draftOrders(), turn.sources(), answer.truncated(),
-                    answer.provider().id(), answer.model());
+                    answer.provider().id(), answer.model(), cost.inputTokens(), cost.outputTokens(),
+                    cost.estimatedUsd());
         } finally {
             // Libellés des outils seulement, jamais leurs résultats ni le texte échangé
             log.info("Assistant : utilisateur={}, outils appelés={}, brouillons préparés={}",

@@ -34,6 +34,9 @@ function chatResponse(overrides: Partial<AssistantChatResponse> = {}): Assistant
     truncated: false,
     provider: 'google-genai',
     model: 'gemini-3.5-flash-lite',
+    inputTokens: null,
+    outputTokens: null,
+    estimatedCostUsd: null,
     ...overrides,
   };
 }
@@ -138,6 +141,19 @@ describe('Assistant', () => {
 
       expect(element().querySelector('.answered-by')?.textContent).toContain(
         'Gemini · gemini-3.5-flash-lite',
+      );
+    });
+
+    it('indique sous la réponse les jetons consommés et le coût estimé', () => {
+      openPage(true, true);
+      pressEnter(false);
+      http
+        .expectOne(CHAT_URL)
+        .flush(chatResponse({ inputTokens: 13331, outputTokens: 876, estimatedCostUsd: 0.006189 }));
+      render();
+
+      expect(element().querySelector('.answered-by')?.textContent?.replace(/\s+/g, ' ')).toContain(
+        'Gemini · gemini-3.5-flash-lite · 13 331 + 876 jetons · ≈ 0,0062 $',
       );
     });
   });

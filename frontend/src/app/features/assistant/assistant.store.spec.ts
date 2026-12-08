@@ -18,6 +18,9 @@ function reply(text: string): AssistantChatResponse {
     truncated: false,
     provider: 'anthropic',
     model: 'claude-opus-5-5',
+    inputTokens: null,
+    outputTokens: null,
+    estimatedCostUsd: null,
   };
 }
 

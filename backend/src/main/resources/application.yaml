@@ -102,6 +102,21 @@ app:
     # Échéance globale d'une question à l'assistant ou d'un rapport (appels d'outils compris) :
     # sous les 100 s du frontend et les 120 s de nginx. « 0 » = pas d'échéance (tests, même thread)
     request-timeout: 90s
+    # Prix des modèles pour le coût ESTIMÉ affiché sous chaque réponse (AiCostCalculator), en dollars par million
+    # de jetons, réflexion comprise dans la sortie. Relevés sur les pages officielles le 2026-12-08 :
+    # à mettre à jour quand les prix changent. Un modèle absent de la liste affiche « coût inconnu ».
+    pricing:
+      models:
+        - model: claude-opus-5-5
+          input-per-million: 4.00
+          output-per-million: 20.00
+        # Prix valables jusqu'à 100 000 jetons d'entrée par requête (au-delà : 0,50 / 2,50)
+        - model: claude-haiku-5-5
+          input-per-million: 0.10
+          output-per-million: 0.50
+        - model: gemini-3.5-flash-lite
+          input-per-million: 0.30
+          output-per-million: 2.50
   reports:
     # Rapport hebdomadaire : le lundi à 7 h (secondes minutes heures jour mois jour-de-semaine), fuseau app.time-zone
     weekly-cron: "0 0 7 * * MON"

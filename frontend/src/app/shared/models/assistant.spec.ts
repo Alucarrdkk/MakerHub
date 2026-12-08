@@ -8,6 +8,7 @@ import {
   AssistantStatus,
   CLIENT_TIMEOUT_MESSAGE,
   currentProviderName,
+  usageLabel,
 } from './assistant';
 
 /** Mention « qui a répondu » et messages d'erreur de l'IA. */
@@ -23,6 +24,23 @@ describe('Assistant IA : modèles', () => {
     expect(answeredByLabel(providers, { provider: 'google-genai', model: 'gemini-x' })).toBe(
       'google-genai · gemini-x',
     );
+  });
+
+  it('résume les jetons et le coût estimé d’une réponse', () => {
+    // Intl sépare les milliers par une espace insécable fine : normalisée pour la comparaison.
+    const label = (value: string) => value.replace(/\s/g, ' ');
+    expect(
+      label(usageLabel({ inputTokens: 13331, outputTokens: 876, estimatedCostUsd: 0.001771 })),
+    ).toBe('13 331 + 876 jetons · ≈ 0,0018 $');
+    expect(
+      label(usageLabel({ inputTokens: 13331, outputTokens: 876, estimatedCostUsd: 0.070844 })),
+    ).toBe('13 331 + 876 jetons · ≈ 0,071 $');
+    // Modèle sans prix configuré : les jetons, sans chiffre inventé.
+    expect(
+      label(usageLabel({ inputTokens: 1000, outputTokens: 100, estimatedCostUsd: null })),
+    ).toBe('1 000 + 100 jetons · coût inconnu');
+    // Jetons inconnus : rien à afficher.
+    expect(usageLabel({ inputTokens: null, outputTokens: null, estimatedCostUsd: null })).toBe('');
   });
 
   it('nomme le fournisseur en vigueur avec son modèle, ou par son identifiant s’il est inconnu', () => {

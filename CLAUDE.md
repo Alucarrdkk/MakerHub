@@ -170,6 +170,10 @@ Le `.env` est lu comme fichier de propriétés : une variable laissée vide vaut
 (clés à `not-set`, lignes de modèle commentées, voir `.env.example`). Sans clé (valeur `not-set`), l'application fonctionne et l'IA répond « assistant non configuré » (HTTP 503) ;
 les tests n'utilisent ni clé ni réseau. Ne jamais définir `temperature`, `top-p`, `top-k` ni `tool-choice`
 (refusés par `claude-opus-5-5`). Conception : `docs/architecture/assistant-ia.md` et `docs/adr/`.
+Coût estimé : sous chaque réponse de l'assistant, jetons de toute la question (boucle d'outils comprise) et coût en
+dollars (`AiCostCalculator`, prix par modèle dans `app.ai.pricing` de `application.yaml`, à tenir à jour ; un modèle
+sans prix affiche « coût inconnu »). Sortie facturée = total − entrée (la réflexion de Gemini est comptée à part).
+C'est une estimation : la facture du fournisseur fait foi.
 
 ## Git / GitHub
 
@@ -200,4 +204,4 @@ Chaque étape est vérifiée (build, tests, navigateur) avant la suivante.
 | 8b | Circuit d'approbation des bons au-delà d'un seuil et répartition des rôles (conception : `docs/architecture/approbation-des-bons.md`) | fait |
 | 9 | Finitions et documentation de défense (index : `docs/README.md`) | fait |
 | 10 | Paramètres de gestion réglables par le responsable (seuil d'approbation, marge, couverture, hausse inhabituelle, fournisseur d'IA) | fait |
-| 11 | Nouvelle mise en page du PDF des bons de commande (couleurs de l'application, chiffres clés, TVA indicative 21 %) | en cours |
+| 11 | Nouvelle mise en page du PDF des bons de commande (couleurs de l'application, chiffres clés, TVA indicative 21 %) | fait |

@@ -18,6 +18,8 @@ import org.springframework.ai.chat.messages.AssistantMessage;
 import org.springframework.ai.chat.messages.Message;
 import org.springframework.ai.chat.messages.ToolResponseMessage;
 import org.springframework.ai.chat.metadata.ChatGenerationMetadata;
+import org.springframework.ai.chat.metadata.ChatResponseMetadata;
+import org.springframework.ai.chat.metadata.DefaultUsage;
 import org.springframework.ai.chat.model.ChatModel;
 import org.springframework.ai.chat.model.ChatResponse;
 import org.springframework.ai.chat.model.Generation;
@@ -188,5 +190,12 @@ public final class ScriptedChatModel implements ChatModel {
 
     public static ChatResponse response(Generation... generations) {
         return new ChatResponse(List.of(generations));
+    }
+
+    /** La même réponse, avec les jetons que le fournisseur indique (entrée, sortie et total). */
+    public static ChatResponse withUsage(ChatResponse response, int promptTokens, int completionTokens,
+                                         int totalTokens) {
+        return new ChatResponse(response.getResults(), ChatResponseMetadata.builder()
+                .usage(new DefaultUsage(promptTokens, completionTokens, totalTokens)).build());
     }
 }
