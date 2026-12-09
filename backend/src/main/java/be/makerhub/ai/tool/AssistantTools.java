@@ -8,10 +8,7 @@ import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
-import java.util.Map;
 import java.util.Optional;
-import java.util.function.Function;
-import java.util.stream.Collectors;
 
 import org.springframework.ai.chat.model.ToolContext;
 import org.springframework.ai.tool.annotation.Tool;
@@ -23,7 +20,6 @@ import be.makerhub.ai.tool.MovementHistory.MovementEntry;
 import be.makerhub.ai.tool.OpenOrders.OpenOrder;
 import be.makerhub.ai.tool.OrderDetail.OrderLine;
 import be.makerhub.ai.tool.ProductSearchResult.ProductMatch;
-import be.makerhub.ai.tool.ProductsToOrderResult.ProductToOrder;
 import be.makerhub.ai.tool.SupplierSearchResult.SupplierMatch;
 import be.makerhub.common.PageResponse;
 import be.makerhub.dashboard.DashboardService;
@@ -31,7 +27,6 @@ import be.makerhub.dashboard.dto.DashboardCounters;
 import be.makerhub.forecast.Forecast;
 import be.makerhub.forecast.ForecastMapper;
 import be.makerhub.forecast.ForecastService;
-import be.makerhub.forecast.ForecastStatus;
 import be.makerhub.forecast.ProductForecast;
 import be.makerhub.forecast.dto.ForecastResponse;
 import be.makerhub.order.OrderProposalService;
@@ -72,7 +67,6 @@ public class AssistantTools {
 
     static final int MAX_PRODUCT_MATCHES = 10;
     static final int MAX_SUPPLIER_MATCHES = 10;
-    static final int MAX_PRODUCTS_TO_ORDER = 20;
     static final int DEFAULT_MOVEMENTS = 10;
     static final int MAX_MOVEMENTS = 20;
     static final int MAX_AWAITING_ORDERS = 20;
@@ -93,19 +87,22 @@ public class AssistantTools {
     private final SupplierService supplierService;
     private final ForecastService forecastService;
     private final OrderProposalService orderProposalService;
+    private final ProductsToOrderFinder productsToOrderFinder;
     private final PurchaseOrderService purchaseOrderService;
     private final StockMovementService stockMovementService;
     private final Clock clock;
 
     public AssistantTools(DashboardService dashboardService, ProductService productService,
                           SupplierService supplierService, ForecastService forecastService,
-                          OrderProposalService orderProposalService, PurchaseOrderService purchaseOrderService,
-                          StockMovementService stockMovementService, Clock clock) {
+                          OrderProposalService orderProposalService, ProductsToOrderFinder productsToOrderFinder,
+                          PurchaseOrderService purchaseOrderService, StockMovementService stockMovementService,
+                          Clock clock) {
         this.dashboardService = dashboardService;
         this.productService = productService;
         this.supplierService = supplierService;
         this.forecastService = forecastService;
         this.orderProposalService = orderProposalService;
+        this.productsToOrderFinder = productsToOrderFinder;
         this.purchaseOrderService = purchaseOrderService;
         this.stockMovementService = stockMovementService;
         this.clock = clock;
@@ -160,22 +157,14 @@ public class AssistantTools {
 
     @Tool(description = "Liste des produits à réapprovisionner (statut rupture, critique ou à commander), du plus urgent "
             + "au moins urgent, avec la date de rupture estimée, la quantité proposée par MakerHub et le signalement "
-            + "d'une consommation inhabituelle. Renvoie au plus 20 produits.")
+            + "d'une consommation inhabituelle. Renvoie au plus " + ProductsToOrderFinder.MAX_PRODUCTS_TO_ORDER + " produits.")
     public ProductsToOrderResult getProductsToOrder(
             @ToolParam(required = false, description = "Identifiant du fournisseur, pour ne garder que ses produits "
                     + "(facultatif)") Long supplierId,
             ToolContext toolContext) {
         turn(toolContext).addSource("Produits à commander");
-        Map<Long, ProposalPreview> previewByProduct = orderProposalService.previewProposals().stream()
-                .collect(Collectors.toMap(ProposalPreview::productId, Function.identity()));
-        // Les prévisions arrivent déjà dans l'ordre d'urgence ; l'aperçu apporte fournisseur et quantité proposée
-        List<ProductToOrder> products = forecastService.findAll().stream()
-                .filter(forecast -> forecast.status() != ForecastStatus.OK)
-                .filter(forecast -> previewByProduct.containsKey(forecast.productId()))
-                .map(forecast -> toProductToOrder(forecast, previewByProduct.get(forecast.productId())))
-                .filter(product -> supplierId == null || supplierId.equals(product.supplierId()))
-                .toList();
-        return new ProductsToOrderResult(products.size(), products.stream().limit(MAX_PRODUCTS_TO_ORDER).toList());
+        // Calcul partagé avec le serveur MCP (StockMcpTools) : mêmes chiffres des deux côtés
+        return productsToOrderFinder.find(supplierId);
     }
 
     @Tool(description = "Détail d'un produit : stock, seuil, conditionnement, prix, fournisseur et délai, prévision "
@@ -296,17 +285,6 @@ public class AssistantTools {
     }
 
     // ---------- Conversions ----------
-
-    private static ProductToOrder toProductToOrder(ForecastResponse forecast, ProposalPreview preview) {
-        return new ProductToOrder(
-                forecast.productId(), forecast.sku(), forecast.name(), forecast.unit(),
-                StatusLabels.of(forecast.status()), forecast.currentStock(), forecast.minThreshold(),
-                forecast.averageDailyConsumption(), forecast.daysUntilStockout(),
-                isoDate(forecast.estimatedStockoutDate()),
-                preview.supplierId(), preview.supplierName(), forecast.leadTimeDays(),
-                preview.quantityOnOrder(), preview.proposedQuantity(), preview.alreadyInDraft(),
-                forecast.unusualConsumption());
-    }
 
     private OpenOrder toOpenOrder(PurchaseOrderSummary order, LocalDate today) {
         long daysLate = order.late() ? ChronoUnit.DAYS.between(order.expectedDeliveryDate(), today) : 0;

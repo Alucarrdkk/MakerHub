@@ -24,14 +24,14 @@
     color: var(--app-error);
   }
 
-  /* Un message peut tenir sur plusieurs lignes : l'icône reste alignée en haut */
+  /* Un message peut tenir sur plusieurs lignes : l'icône reste alignée sur la première ligne
+     (icône de 20 px, première ligne de 13 px × 1,45 ≈ 19 px : aucun décalage à ajouter) */
   .notification-menu-item {
     align-items: flex-start;
     padding-top: var(--app-space-3);
     padding-bottom: var(--app-space-3);
 
     .mat-icon {
-      margin-top: 2px;
       color: var(--app-primary);
     }
   }

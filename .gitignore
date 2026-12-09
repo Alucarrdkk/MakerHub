@@ -23,3 +23,7 @@ Thumbs.db
 
 # --- Documentation de défense : gardée en local, hors du dépôt ---
 docs/
+
+# --- Génération de token ---
+# Fichier où est collé le jeton JWT de test (MCP Inspector, curl) : ne jamais le versionner
+génération_token*

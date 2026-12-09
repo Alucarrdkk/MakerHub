@@ -150,7 +150,7 @@ class AssistantToolsIntegrationTest extends IntegrationTest {
         ProductsToOrderResult result = tools.getProductsToOrder(null, context);
 
         assertThat(result.totalCount()).isEqualTo(notOk.size());
-        assertThat(result.products()).hasSize(Math.min(notOk.size(), AssistantTools.MAX_PRODUCTS_TO_ORDER));
+        assertThat(result.products()).hasSize(Math.min(notOk.size(), ProductsToOrderFinder.MAX_PRODUCTS_TO_ORDER));
         for (int index = 0; index < result.products().size(); index++) {
             ProductToOrder product = result.products().get(index);
             ForecastResponse forecast = notOk.get(index);

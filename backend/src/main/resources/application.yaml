@@ -81,6 +81,33 @@ spring:
           # Crochets : le nom de l'outil est gardé tel quel (avec ses majuscules)
           "[prepareDraftOrder]": 3
         on-limit-exceeded: throw
+    # Serveur MCP (Model Context Protocol) : publie l'outil « produits à commander » (be.makerhub.mcp) pour un client
+    # IA externe (Claude Desktop, Claude Code...). Noms des propriétés vérifiés dans les métadonnées de
+    # spring-ai-autoconfigure-mcp-server-common 2.0.1.
+    mcp:
+      server:
+        name: makerhub
+        version: 1.0.0
+        # Méthodes synchrones (Spring MVC classique), comme le reste de l'API
+        type: SYNC
+        # Sans état : chaque requête JSON-RPC est indépendante (ni session MCP, ni flux SSE ouvert), comme l'API REST
+        # et son jeton JWT. Suffisant pour un outil en lecture qui n'envoie aucune notification au client.
+        protocol: STATELESS
+        # Point d'accès sous /api : la règle anyRequest().authenticated() de SecurityConfig impose le jeton JWT
+        # (401 sans jeton). En mode STATELESS, Spring AI 2.0.1 lit aussi cette propriété « streamable-http ».
+        streamable-http:
+          mcp-endpoint: /api/mcp
+        instructions: >-
+          Serveur MCP de MakerHub, logiciel de gestion de stock de l'entreprise. Outil en lecture seule : getProductsToOrder
+          (produits à réapprovisionner et quantités proposées). Aucune commande ne peut être créée ici.
+        # Pas de recherche des annotations @McpTool / @McpResource... : seul McpServerConfig publie des outils
+        annotation-scanner:
+          enabled: false
+        # Le serveur ne publie que des outils : on n'annonce pas de prompts, ressources ni complétions (vides)
+        capabilities:
+          prompt: false
+          resource: false
+          completion: false
 
 server:
   port: 8080

@@ -1,5 +1,7 @@
 /* Base : page, typographie, liens, focus clavier et petites classes utilitaires partagées. */
 
+@use 'icons';
+
 html,
 body {
   height: 100%;
@@ -136,4 +138,10 @@ a:not(.mat-mdc-button-base, .mat-mdc-menu-item) {
 /* Élément masqué qui garde sa place : les éléments voisins ne bougent pas d'une ligne à l'autre. */
 .invisible {
   visibility: hidden;
+}
+
+/* Icônes des menus Material : le thème fixe leur boîte à 20 px (item-icon-size), mais le glyphe gardait la taille
+   de police par défaut (24 px). Il débordait de sa boîte et paraissait décalé vers le bas et la droite. */
+.mat-mdc-menu-item .mat-icon {
+  @include icons.size(var(--app-icon-md));
 }
