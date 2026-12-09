@@ -93,8 +93,10 @@ class AssistantToolsTest {
 
     @BeforeEach
     void setUp() {
+        // Vrai ProductsToOrderFinder sur les services simulés : les tests de getProductsToOrder couvrent son calcul
         tools = new AssistantTools(dashboardService, productService, supplierService, forecastService,
-                orderProposalService, purchaseOrderService, stockMovementService, CLOCK);
+                orderProposalService, new ProductsToOrderFinder(forecastService, orderProposalService),
+                purchaseOrderService, stockMovementService, CLOCK);
         turn = new AssistantTurn("magasinier", Role.MAGASINIER);
         context = new ToolContext(Map.of(AssistantTurn.CONTEXT_KEY, turn));
     }
@@ -216,7 +218,7 @@ class AssistantToolsTest {
         ProductsToOrderResult result = tools.getProductsToOrder(null, context);
 
         assertThat(result.totalCount()).isEqualTo(25);
-        assertThat(result.products()).hasSize(AssistantTools.MAX_PRODUCTS_TO_ORDER)
+        assertThat(result.products()).hasSize(ProductsToOrderFinder.MAX_PRODUCTS_TO_ORDER)
                 .extracting(ProductsToOrderResult.ProductToOrder::productId)
                 .containsExactlyElementsOf(idsFromOneTo(20));
         assertThat(result.products()).allSatisfy(product -> assertThat(product.status()).isEqualTo("à commander"));

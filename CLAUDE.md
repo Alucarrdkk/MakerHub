@@ -19,7 +19,7 @@ d'autres personnes : priorité à un code **simple, propre et commenté**.
 | Partie | Technologie |
 |---|---|
 | Backend | Java 25, Spring Boot 4.1.2, Spring Data JPA, Spring Security (JWT), Flyway, springdoc 3.2.0, OpenPDF 3.0.5 |
-| IA | Spring AI 2.0.1 — starters Anthropic (Claude) **et** Google GenAI (Gemini) |
+| IA | Spring AI 2.0.1 — starters Anthropic (Claude) **et** Google GenAI (Gemini), serveur MCP (`spring-ai-starter-mcp-server-webmvc`) |
 | Base | PostgreSQL 17 (conteneur Docker) |
 | Frontend | Angular 22 (composants standalone), Angular Material 22 (Material 3), SCSS |
 
@@ -38,7 +38,7 @@ docs/       support de défense (architecture, formules, parcours de démo) — 
 ```
 
 - **Backend** : un paquet par fonctionnalité (`auth`, `user`, `supplier`, `product`, `stock`, `forecast`,
-  `order`, `notification`, `dashboard`, `ai`, `report`, `settings`, `company`) + `common` (erreurs, config) et `security` (JWT).
+  `order`, `notification`, `dashboard`, `ai`, `report`, `settings`, `company`, `mcp`) + `common` (erreurs, config) et `security` (JWT).
   Organisation interne toujours identique : `XxxController` → `XxxService` → `XxxRepository` → entité `Xxx`,
   avec un sous-paquet `dto/`.
 - **Frontend** (`src/app`) : `core/` (auth, interceptor, guards), `shared/` (modèles, composants réutilisables),
@@ -69,7 +69,7 @@ responsable (avec sa notification). Le jeu
 n'est chargé que dans une base vide (aucun produit) : ne jamais renommer ce fichier, et recréer la base
 pour recevoir une nouvelle version. Les tests d'intégration s'appuient sur ces profils.
 
-Swagger : http://localhost:8080/swagger-ui.html
+Swagger : http://localhost:8080/swagger-ui.html — serveur MCP : http://localhost:8080/api/mcp (jeton JWT requis)
 
 ## Conventions
 
@@ -163,6 +163,11 @@ Swagger : http://localhost:8080/swagger-ui.html
   l'application). Hors sujet : refus par la phrase fixe `OFF_TOPIC_REFUSAL`, sans outil ; si le message décrit un danger
   immédiat, seule la phrase `EMERGENCY_SENTENCE` (« appelez le 112 ») s'ajoute, même à une demande mixte, dont seule la partie
   métier est traitée. C'est une consigne, pas un filtre infaillible.
+- Serveur MCP (paquet `mcp`, `spring.ai.mcp.server` dans `application.yaml`) : protocole `STATELESS` (chaque requête
+  JSON-RPC est indépendante), point d'accès `/api/mcp`, protégé par le JWT comme le reste de l'API (401 sans jeton).
+  **Un seul outil, en lecture** : `getProductsToOrder` (`StockMcpTools`), publié par le seul `ToolCallbackProvider` de
+  `McpServerConfig` ; le calcul est partagé avec l'assistant (`ProductsToOrderFinder`). Les outils de l'assistant
+  (dont `prepareDraftOrder`) ne sont jamais exposés : `McpServerIntegrationTest` vérifie qu'un seul outil est listé.
 
 ## Choix du LLM
 
@@ -219,3 +224,4 @@ Chaque étape est vérifiée (build, tests, navigateur) avant la suivante.
 | 11 | Nouvelle mise en page du PDF des bons de commande (couleurs de l'application, chiffres clés, TVA indicative 21 %) | fait |
 | 12 | Fiche entreprise : le nom, l'adresse et la TVA du client sur les bons de commande, dans le menu et pour l'IA | fait |
 | 13 | Assistant limité aux questions sur l'entreprise (refus fixe hors sujet, 112 seulement en cas de danger) | fait |
+| 14 | Serveur MCP exposant un outil en lecture (produits à commander), protégé par le JWT | fait |

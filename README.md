@@ -55,6 +55,17 @@ Les droits sont vérifiés par le serveur, pas seulement masqués dans l'interfa
 | Régler les paramètres de gestion (seuil d'approbation, marge, couverture, hausse inhabituelle, fournisseur d'IA) | non | oui |
 | Renseigner la fiche de l'entreprise (nom, adresse, TVA imprimés sur les bons de commande) | non | oui |
 
+## Serveur MCP
+
+MakerHub expose un serveur **MCP** (Model Context Protocol) : un assistant IA compatible (Claude Code, Claude Desktop,
+MCP Inspector…) peut appeler l'outil **`getProductsToOrder`** (produits à réapprovisionner et quantités proposées,
+en **lecture seule**). Adresse : `http://localhost:8080/api/mcp`. Un jeton est obligatoire : le récupérer par
+`POST /api/auth/login`, il est valable 8 heures. Exemple avec Claude Code :
+
+```bash
+claude mcp add --transport http makerhub http://localhost:8080/api/mcp --header "Authorization: Bearer <jeton>"
+```
+
 ## Organisation du projet
 
 | Dossier | Rôle |
