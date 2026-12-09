@@ -13,20 +13,26 @@ import be.makerhub.user.Role;
  * Consignes système de l'assistant : son rôle, ses règles absolues, les règles de calcul de MakerHub et le
  * format des réponses. C'est le SEUL endroit où ce texte est écrit (texte validé dans la conception, §4).
  *
- * En français, car il fixe la langue des réponses. Les valeurs variables (date, fuseau, utilisateur, paramètres de
- * gestion) sont ajoutées par simple concaténation, sans moteur de gabarits : aucun texte ne peut y être interprété.
+ * En français, car il fixe la langue des réponses. Les valeurs variables (date, fuseau, entreprise, utilisateur,
+ * paramètres de gestion) sont ajoutées par simple concaténation, sans moteur de gabarits : aucun texte ne peut y être
+ * interprété. Les noms saisis dans l'application (entreprise, utilisateur) passent par safeName : ce sont des
+ * données, jamais des consignes.
  */
 public final class AssistantPrompts {
 
-    /** « lundi 30/11/2026 » : le jour de la semaine aide le modèle à raisonner sur « cette semaine ». */
-    /** Longueur maximale du nom de l'utilisateur dans les consignes (celle de la colonne users.full_name). */
+    /**
+     * Longueur maximale d'un nom dans les consignes (celle de la colonne users.full_name). Un nom d'entreprise plus
+     * long (120 caractères permis) est coupé : la fin d'un nom aussi long n'aide pas le modèle.
+     */
     static final int MAX_NAME_LENGTH = 100;
 
+    /** « lundi 30/11/2026 » : le jour de la semaine aide le modèle à raisonner sur « cette semaine ». */
     private static final DateTimeFormatter DATE =DateTimeFormatter.ofPattern("EEEE dd/MM/yyyy", Locale.FRENCH);
 
     private static final String INTRODUCTION = """
-            Tu es l'assistant de MakerHub, l'application de gestion de stock d'un atelier. Tu aides le magasinier et le
-            responsable à suivre le stock, les prévisions de rupture et les bons de commande fournisseurs.
+            Tu es l'assistant de MakerHub, l'application de gestion de stock utilisée par l'entreprise indiquée dans le
+            contexte. Tu aides le magasinier et le responsable à suivre le stock, les prévisions de rupture et les bons
+            de commande fournisseurs.
 
             """;
 
@@ -76,16 +82,18 @@ public final class AssistantPrompts {
     /**
      * @param today             date du jour dans le fuseau de l'atelier
      * @param zone              fuseau de l'atelier (ex. Europe/Brussels)
+     * @param companyName       nom de l'entreprise cliente (fiche de l'entreprise), saisi par un responsable
      * @param fullName          nom complet de l'utilisateur connecté
      * @param role              rôle de l'utilisateur connecté
      * @param settings          paramètres de gestion en vigueur (seuil, marge, couverture, coefficient) : jamais
      *                          écrits ici, pour que l'assistant explique les règles réellement appliquées
      */
-    public static String systemPrompt(LocalDate today, ZoneId zone, String fullName, Role role,
+    public static String systemPrompt(LocalDate today, ZoneId zone, String companyName, String fullName, Role role,
                                       ManagementSettings settings) {
         return INTRODUCTION
                 + "CONTEXTE\n"
                 + "- Nous sommes le " + DATE.format(today) + " (fuseau " + zone.getId() + ").\n"
+                + "- Entreprise : « " + safeName(companyName) + " ».\n"
                 + "- Utilisateur connecté : " + safeName(fullName) + " (" + role.name().toLowerCase(Locale.ROOT) + ").\n"
                 + "- Seuil d'approbation des bons de commande : " + FrenchFormat.amount(settings.approvalThreshold())
                 + " (au-delà, le magasinier soumet le bon et un responsable l'approuve ou le refuse ;"
@@ -118,13 +126,15 @@ public final class AssistantPrompts {
     }
 
     /**
-     * Nom complet tel qu'il est inséré dans les consignes : sur une seule ligne et borné. Un nom saisi avec des
-     * retours à la ligne pourrait sinon ajouter de fausses « règles » aux consignes système.
+     * Nom (utilisateur ou entreprise) tel qu'il est inséré dans les consignes : sur une seule ligne et borné. Un nom
+     * saisi avec des retours à la ligne pourrait sinon ajouter de fausses « règles » aux consignes système.
+     * Public : les consignes du rapport hebdomadaire (paquet report) neutralisent le nom de l'entreprise de la même
+     * façon.
      * Caractères de contrôle et séparateurs de ligne Unicode remplacés par une espace, espaces regroupées,
      * puis 100 caractères au plus (comptés en caractères Unicode, pour ne jamais couper une lettre en deux).
      */
-    static String safeName(String fullName) {
-        String oneLine = (fullName == null ? "" : fullName)
+    public static String safeName(String name) {
+        String oneLine = (name == null ? "" : name)
                 .replaceAll("[\\p{Cc}\\p{Zl}\\p{Zp}]", " ")
                 .replaceAll("\\s+", " ")
                 .strip();

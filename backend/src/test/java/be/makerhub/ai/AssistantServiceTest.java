@@ -32,6 +32,8 @@ import be.makerhub.ai.dto.AssistantRole;
 import be.makerhub.ai.dto.AssistantStatusResponse;
 import be.makerhub.ai.tool.AssistantTools;
 import be.makerhub.common.InvalidRequestException;
+import be.makerhub.company.CompanyProfileService;
+import be.makerhub.company.CompanyTestData;
 import be.makerhub.settings.AppSettingsService;
 import be.makerhub.settings.SettingsTestData;
 import be.makerhub.order.PurchaseOrderStatus;
@@ -62,15 +64,19 @@ class AssistantServiceTest {
     @Mock
     private AppSettingsService appSettingsService;
 
+    @Mock
+    private CompanyProfileService companyProfileService;
+
     private AssistantService assistantService;
 
     @BeforeEach
     void setUp() {
         AiStatus status = new AiStatus("anthropic", "test-key", "claude-opus-5-5", "not-set", "gemini-3.5-flash-lite");
         assistantService = new AssistantService(aiClient, status, assistantTools, userService, appSettingsService,
-                CLOCK);
+                companyProfileService, CLOCK);
         // lenient : seules les questions envoyées au modèle lisent les paramètres (pas le statut ni un historique refusé)
         lenient().when(appSettingsService.current()).thenReturn(SettingsTestData.DEFAULT_SETTINGS);
+        lenient().when(companyProfileService.current()).thenReturn(CompanyTestData.DEMO_COMPANY);
     }
 
     /** Fournisseur effectif (lu dans les paramètres), puis chaque fournisseur dans l'ordre fixe avec son état. */
@@ -175,6 +181,8 @@ class AssistantServiceTest {
         assertThat(sentPrompt().systemPrompt())
                 .contains("Nous sommes le lundi 30/11/2026 (fuseau Europe/Brussels)")
                 .contains("Utilisateur connecté : Rita Responsable (responsable)")
+                // Nom de l'entreprise lu dans sa fiche
+                .contains("- Entreprise : « Atelier Dupont ».")
                 // Seuil lu dans la configuration (via PurchaseOrderService), jamais écrit dans les consignes
                 .contains("Seuil d'approbation des bons de commande : 500,00");
     }

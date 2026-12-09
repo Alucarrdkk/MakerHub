@@ -10,6 +10,13 @@
   max-width: 60rem;
 }
 
+/* Carte « Entreprise » en tête de page, même largeur que le formulaire des paramètres. */
+.settings-company {
+  display: block;
+  max-width: 60rem;
+  margin-bottom: var(--app-space-6);
+}
+
 /* Un réglage : le champ à gauche, son explication à droite ; l'un sous l'autre sur écran étroit. */
 .setting {
   display: grid;
@@ -62,27 +69,6 @@
   border-radius: var(--app-radius-sm);
   background: var(--app-surface-muted);
   color: var(--app-text);
-}
-
-/* Traçabilité à gauche, boutons à droite ; passent l'un sous l'autre si la place manque. */
-.settings-footer {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--app-space-3) var(--app-space-4);
-}
-
-.settings-audit {
-  margin: 0;
-  font-size: var(--app-text-sm);
-  color: var(--app-text-secondary);
-}
-
-.settings-actions {
-  display: flex;
-  gap: var(--app-space-2);
-  margin-left: auto;
 }
 
 /* Réglage sans champ Material (choix du fournisseur d'IA) : libellé au-dessus des options. */

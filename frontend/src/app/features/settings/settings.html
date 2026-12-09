@@ -3,6 +3,9 @@
   subtitle="Les changements s'appliquent immédiatement à toute l'application."
 />
 
+<!-- Fiche de l'entreprise : formulaire et enregistrement indépendants des paramètres de gestion. -->
+<app-company-card class="settings-company" />
+
 @if (loadError(); as message) {
   <app-error-state class="card" [message]="message" (retry)="loadSettings()" />
 } @else if (settings(); as saved) {
@@ -208,8 +211,8 @@
       </div>
     </section>
 
-    <div class="settings-footer">
-      <p class="settings-audit">
+    <div class="form-footer">
+      <p class="form-footer-audit">
         @if (saved.updatedAt) {
           Dernière modification
           @if (saved.updatedByName) {
@@ -220,7 +223,7 @@
           Valeurs d'origine, jamais modifiées
         }
       </p>
-      <div class="settings-actions">
+      <div class="form-footer-actions">
         <button
           mat-button
           type="button"

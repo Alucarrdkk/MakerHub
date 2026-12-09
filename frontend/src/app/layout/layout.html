@@ -9,9 +9,7 @@
     [disableClose]="!compact()"
     (openedChange)="drawerOpen.set($event)"
   >
-    <div class="sidebar-brand">
-      <app-logo />
-    </div>
+    <app-sidebar-brand />
 
     <nav class="sidebar-nav" aria-label="Menu principal">
       @for (group of menuSections(); track group.section) {

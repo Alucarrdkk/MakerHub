@@ -14,15 +14,6 @@
   color: var(--app-sidebar-text);
 }
 
-.sidebar-brand {
-  display: flex;
-  align-items: center;
-  height: var(--app-topbar-height);
-  padding: 0 var(--app-space-5);
-  color: var(--app-surface);
-  border-bottom: 1px solid var(--app-sidebar-border);
-}
-
 .sidebar-nav {
   padding: var(--app-space-4) var(--app-space-3);
 }

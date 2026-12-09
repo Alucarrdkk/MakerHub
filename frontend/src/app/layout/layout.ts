@@ -18,10 +18,10 @@ import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } fro
 import { filter, map } from 'rxjs';
 
 import { AuthService } from '../core/auth/auth.service';
-import { Logo } from '../shared/components/logo/logo';
 import { ROLE_LABELS } from '../shared/models/user';
 import { findMenuEntry, initialsOf, menuSectionsFor } from './menu';
 import { NotificationBell } from './notification-bell/notification-bell';
+import { SidebarBrand } from './sidebar-brand/sidebar-brand';
 
 /**
  * Sous cette largeur (tablette), le menu latéral devient un tiroir ouvert par le bouton « Menu ».
@@ -30,8 +30,8 @@ import { NotificationBell } from './notification-bell/notification-bell';
 const COMPACT_LAYOUT_QUERY = '(max-width: 1099.98px)';
 
 /**
- * Coquille de l'application une fois connecté : menu latéral sombre regroupé par sections,
- * barre du haut (titre de la page, cloche des notifications, menu du compte) et page courante.
+ * Coquille de l'application une fois connecté : menu latéral sombre (logo et nom de l'entreprise, puis
+ * sections), barre du haut (titre de la page, cloche des notifications, menu du compte) et page courante.
  * Sur un écran étroit, le menu se replie en tiroir pour laisser toute la largeur au contenu.
  */
 @Component({
@@ -45,8 +45,8 @@ const COMPACT_LAYOUT_QUERY = '(max-width: 1099.98px)';
     MatIconModule,
     MatMenuModule,
     MatSidenavModule,
-    Logo,
     NotificationBell,
+    SidebarBrand,
   ],
   templateUrl: './layout.html',
   styleUrl: './layout.scss',

@@ -10,6 +10,8 @@ import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.time.Clock;
 import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.List;
 
 import org.openpdf.text.Chunk;
 import org.openpdf.text.Document;
@@ -28,6 +30,8 @@ import org.openpdf.text.pdf.PdfWriter;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import be.makerhub.company.CompanyIdentity;
+import be.makerhub.company.CompanyProfileService;
 import be.makerhub.product.Product;
 import be.makerhub.supplier.Supplier;
 import be.makerhub.user.User;
@@ -36,12 +40,15 @@ import be.makerhub.user.User;
  * Export d'un bon de commande en PDF (bibliothèque OpenPDF), le document envoyé au fournisseur.
  *
  * Mise en page A4 aux couleurs de l'application, de haut en bas :
- * 1. bandeau bleu nuit pleine largeur (nom de l'atelier, « Bon de commande », référence) et filet orange ;
+ * 1. bandeau bleu nuit pleine largeur (nom de l'entreprise et son adresse, « Bon de commande », référence) et
+ *    filet orange ;
  * 2. chiffres clés : date de validation, livraison prévue (mise en évidence), délai du fournisseur ;
- * 3. cartes émetteur (atelier, auteur du bon) et fournisseur (coordonnées) ;
+ * 3. cartes émetteur (fiche de l'entreprise, auteur du bon) et fournisseur (coordonnées) ;
  * 4. tableau des lignes numérotées, avec le conditionnement sous la quantité ;
  * 5. totaux HTVA, TVA indicative à 21 % et TVAC (voir IndicativeVat), à côté d'une consigne pour le fournisseur ;
- * 6. pied de document : référence et date de génération.
+ * 6. pied de document : mention du logiciel (MakerHub), référence et date de génération.
+ * L'émetteur est l'entreprise cliente (fiche saisie par le responsable, CompanyProfileService) : MakerHub n'est
+ * que le logiciel qui produit le document.
  * Un bon très long continue simplement sur la page suivante, avec les en-têtes de colonnes répétés.
  *
  * Police : Helvetica, l'une des polices standard que tout lecteur PDF possède (rien à embarquer), avec
@@ -54,9 +61,9 @@ import be.makerhub.user.User;
 @Transactional(readOnly = true)
 public class PurchaseOrderPdfService {
 
-    private static final String ISSUER_NAME = "MakerHub";
-    private static final String ISSUER_DESCRIPTION = "Atelier de fabrication · service magasin";
+    private static final String SOFTWARE_NAME = "MakerHub";
     private static final String NOT_PROVIDED = "non renseigné";
+    private static final String ELLIPSIS = "…";
 
     // Couleurs de l'interface (mêmes valeurs que frontend/src/styles/_tokens.scss) : le PDF ne lit pas le SCSS,
     // elles sont donc recopiées ici une seule fois.
@@ -72,9 +79,14 @@ public class PurchaseOrderPdfService {
     private static final Color MUTED_TEXT = new Color(0x6B, 0x72, 0x80);
     private static final Color BAND_MUTED_TEXT = new Color(0xB8, 0xC4, 0xD3);
 
-    private static final Font BRAND_FONT = font(true, 18, Color.WHITE);
-    private static final Font BRAND_ACCENT_FONT = font(true, 18, ORANGE);
-    private static final Font BAND_SMALL_FONT = font(false, 9, BAND_MUTED_TEXT);
+    private static final BaseFont REGULAR_BASE_FONT = baseFont(false);
+    private static final BaseFont BOLD_BASE_FONT = baseFont(true);
+
+    // Nom de l'entreprise dans le bandeau : 18 points, réduits jusqu'à 11 pour un nom long, puis coupé par « … »
+    private static final float COMPANY_NAME_MAX_SIZE = 18;
+    private static final float COMPANY_NAME_MIN_SIZE = 11;
+    private static final float BAND_SMALL_SIZE = 9;
+    private static final Font BAND_SMALL_FONT = font(false, BAND_SMALL_SIZE, BAND_MUTED_TEXT);
     private static final Font REFERENCE_FONT = font(true, 15, Color.WHITE);
     private static final Font BODY_FONT = font(false, 10, TEXT_COLOR);
     private static final Font BOLD_FONT = font(true, 10, TEXT_COLOR);
@@ -96,10 +108,14 @@ public class PurchaseOrderPdfService {
     private static final float[] LINE_COLUMN_WIDTHS = {0.6f, 2f, 4.4f, 2f, 1.7f, 1.9f};
 
     private final PurchaseOrderService purchaseOrderService;
+    // Émetteur du bon : nom et coordonnées de l'entreprise cliente, relus à chaque génération
+    private final CompanyProfileService companyProfileService;
     private final Clock clock;
 
-    public PurchaseOrderPdfService(PurchaseOrderService purchaseOrderService, Clock clock) {
+    public PurchaseOrderPdfService(PurchaseOrderService purchaseOrderService,
+                                   CompanyProfileService companyProfileService, Clock clock) {
         this.purchaseOrderService = purchaseOrderService;
+        this.companyProfileService = companyProfileService;
         this.clock = clock;
     }
 
@@ -110,10 +126,10 @@ public class PurchaseOrderPdfService {
     public PurchaseOrderPdf generate(Long orderId) {
         PurchaseOrder order = purchaseOrderService.getOrder(orderId);
         order.requireExportable();
-        return new PurchaseOrderPdf(order.getReference() + ".pdf", render(order));
+        return new PurchaseOrderPdf(order.getReference() + ".pdf", render(order, companyProfileService.current()));
     }
 
-    private byte[] render(PurchaseOrder order) {
+    private byte[] render(PurchaseOrder order, CompanyIdentity company) {
         ByteArrayOutputStream output = new ByteArrayOutputStream();
         // try-with-resources : le document est fermé même si une erreur survient pendant sa construction.
         try (Document document = new Document(PageSize.A4, MARGIN, MARGIN, FIRST_PAGE_TOP_MARGIN, MARGIN)) {
@@ -122,9 +138,9 @@ public class PurchaseOrderPdfService {
             // Les marges modifiées après l'ouverture ne valent qu'à partir de la page suivante :
             // une éventuelle page 2 n'a pas de bandeau, elle reprend donc des marges normales.
             document.setMargins(MARGIN, MARGIN, MARGIN, MARGIN);
-            drawBand(writer.getDirectContent(), document.getPageSize(), order.getReference());
+            drawBand(writer.getDirectContent(), document.getPageSize(), company, order.getReference());
             document.add(keyFigures(order));
-            document.add(parties(order.getSupplier(), order.getCreatedBy()));
+            document.add(parties(company, order.getSupplier(), order.getCreatedBy()));
             document.add(linesTable(order));
             document.add(totals(order));
             document.add(footer(order.getReference()));
@@ -137,7 +153,7 @@ public class PurchaseOrderPdfService {
      * Bandeau pleine largeur en haut de la première page. Il est dessiné directement sur la page (hors marges),
      * ce qu'un tableau ne permet pas ; le texte est placé à des coordonnées fixes, mesurées depuis le haut.
      */
-    private void drawBand(PdfContentByte canvas, Rectangle page, String reference) {
+    private void drawBand(PdfContentByte canvas, Rectangle page, CompanyIdentity company, String reference) {
         float top = page.getHeight();
         float bandBottom = top - BAND_HEIGHT;
         fillRectangle(canvas, NIGHT_BLUE, 0, bandBottom, page.getWidth(), BAND_HEIGHT);
@@ -145,17 +161,51 @@ public class PurchaseOrderPdfService {
 
         float left = MARGIN;
         float right = page.getWidth() - MARGIN;
-        // « Maker » en blanc, « Hub » en orange : le même logotype que la barre latérale de l'application
-        Phrase brand = new Phrase();
-        brand.add(new Chunk("Maker", BRAND_FONT));
-        brand.add(new Chunk("Hub", BRAND_ACCENT_FONT));
-        ColumnText.showTextAligned(canvas, Element.ALIGN_LEFT, brand, left, top - 30, 0);
-        ColumnText.showTextAligned(canvas, Element.ALIGN_LEFT,
-                new Phrase(ISSUER_DESCRIPTION, BAND_SMALL_FONT), left, top - 46, 0);
+        // Le nom de l'entreprise occupe au plus la moitié gauche : la droite est réservée à la référence du bon
+        float nameMaxWidth = (right - left) / 2;
+        Phrase name = fittedPhrase(company.name(), BOLD_BASE_FONT, COMPANY_NAME_MAX_SIZE, COMPANY_NAME_MIN_SIZE,
+                nameMaxWidth, Color.WHITE);
+        ColumnText.showTextAligned(canvas, Element.ALIGN_LEFT, name, left, top - 30, 0);
+        String addressHint = bandAddressHint(company);
+        if (addressHint != null) {
+            ColumnText.showTextAligned(canvas, Element.ALIGN_LEFT, fittedPhrase(addressHint, REGULAR_BASE_FONT,
+                    BAND_SMALL_SIZE, BAND_SMALL_SIZE, nameMaxWidth, BAND_MUTED_TEXT), left, top - 46, 0);
+        }
         ColumnText.showTextAligned(canvas, Element.ALIGN_RIGHT,
                 new Phrase("BON DE COMMANDE", BAND_SMALL_FONT), right, top - 25, 0);
         ColumnText.showTextAligned(canvas, Element.ALIGN_RIGHT,
                 new Phrase(reference, REFERENCE_FONT), right, top - 44, 0);
+    }
+
+    /** Sous le nom, en petit : la rue, ou à défaut la localité ; rien si aucune des deux n'est renseignée. */
+    private static String bandAddressHint(CompanyIdentity company) {
+        return company.addressLine() != null ? company.addressLine() : company.city();
+    }
+
+    /**
+     * Texte qui tient dans une largeur donnée : la police est réduite par demi-point jusqu'à sa taille minimale,
+     * puis, si cela ne suffit pas, le texte est coupé et terminé par « … ». Un texte dessiné à des coordonnées fixes
+     * (bandeau) ne passe pas à la ligne : sans cela, un nom long déborderait sur la référence du bon.
+     * Les retours à la ligne éventuels sont remplacés par des espaces (une seule ligne disponible).
+     */
+    private static Phrase fittedPhrase(String text, BaseFont baseFont, float maxSize, float minSize, float maxWidth,
+                                       Color color) {
+        String oneLine = text.replaceAll("[\\s\\p{Cc}\\p{Zl}\\p{Zp}]+", " ").strip();
+        float size = maxSize;
+        while (size > minSize && baseFont.getWidthPoint(oneLine, size) > maxWidth) {
+            size = Math.max(minSize, size - 0.5f);
+        }
+        String fitted = oneLine;
+        if (baseFont.getWidthPoint(fitted, size) > maxWidth) {
+            // Coupé caractère par caractère (en caractères Unicode, jamais au milieu d'un caractère)
+            int[] codePoints = oneLine.codePoints().toArray();
+            int length = codePoints.length;
+            do {
+                length--;
+                fitted = new String(codePoints, 0, length).strip() + ELLIPSIS;
+            } while (length > 0 && baseFont.getWidthPoint(fitted, size) > maxWidth);
+        }
+        return new Phrase(fitted, new Font(baseFont, size, Font.NORMAL, color));
     }
 
     private static void fillRectangle(PdfContentByte canvas, Color color, float x, float y, float width, float height) {
@@ -196,26 +246,49 @@ public class PurchaseOrderPdfService {
     }
 
     /**
-     * Deux cartes côte à côte, séparées par une colonne vide : l'atelier émetteur à gauche (liseré bleu), le
+     * Deux cartes côte à côte, séparées par une colonne vide : l'entreprise émettrice à gauche (liseré bleu), le
      * fournisseur destinataire à droite (liseré orange).
      */
-    private PdfPTable parties(Supplier supplier, User author) {
+    private PdfPTable parties(CompanyIdentity company, Supplier supplier, User author) {
         PdfPTable parties = new PdfPTable(new float[] {1, 0.06f, 1});
         parties.setWidthPercentage(100);
         parties.setSpacingAfter(14);
         String authorName = author == null ? NOT_PROVIDED : author.getFullName();
-        parties.addCell(partyCard("Émetteur", ISSUER_NAME, "Service magasin", "Établi par " + authorName, STEEL_BLUE));
+        parties.addCell(partyCard("Émetteur", company.name(), issuerDetails(company), "Établi par " + authorName,
+                STEEL_BLUE));
         parties.addCell(emptyCell());
         parties.addCell(partyCard("Fournisseur", supplier.getName(),
-                orNotProvided(supplier.getEmail()) + "\n" + orNotProvided(supplier.getPhone()), null, ORANGE));
+                List.of(orNotProvided(supplier.getEmail()), orNotProvided(supplier.getPhone())), null, ORANGE));
         return parties;
     }
 
-    private PdfPCell partyCard(String heading, String name, String details, String note, Color accent) {
+    /**
+     * Coordonnées de l'entreprise, seulement celles qui sont renseignées : adresse, TVA, e-mail, téléphone.
+     * Contrairement au fournisseur, rien n'est marqué « non renseigné » : le fournisseur n'a pas à voir les
+     * lacunes de la fiche de son client.
+     */
+    private static List<String> issuerDetails(CompanyIdentity company) {
+        List<String> details = new ArrayList<>(company.addressLines());
+        if (company.vatNumber() != null) {
+            details.add("TVA : " + company.vatNumber());
+        }
+        if (company.email() != null) {
+            details.add(company.email());
+        }
+        if (company.phone() != null) {
+            details.add(company.phone());
+        }
+        return details;
+    }
+
+    /** Carte : intitulé, nom en gras, une ligne par détail, puis une note discrète facultative. */
+    private PdfPCell partyCard(String heading, String name, List<String> details, String note, Color accent) {
         Paragraph content = new Paragraph();
         content.add(new Phrase(heading + "\n", MUTED_FONT));
-        content.add(new Phrase(name + "\n", BOLD_FONT));
-        content.add(new Phrase(details, BODY_FONT));
+        content.add(new Phrase(name, BOLD_FONT));
+        for (String detail : details) {
+            content.add(new Phrase("\n" + detail, BODY_FONT));
+        }
         if (note != null) {
             content.add(new Phrase("\n" + note, MUTED_FONT));
         }
@@ -354,12 +427,12 @@ public class PurchaseOrderPdfService {
         return cell;
     }
 
-    /** Pied du document : un filet puis la référence et la date de génération. */
+    /** Pied du document : un filet puis le logiciel qui a produit le document, la référence et la date. */
     private PdfPTable footer(String reference) {
         PdfPTable footer = new PdfPTable(1);
         footer.setWidthPercentage(100);
-        PdfPCell cell = new PdfPCell(new Phrase(
-                ISSUER_NAME + " · " + reference + " · généré le " + date(LocalDate.now(clock)), MUTED_FONT));
+        PdfPCell cell = new PdfPCell(new Phrase("Généré avec " + SOFTWARE_NAME + " · " + reference
+                + " · le " + date(LocalDate.now(clock)), MUTED_FONT));
         cell.setBorder(Rectangle.TOP);
         cell.setBorderColor(BORDER_COLOR);
         cell.setBorderWidth(0.5f);
@@ -407,10 +480,13 @@ public class PurchaseOrderPdfService {
      * NOT_EMBEDDED : police standard du PDF, déjà présente dans tous les lecteurs.
      */
     private static Font font(boolean bold, float size, Color color) {
+        return new Font(baseFont(bold), size, Font.NORMAL, color);
+    }
+
+    private static BaseFont baseFont(boolean bold) {
         try {
-            BaseFont baseFont = BaseFont.createFont(bold ? BaseFont.HELVETICA_BOLD : BaseFont.HELVETICA,
+            return BaseFont.createFont(bold ? BaseFont.HELVETICA_BOLD : BaseFont.HELVETICA,
                     BaseFont.CP1252, BaseFont.NOT_EMBEDDED);
-            return new Font(baseFont, size, Font.NORMAL, color);
         } catch (IOException exception) {
             throw new UncheckedIOException(exception);
         }
