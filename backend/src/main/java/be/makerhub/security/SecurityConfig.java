@@ -65,6 +65,8 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.DELETE, "/api/suppliers/*").hasRole("RESPONSABLE")
                         // Paramètres de gestion : consultation pour tous, modification par le responsable
                         .requestMatchers(HttpMethod.PUT, "/api/settings").hasRole("RESPONSABLE")
+                        // Fiche de l'entreprise (nom imprimé sur les bons) : consultation pour tous, modification par le responsable
+                        .requestMatchers(HttpMethod.PUT, "/api/company").hasRole("RESPONSABLE")
                         .anyRequest().authenticated())
                 .exceptionHandling(errors -> errors
                         .authenticationEntryPoint(securityErrorHandler)

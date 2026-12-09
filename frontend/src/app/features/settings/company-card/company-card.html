@@ -1,0 +1,120 @@
+<section class="card" aria-labelledby="company-title">
+  <div class="card-header">
+    <div class="company-heading">
+      <h2 id="company-title" class="card-title">Entreprise</h2>
+      <p class="company-subtitle">
+        Ces informations figurent sur les bons de commande envoyés aux fournisseurs.
+      </p>
+    </div>
+  </div>
+
+  @if (loadError(); as message) {
+    <app-error-state class="compact" [message]="message" (retry)="load()" />
+  } @else if (company(); as saved) {
+    <form class="card-body" [formGroup]="form" (ngSubmit)="save()" novalidate>
+      @if (saved.needsSetup && canEdit()) {
+        <div class="notice notice--info" role="status">
+          <mat-icon aria-hidden="true">storefront</mat-icon>
+          <p>
+            La fiche de l'entreprise n'est pas encore complétée. Indiquez son nom et ses coordonnées
+            : ils remplaceront « {{ saved.name }} » sur les bons de commande et dans le menu.
+          </p>
+        </div>
+      }
+
+      @if (saveError(); as message) {
+        <div class="error-banner" role="alert">
+          <mat-icon aria-hidden="true">error_outline</mat-icon>
+          <span>{{ message }}</span>
+        </div>
+      }
+
+      <div class="company-fields">
+        <mat-form-field class="company-field--wide" subscriptSizing="dynamic">
+          <mat-label>Nom de l'entreprise</mat-label>
+          <input matInput formControlName="name" autocomplete="off" />
+          <mat-error>{{ errorMessage('name') }}</mat-error>
+        </mat-form-field>
+
+        <mat-form-field class="company-field--wide" subscriptSizing="dynamic">
+          <mat-label>Adresse</mat-label>
+          <input matInput formControlName="addressLine" autocomplete="off" />
+          <mat-hint>Rue et numéro</mat-hint>
+          <mat-error>{{ errorMessage('addressLine') }}</mat-error>
+        </mat-form-field>
+
+        <mat-form-field subscriptSizing="dynamic">
+          <mat-label>Code postal</mat-label>
+          <input matInput formControlName="postalCode" autocomplete="off" />
+          <mat-error>{{ errorMessage('postalCode') }}</mat-error>
+        </mat-form-field>
+
+        <mat-form-field subscriptSizing="dynamic">
+          <mat-label>Ville</mat-label>
+          <input matInput formControlName="city" autocomplete="off" />
+          <mat-error>{{ errorMessage('city') }}</mat-error>
+        </mat-form-field>
+
+        <mat-form-field subscriptSizing="dynamic">
+          <mat-label>Pays</mat-label>
+          <input matInput formControlName="country" autocomplete="off" />
+          <mat-error>{{ errorMessage('country') }}</mat-error>
+        </mat-form-field>
+
+        <mat-form-field subscriptSizing="dynamic">
+          <mat-label>Numéro de TVA</mat-label>
+          <input matInput formControlName="vatNumber" autocomplete="off" />
+          <mat-hint>Par exemple BE0123456789</mat-hint>
+          <mat-error>{{ errorMessage('vatNumber') }}</mat-error>
+        </mat-form-field>
+
+        <mat-form-field subscriptSizing="dynamic">
+          <mat-label>E-mail</mat-label>
+          <input matInput type="email" formControlName="email" autocomplete="off" />
+          <mat-error>{{ errorMessage('email') }}</mat-error>
+        </mat-form-field>
+
+        <mat-form-field subscriptSizing="dynamic">
+          <mat-label>Téléphone</mat-label>
+          <input matInput type="tel" formControlName="phone" autocomplete="off" />
+          <mat-error>{{ errorMessage('phone') }}</mat-error>
+        </mat-form-field>
+      </div>
+
+      <div class="form-footer company-footer">
+        <p class="form-footer-audit">
+          @if (saved.updatedAt) {
+            Dernière modification
+            @if (saved.updatedByName) {
+              par {{ saved.updatedByName }}
+            }
+            le {{ saved.updatedAt | date: "dd/MM/yyyy 'à' HH:mm" }}
+          } @else {
+            Fiche jamais modifiée
+          }
+        </p>
+        @if (canEdit()) {
+          <div class="form-footer-actions">
+            <button
+              mat-button
+              type="button"
+              [disabled]="!hasChanges() || saving()"
+              (click)="discardChanges()"
+            >
+              Annuler les modifications
+            </button>
+            <button mat-flat-button type="submit" [disabled]="!canSave()">
+              {{ saving() ? 'Enregistrement…' : 'Enregistrer' }}
+            </button>
+          </div>
+        } @else {
+          <p class="form-footer-audit">
+            Seul un responsable peut modifier la fiche de l'entreprise.
+          </p>
+        }
+      </div>
+    </form>
+  } @else if (loading()) {
+    <app-loading-state class="compact" label="Chargement de la fiche de l'entreprise…" />
+  }
+</section>

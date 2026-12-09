@@ -63,6 +63,28 @@
   }
 }
 
+/* Pied d'un formulaire de page (Paramètres) : traçabilité « Dernière modification … » à gauche, boutons
+   à droite ; ils passent l'un sous l'autre si la place manque. */
+.form-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--app-space-3) var(--app-space-4);
+}
+
+.form-footer-audit {
+  margin: 0;
+  font-size: var(--app-text-sm);
+  color: var(--app-text-secondary);
+}
+
+.form-footer-actions {
+  display: flex;
+  gap: var(--app-space-2);
+  margin-left: auto;
+}
+
 /* --- Dialogues --- */
 
 /* Le titre est séparé du contenu par un filet, comme l'en-tête d'une carte. Material ne propose pas

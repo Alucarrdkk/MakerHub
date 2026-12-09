@@ -38,7 +38,7 @@ docs/       support de défense (architecture, formules, parcours de démo) — 
 ```
 
 - **Backend** : un paquet par fonctionnalité (`auth`, `user`, `supplier`, `product`, `stock`, `forecast`,
-  `order`, `notification`, `dashboard`, `ai`, `report`) + `common` (erreurs, config) et `security` (JWT).
+  `order`, `notification`, `dashboard`, `ai`, `report`, `settings`, `company`) + `common` (erreurs, config) et `security` (JWT).
   Organisation interne toujours identique : `XxxController` → `XxxService` → `XxxRepository` → entité `Xxx`,
   avec un sous-paquet `dto/`.
 - **Frontend** (`src/app`) : `core/` (auth, interceptor, guards), `shared/` (modèles, composants réutilisables),
@@ -104,6 +104,13 @@ Swagger : http://localhost:8080/swagger-ui.html
 - Quantité proposée = consommation moyenne × (délai fournisseur + couverture, 14 j par défaut) + seuil minimum
   − stock actuel − quantités déjà en commande, arrondie au conditionnement supérieur.
 - Situation inhabituelle : consommation des 7 derniers jours > coefficient (1,5 par défaut) × la moyenne sur 30 jours.
+- Fiche entreprise (`company`, `CompanyProfileService.current()`, table à une ligne `company_profile`, V11) : **MakerHub est le
+  nom du logiciel**, l'entreprise cliente (nom, adresse, TVA, e-mail, téléphone) est saisie par le responsable dans la
+  carte « Entreprise » de la page Paramètres (`GET /api/company` pour les deux rôles, `PUT` pour le responsable seul).
+  Elle figure sur le PDF des bons (bandeau, carte « Émetteur » ; pied « Généré avec MakerHub »), sous le logo de la barre
+  latérale et dans les consignes de l'IA (passée par `AssistantPrompts.safeName` : une donnée, jamais une consigne).
+  Valeur d'installation « Mon entreprise » (`needsSetup`) ; la démo pose « Atelier Dupont » (coordonnées fictives).
+  Une installation par entreprise : pas de multi-entreprise dans une même base.
 - Paramètres de gestion (`settings`, `AppSettingsService.current()`) : seuil d'approbation, marge « À commander »,
   jours de couverture, coefficient de hausse inhabituelle et fournisseur d'IA vivent dans la table à une ligne `app_settings`
   (V9, V10), seule source de ces valeurs (le fournisseur d'IA retombe sur `AI_PROVIDER` tant qu'il n'est pas choisi). `GET /api/settings` pour les deux
@@ -205,3 +212,4 @@ Chaque étape est vérifiée (build, tests, navigateur) avant la suivante.
 | 9 | Finitions et documentation de défense (index : `docs/README.md`) | fait |
 | 10 | Paramètres de gestion réglables par le responsable (seuil d'approbation, marge, couverture, hausse inhabituelle, fournisseur d'IA) | fait |
 | 11 | Nouvelle mise en page du PDF des bons de commande (couleurs de l'application, chiffres clés, TVA indicative 21 %) | fait |
+| 12 | Fiche entreprise : le nom, l'adresse et la TVA du client sur les bons de commande, dans le menu et pour l'IA | fait |

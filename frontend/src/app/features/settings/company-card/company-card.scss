@@ -1,0 +1,41 @@
+/* Carte « Entreprise » : la carte, son en-tête, les champs, les bandeaux et le pied viennent des styles
+   partagés (_cards, _tables, _forms) ; ne reste ici que la grille des champs de la fiche. */
+@use 'breakpoints' as bp;
+
+/* Titre et sous-titre empilés dans l'en-tête (le titre seul y est centré verticalement). */
+.company-heading {
+  min-width: 0;
+  padding: var(--app-space-1) 0;
+}
+
+.company-subtitle {
+  margin: 0;
+  font-size: var(--app-text-sm);
+  color: var(--app-text-secondary);
+}
+
+/* Deux colonnes sur grand écran : nom et adresse sur toute la largeur, puis les champs courts par paire
+   (code postal + ville, pays + TVA, e-mail + téléphone). Une seule colonne sur téléphone. */
+.company-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--app-space-4);
+
+  mat-form-field {
+    width: 100%;
+  }
+}
+
+.company-field--wide {
+  grid-column: 1 / -1;
+}
+
+@include bp.below(bp.$phone) {
+  .company-fields {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.company-footer {
+  margin-top: var(--app-space-5);
+}

@@ -37,6 +37,8 @@ import be.makerhub.ai.AiFailure;
 import be.makerhub.ai.AiPrompt;
 import be.makerhub.ai.AiProvider;
 import be.makerhub.ai.AiStatus;
+import be.makerhub.company.CompanyProfileService;
+import be.makerhub.company.CompanyTestData;
 import be.makerhub.report.dto.WeeklyReportDetail;
 import be.makerhub.user.Role;
 import be.makerhub.user.User;
@@ -67,6 +69,8 @@ class WeeklyReportServiceTest {
     private UserService userService;
     @Mock
     private TransactionTemplate transactionTemplate;
+    @Mock
+    private CompanyProfileService companyProfileService;
 
     private final JsonMapper jsonMapper = JsonMapper.builder().build();
 
@@ -76,6 +80,7 @@ class WeeklyReportServiceTest {
                 invocation.<TransactionCallback<?>>getArgument(0).doInTransaction(null));
         lenient().when(weeklyReportRepository.saveAndFlush(any()))
                 .thenAnswer(invocation -> invocation.getArgument(0));
+        lenient().when(companyProfileService.current()).thenReturn(CompanyTestData.DEMO_COMPANY);
     }
 
     /** Sans IA configurée : 503, et rien d'autre (ni calcul, ni appel, ni écriture). */
@@ -101,7 +106,8 @@ class WeeklyReportServiceTest {
 
         ArgumentCaptor<AiPrompt> prompt = ArgumentCaptor.forClass(AiPrompt.class);
         verify(aiClient).generate(prompt.capture());
-        assertThat(prompt.getValue().systemPrompt()).isEqualTo(WeeklyReportPrompts.SYSTEM_PROMPT);
+        // Consignes rédigées pour l'entreprise de la fiche
+        assertThat(prompt.getValue().systemPrompt()).isEqualTo(WeeklyReportPrompts.systemPrompt("Atelier Dupont"));
         assertThat(prompt.getValue().history()).isEmpty();
         assertThat(prompt.getValue().tools()).isNull();
         assertThat(prompt.getValue().toolContext()).isEmpty();
@@ -211,7 +217,7 @@ class WeeklyReportServiceTest {
 
     private WeeklyReportService service(AiStatus status) {
         return new WeeklyReportService(weeklyReportRepository, factsService, aiClient, status, userService,
-                jsonMapper, transactionTemplate, CLOCK);
+                companyProfileService, jsonMapper, transactionTemplate, CLOCK);
     }
 
     private static WeeklyReportFacts facts() {

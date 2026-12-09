@@ -2,13 +2,14 @@ import { registerLocaleData } from '@angular/common';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import localeFr from '@angular/common/locales/fr';
-import { LOCALE_ID } from '@angular/core';
+import { Component, LOCALE_ID } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import type { Mock } from 'vitest';
 
 import { AssistantStatus } from '../../shared/models/assistant';
 import { Settings } from '../../shared/models/settings';
 import { ToastService } from '../../shared/services/toast.service';
+import { CompanyCard } from './company-card/company-card';
 import { SettingsPage } from './settings';
 
 const URL = '/api/settings';
@@ -43,6 +44,13 @@ function status(claudeConfigured = true): AssistantStatus {
     ],
   };
 }
+
+/**
+ * Remplace la carte « Entreprise », testée à part (company-card.spec.ts) : la page reste ainsi testée
+ * sur ses seules requêtes (/api/settings et /api/assistant/status).
+ */
+@Component({ selector: 'app-company-card', template: '<p>Carte Entreprise</p>' })
+class CompanyCardStub {}
 
 /** Page « Paramètres » : chargement, bornes des champs, état du bouton et enregistrement. */
 describe('SettingsPage', () => {
@@ -98,10 +106,26 @@ describe('SettingsPage', () => {
         { provide: ToastService, useValue: { success: toastSuccess, error: vi.fn() } },
       ],
     });
+    TestBed.overrideComponent(SettingsPage, {
+      remove: { imports: [CompanyCard] },
+      add: { imports: [CompanyCardStub] },
+    });
     http = TestBed.inject(HttpTestingController);
   });
 
   afterEach(() => http.verify());
+
+  it('place la carte « Entreprise » en tête, avant les paramètres de gestion', () => {
+    openWith(settings());
+    const root = fixture.nativeElement as HTMLElement;
+    const companyCard = root.querySelector('app-company-card')!;
+    const spendingCard = root.querySelector('#spending-title')!;
+
+    expect(companyCard.textContent).toContain('Carte Entreprise');
+    expect(
+      companyCard.compareDocumentPosition(spendingCard) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+  });
 
   it('affiche le chargement, puis les valeurs reçues dans le formulaire', () => {
     createPage();

@@ -21,6 +21,7 @@ import be.makerhub.ai.AiStatus;
 import be.makerhub.common.PageResponse;
 import be.makerhub.common.Pagination;
 import be.makerhub.common.ResourceNotFoundException;
+import be.makerhub.company.CompanyProfileService;
 import be.makerhub.report.dto.WeeklyReportDetail;
 import be.makerhub.report.dto.WeeklyReportSummary;
 import be.makerhub.user.User;
@@ -53,18 +54,22 @@ public class WeeklyReportService {
     private final AiClient aiClient;
     private final AiStatus aiStatus;
     private final UserService userService;
+    // Nom de l'entreprise cliente, cité en tête des consignes de rédaction
+    private final CompanyProfileService companyProfileService;
     private final JsonMapper jsonMapper;
     private final TransactionTemplate transactionTemplate;
     private final Clock clock;
 
     public WeeklyReportService(WeeklyReportRepository weeklyReportRepository, WeeklyReportFactsService factsService,
-                               AiClient aiClient, AiStatus aiStatus, UserService userService, JsonMapper jsonMapper,
+                               AiClient aiClient, AiStatus aiStatus, UserService userService,
+                               CompanyProfileService companyProfileService, JsonMapper jsonMapper,
                                TransactionTemplate transactionTemplate, Clock clock) {
         this.weeklyReportRepository = weeklyReportRepository;
         this.factsService = factsService;
         this.aiClient = aiClient;
         this.aiStatus = aiStatus;
         this.userService = userService;
+        this.companyProfileService = companyProfileService;
         this.jsonMapper = jsonMapper;
         this.transactionTemplate = transactionTemplate;
         this.clock = clock;
@@ -108,7 +113,8 @@ public class WeeklyReportService {
         WeeklyReportFacts facts = factsService.calculate(week);
         // Le JSON est le message de l'utilisateur ; aucun outil : le modèle ne peut ni chercher ni écrire.
         // Rédigé par le fournisseur effectif (choisi par le responsable), comme les réponses de l'assistant
-        AiAnswer answer = aiClient.generate(new AiPrompt(WeeklyReportPrompts.SYSTEM_PROMPT, List.of(),
+        String systemPrompt = WeeklyReportPrompts.systemPrompt(companyProfileService.current().name());
+        AiAnswer answer = aiClient.generate(new AiPrompt(systemPrompt, List.of(),
                 jsonMapper.writeValueAsString(facts), null, Map.of(), username));
         if (answer.truncated()) {
             log.warn("Rapport hebdomadaire de la semaine du {} incomplet : rédaction coupée par la limite de jetons",

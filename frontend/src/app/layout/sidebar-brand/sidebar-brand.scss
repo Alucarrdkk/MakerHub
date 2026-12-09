@@ -1,0 +1,30 @@
+/* En-tête de la barre latérale : logo MakerHub puis, dessous, nom de l'entreprise cliente.
+   Empilés et centrés verticalement dans la hauteur de la barre du haut, pour que le filet du bas
+   reste aligné avec elle. */
+:host {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  height: var(--app-topbar-height);
+  padding: 0 var(--app-space-5);
+  box-sizing: border-box;
+  color: var(--app-surface);
+  border-bottom: 1px solid var(--app-sidebar-border);
+}
+
+/* Nom de l'entreprise : petit, atténué, sur une ligne (tronqué, le nom complet reste dans l'infobulle).
+   Aligné sous le nom « MakerHub » : décalé de la largeur du pictogramme (2rem, taille par défaut du logo)
+   et de l'écart qui le sépare du nom. */
+.sidebar-company {
+  width: 100%;
+  margin: 0;
+  padding-left: calc(2rem + var(--app-space-3));
+  box-sizing: border-box;
+  overflow: hidden;
+  font-size: var(--app-text-xs);
+  line-height: 1.2;
+  color: var(--app-sidebar-muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
