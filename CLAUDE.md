@@ -158,6 +158,11 @@ Swagger : http://localhost:8080/swagger-ui.html
 - L'IA ne fait jamais de SQL libre : elle appelle des outils (`@Tool`) qui utilisent les services.
   Un bon créé par l'IA reste en `DRAFT` jusqu'à sa validation (ou son approbation au-delà du seuil) par un
   utilisateur ; l'IA ne soumet, n'approuve, ne refuse ni n'annule jamais un bon.
+- Périmètre de l'assistant (bloc « PÉRIMÈTRE », en tête des consignes de `AssistantPrompts`) : uniquement l'entreprise
+  dans MakerHub (stock, produits, prévisions, bons, réceptions, fournisseurs, notifications, rapport, usage de
+  l'application). Hors sujet : refus par la phrase fixe `OFF_TOPIC_REFUSAL`, sans outil ; si le message décrit un danger
+  immédiat, seule la phrase `EMERGENCY_SENTENCE` (« appelez le 112 ») s'ajoute, même à une demande mixte, dont seule la partie
+  métier est traitée. C'est une consigne, pas un filtre infaillible.
 
 ## Choix du LLM
 
@@ -213,3 +218,4 @@ Chaque étape est vérifiée (build, tests, navigateur) avant la suivante.
 | 10 | Paramètres de gestion réglables par le responsable (seuil d'approbation, marge, couverture, hausse inhabituelle, fournisseur d'IA) | fait |
 | 11 | Nouvelle mise en page du PDF des bons de commande (couleurs de l'application, chiffres clés, TVA indicative 21 %) | fait |
 | 12 | Fiche entreprise : le nom, l'adresse et la TVA du client sur les bons de commande, dans le menu et pour l'IA | fait |
+| 13 | Assistant limité aux questions sur l'entreprise (refus fixe hors sujet, 112 seulement en cas de danger) | fait |
