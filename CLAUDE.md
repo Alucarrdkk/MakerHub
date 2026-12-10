@@ -52,6 +52,7 @@ docker compose up --build            # tout lancer (front :4200, API :8080, base
 docker compose up -d db              # base seule, pour développer
 cd backend && ./mvnw spring-boot:run # backend en local
 cd backend && ./mvnw test            # tests backend (Docker doit tourner : base de test Testcontainers)
+cd backend && ./mvnw test -Dtest=AssistantGoldenEvaluation -Dgolden=true  # évaluation réelle de l'assistant (payante, clé requise)
 cd frontend && npm start             # frontend en local (proxy /api -> :8080)
 cd frontend && npx ng build          # build frontend
 docker compose down -v               # repartir d'une base neuve (données de démo recréées au démarrage)
@@ -185,7 +186,10 @@ plus utilisé et `ChatClientAutoConfiguration` est désactivée : `AiConfig` con
 Modèles surchargeables par `ANTHROPIC_MODEL` (défaut `claude-opus-5-5`) et `GEMINI_MODEL` (défaut `gemini-3.5-flash`).
 Le `.env` est lu comme fichier de propriétés : une variable laissée vide vaut « vide », pas la valeur par défaut
 (clés à `not-set`, lignes de modèle commentées, voir `.env.example`). Sans clé (valeur `not-set`), l'application fonctionne et l'IA répond « assistant non configuré » (HTTP 503) ;
-les tests n'utilisent ni clé ni réseau. Ne jamais définir `temperature`, `top-p`, `top-k` ni `tool-choice`
+les tests n'utilisent ni clé ni réseau. Seule exception, lancée à la demande : l'évaluation sur le **jeu de référence**
+(golden dataset, `src/test/resources/golden/assistant-golden.json`, 27 cas notés par `GoldenChecker` sur les sources
+consultées, les brouillons et des faits attendus ; rapport `target/golden-report.md`, seuil 90 %, Claude Haiku par
+défaut). La relancer après tout changement de consignes ou de modèle. Ne jamais définir `temperature`, `top-p`, `top-k` ni `tool-choice`
 (refusés par `claude-opus-5-5`). Conception : `docs/architecture/assistant-ia.md` et `docs/adr/`.
 Coût estimé : sous chaque réponse de l'assistant, jetons de toute la question (boucle d'outils comprise) et coût en
 dollars (`AiCostCalculator`, prix par modèle dans `app.ai.pricing` de `application.yaml`, à tenir à jour ; un modèle
@@ -225,3 +229,4 @@ Chaque étape est vérifiée (build, tests, navigateur) avant la suivante.
 | 12 | Fiche entreprise : le nom, l'adresse et la TVA du client sur les bons de commande, dans le menu et pour l'IA | fait |
 | 13 | Assistant limité aux questions sur l'entreprise (refus fixe hors sujet, 112 seulement en cas de danger) | fait |
 | 14 | Serveur MCP exposant un outil en lecture (produits à commander), protégé par le JWT | fait |
+| 15 | Jeu de référence (golden dataset) de l'assistant et évaluation avec un vrai modèle | fait — 27 / 27 avec Claude Haiku |

@@ -97,3 +97,21 @@ cd backend && ./mvnw test        # Docker doit tourner : base de test PostgreSQL
 ```bash
 cd frontend && npx ng test --watch=false
 ```
+
+Ces tests n'utilisent ni clé d'IA ni réseau : le modèle y est simulé.
+
+## Évaluer l'assistant (jeu de référence)
+
+Un **jeu de référence** (golden dataset) de 27 questions vérifie le comportement de l'assistant avec un **vrai
+modèle** : outils consultés, brouillon créé ou non, faits attendus dans la réponse, refus des questions hors sujet.
+Le fichier est `backend/src/test/resources/golden/assistant-golden.json`. La campagne se lance à la demande (appels
+payants, clé requise dans `.env`) :
+
+```bash
+cd backend && ./mvnw test -Dtest=AssistantGoldenEvaluation -Dgolden=true
+```
+
+Par défaut, elle utilise Claude Haiku (`claude-haiku-5-5`) ; `-Dgolden.model=…` change de modèle Claude,
+`-Dgolden.provider=google-genai` passe à Gemini. Le rapport (score par catégorie, coût, détail des échecs) est écrit
+dans `backend/target/golden-report.md` ; la campagne échoue sous 90 % de réussite (`-Dgolden.threshold=0.9`).
+À relancer après tout changement des consignes de l'assistant ou de modèle.

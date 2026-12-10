@@ -115,7 +115,7 @@ public class AssistantTools {
             + "À utiliser pour une question générale (« comment va le stock ? »).")
     public StockOverview getStockOverview(ToolContext toolContext) {
         AssistantTurn turn = turn(toolContext);
-        turn.addSource("Vue d'ensemble du stock");
+        turn.addSource(SourceLabels.STOCK_OVERVIEW);
         // Rôle de l'utilisateur connecté : mêmes notifications non lues que sur son tableau de bord
         DashboardCounters counters = dashboardService.getDashboard(turn.role()).counters();
         return new StockOverview(counters.outOfStock(), counters.critical(), counters.toOrder(),
@@ -131,7 +131,7 @@ public class AssistantTools {
     public ProductSearchResult findProducts(
             @ToolParam(description = "Texte cherché dans le nom ou la référence du produit (2 à 50 caractères)") String query,
             ToolContext toolContext) {
-        turn(toolContext).addSource("Recherche de produits");
+        turn(toolContext).addSource(SourceLabels.PRODUCT_SEARCH);
         List<ProductResponse> products = productService.findAll(requireQuery(query));
         return new ProductSearchResult(products.size(), products.stream()
                 .limit(MAX_PRODUCT_MATCHES)
@@ -145,7 +145,7 @@ public class AssistantTools {
     public SupplierSearchResult findSuppliers(
             @ToolParam(description = "Texte cherché dans le nom du fournisseur (2 à 50 caractères)") String query,
             ToolContext toolContext) {
-        turn(toolContext).addSource("Recherche de fournisseurs");
+        turn(toolContext).addSource(SourceLabels.SUPPLIER_SEARCH);
         List<SupplierResponse> suppliers = supplierService.search(requireQuery(query));
         return new SupplierSearchResult(suppliers.size(), suppliers.stream()
                 .limit(MAX_SUPPLIER_MATCHES)
@@ -162,7 +162,7 @@ public class AssistantTools {
             @ToolParam(required = false, description = "Identifiant du fournisseur, pour ne garder que ses produits "
                     + "(facultatif)") Long supplierId,
             ToolContext toolContext) {
-        turn(toolContext).addSource("Produits à commander");
+        turn(toolContext).addSource(SourceLabels.PRODUCTS_TO_ORDER);
         // Calcul partagé avec le serveur MCP (StockMcpTools) : mêmes chiffres des deux côtés
         return productsToOrderFinder.find(supplierId);
     }
@@ -173,7 +173,7 @@ public class AssistantTools {
     public ProductDetail getProductDetail(
             @ToolParam(description = "Identifiant du produit (obtenu avec findProducts)") Long productId,
             ToolContext toolContext) {
-        turn(toolContext).addSource("Détail d'un produit");
+        turn(toolContext).addSource(SourceLabels.PRODUCT_DETAIL);
         ProductResponse product = productService.findById(productId);
         // Prévision EXACTE pour le ratio (même base que la règle « consommation inhabituelle »), arrondie
         // ensuite par ForecastMapper pour l'affichage, comme sur la page Prévisions
@@ -206,7 +206,7 @@ public class AssistantTools {
             @ToolParam(description = "Identifiant du produit (obtenu avec findProducts)") Long productId,
             @ToolParam(required = false, description = "Nombre de mouvements, de 1 à 20 (10 par défaut)") Integer limit,
             ToolContext toolContext) {
-        turn(toolContext).addSource("Mouvements de stock");
+        turn(toolContext).addSource(SourceLabels.STOCK_MOVEMENTS);
         // Lu d'abord : un produit inconnu donne une erreur claire plutôt qu'un historique vide
         ProductResponse product = productService.findById(productId);
         int size = limit == null ? DEFAULT_MOVEMENTS : Math.clamp(limit, 1, MAX_MOVEMENTS);
@@ -225,7 +225,7 @@ public class AssistantTools {
             + "tête, bons soumis qui attendent l'approbation d'un responsable (« Quels bons attendent mon "
             + "approbation ? ») et brouillons. Renvoie au plus 20 bons attendus, 10 bons à approuver et 10 brouillons.")
     public OpenOrders getOpenOrders(ToolContext toolContext) {
-        turn(toolContext).addSource("Bons de commande en cours");
+        turn(toolContext).addSource(SourceLabels.OPEN_ORDERS);
         LocalDate today = LocalDate.now(clock);
         List<PurchaseOrderSummary> awaiting = purchaseOrderService.findAwaitingDelivery();
         PageResponse<PurchaseOrderSummary> pendingApproval =
@@ -248,7 +248,7 @@ public class AssistantTools {
     public OrderDetail getOrderDetail(
             @ToolParam(description = "Référence du bon, au format BC-AAAA-NNNN") String reference,
             ToolContext toolContext) {
-        turn(toolContext).addSource("Détail d'un bon de commande");
+        turn(toolContext).addSource(SourceLabels.ORDER_DETAIL);
         PurchaseOrderDetail order = purchaseOrderService.findByReference(reference);
         return new OrderDetail(
                 order.reference(), StatusLabels.of(order.status()), order.supplierName(),
@@ -269,7 +269,7 @@ public class AssistantTools {
             @ToolParam(description = "Identifiant du fournisseur (obtenu avec findSuppliers)") Long supplierId,
             ToolContext toolContext) {
         AssistantTurn turn = turn(toolContext);
-        turn.addSource("Préparation d'un brouillon");
+        turn.addSource(SourceLabels.DRAFT_PREPARATION);
         // Lu d'abord : nom du fournisseur pour la réponse, et erreur claire s'il n'existe pas
         String supplierName = supplierService.findById(supplierId).name();
         // L'auteur du brouillon est l'utilisateur connecté, transmis par le serveur (jamais choisi par le modèle)
