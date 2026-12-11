@@ -12,7 +12,7 @@ import {
   viewChild,
 } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
-import { FormControl, ReactiveFormsModule, Validators } from '@angular/forms';
+import { FormControl, FormGroup, FormGroupDirective, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
@@ -90,6 +90,7 @@ export class Assistant {
 
   private readonly questionField = viewChild<ElementRef<HTMLTextAreaElement>>('questionField');
   private readonly conversation = viewChild<ElementRef<HTMLElement>>('conversation');
+  private readonly composerForm = viewChild(FormGroupDirective);
 
   readonly suggestions = SUGGESTIONS;
   readonly thinkingMessage = THINKING_MESSAGE;
@@ -113,6 +114,11 @@ export class Assistant {
     nonNullable: true,
     validators: [Validators.required, notBlank, Validators.maxLength(QUESTION_MAX_LENGTH)],
   });
+  /**
+   * Le formulaire de saisie : sans [formGroup], (ngSubmit) ne se déclenche jamais et le bouton
+   * « Envoyer » soumettrait le formulaire à l'ancienne, ce qui recharge la page et perd la question.
+   */
+  readonly composer = new FormGroup({ question: this.question });
   readonly questionLength = toSignal(this.question.valueChanges.pipe(map((text) => text.length)), {
     initialValue: 0,
   });
@@ -160,8 +166,16 @@ export class Assistant {
   /** Envoie la question saisie ; le champ n'est vidé que si elle est réellement partie. */
   send(): void {
     if (this.question.valid && this.store.ask(this.question.value)) {
-      this.question.reset();
+      this.clearQuestion();
     }
+  }
+
+  /**
+   * Vide le champ et oublie que le formulaire a été soumis : sinon Material affiche le champ vide en
+   * erreur (rouge) juste après un envoi par le bouton.
+   */
+  private clearQuestion(): void {
+    this.composerForm()?.resetForm();
   }
 
   /** Entrée envoie ; Maj+Entrée insère un retour à la ligne (comportement par défaut, non intercepté). */
@@ -195,7 +209,7 @@ export class Assistant {
 
   newConversation(): void {
     this.store.reset();
-    this.question.reset();
+    this.clearQuestion();
   }
 
   /**
