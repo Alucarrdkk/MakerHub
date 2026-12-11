@@ -129,7 +129,7 @@
 
       <p class="visually-hidden" aria-live="polite">{{ announcement() }}</p>
 
-      <form class="composer" (ngSubmit)="send()">
+      <form class="composer" [formGroup]="composer" (ngSubmit)="send()">
         <mat-form-field class="composer-field" subscriptSizing="dynamic">
           <mat-label>Votre question</mat-label>
           <textarea

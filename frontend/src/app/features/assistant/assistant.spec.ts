@@ -168,6 +168,25 @@ describe('Assistant', () => {
     http.expectOne(CHAT_URL).flush(chatResponse());
   });
 
+  it('envoie avec le bouton « Envoyer », sans recharger la page', () => {
+    openPage(true);
+    const field = element().querySelector('textarea') as HTMLTextAreaElement;
+    field.value = 'Quels produits commander ?';
+    field.dispatchEvent(new Event('input'));
+    render();
+
+    const submit = new Event('submit', { cancelable: true });
+    element().querySelector('form.composer')?.dispatchEvent(submit);
+    render();
+
+    // Envoi natif bloqué : sinon le navigateur rechargerait la page.
+    expect(submit.defaultPrevented).toBe(true);
+    http.expectOne(CHAT_URL).flush(chatResponse());
+    render();
+    // Le champ vidé après l'envoi n'est pas affiché en erreur.
+    expect(element().querySelector('.mat-form-field-invalid')).toBeNull();
+  });
+
   it('annonce l’attente puis la réponse dans la zone aria-live permanente', () => {
     openPage(true);
     const liveRegion = () => element().querySelector('[aria-live="polite"]')?.textContent?.trim();
