@@ -105,7 +105,7 @@ class WeeklyReportIntegrationTest extends AiIntegrationTest {
         Prompt prompt = model.lastPrompt();
         List<Message> messages = prompt.getInstructions();
         assertThat(messages).extracting(Message::getMessageType).containsExactly(MessageType.SYSTEM, MessageType.USER);
-        assertThat(messages.getFirst().getText()).isEqualTo(WeeklyReportPrompts.systemPrompt("Atelier Dupont"));
+        assertThat(messages.getFirst().getText()).isEqualTo(WeeklyReportPrompts.systemPrompt("Imprim3D"));
         JsonNode sent = jsonMapper.readTree(messages.get(1).getText());
         JsonNode expected = jsonMapper.readTree(jsonMapper.writeValueAsString(factsService.calculate(week)));
         assertThat(sent).isEqualTo(expected);
@@ -118,7 +118,7 @@ class WeeklyReportIntegrationTest extends AiIntegrationTest {
 
     @Test
     void systemPrompt_isFrenchAndForbidsInventedData() {
-        assertThat(WeeklyReportPrompts.systemPrompt("Atelier Dupont")).contains(
+        assertThat(WeeklyReportPrompts.systemPrompt("Imprim3D")).contains(
                 "c'est ta SEULE source",
                 "N'ajoute aucun",
                 "chiffre, produit, fournisseur ou bon qui n'y figure pas",
@@ -135,7 +135,7 @@ class WeeklyReportIntegrationTest extends AiIntegrationTest {
      */
     @Test
     void systemPrompt_neverInvitesToCopyAnInstructionNorToMixUnits() {
-        assertThat(WeeklyReportPrompts.systemPrompt("Atelier Dupont"))
+        assertThat(WeeklyReportPrompts.systemPrompt("Imprim3D"))
                 .contains("Termine cette section par la phrase",
                         "recopiée exactement : « " + WeeklyReportPrompts.ORDERS_REMINDER + " »")
                 .contains("recopie ces libellés",

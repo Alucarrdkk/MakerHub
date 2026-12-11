@@ -7,7 +7,7 @@ import {
 } from './company';
 
 const SAVED: Company = {
-  name: 'Atelier Dupont',
+  name: 'Imprim3D',
   addressLine: 'Rue des Forges 12',
   postalCode: '4000',
   city: 'Liège',
@@ -24,7 +24,7 @@ const SAVED: Company = {
 describe('Modèle de la fiche entreprise', () => {
   it('recopie la fiche dans le formulaire, champs null en chaînes vides', () => {
     expect(toCompanyFormValue(SAVED)).toEqual({
-      name: 'Atelier Dupont',
+      name: 'Imprim3D',
       addressLine: 'Rue des Forges 12',
       postalCode: '4000',
       city: 'Liège',
@@ -36,9 +36,9 @@ describe('Modèle de la fiche entreprise', () => {
   });
 
   it('retire les espaces et envoie null pour un champ vide ou blanc', () => {
-    const value = { ...toCompanyFormValue(SAVED), name: '  Atelier Dupont ', email: '   ' };
+    const value = { ...toCompanyFormValue(SAVED), name: '  Imprim3D ', email: '   ' };
     expect(toCompanyRequest(value)).toEqual({
-      name: 'Atelier Dupont',
+      name: 'Imprim3D',
       addressLine: 'Rue des Forges 12',
       postalCode: '4000',
       city: 'Liège',

@@ -29,7 +29,7 @@ describe('CompanyService', () => {
 
   it('enregistre la fiche avec PUT, champs vides à null', () => {
     const body: CompanyRequest = {
-      name: 'Atelier Dupont',
+      name: 'Imprim3D',
       addressLine: 'Rue des Forges 12',
       postalCode: '4000',
       city: 'Liège',

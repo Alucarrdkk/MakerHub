@@ -107,7 +107,7 @@ class WeeklyReportServiceTest {
         ArgumentCaptor<AiPrompt> prompt = ArgumentCaptor.forClass(AiPrompt.class);
         verify(aiClient).generate(prompt.capture());
         // Consignes rédigées pour l'entreprise de la fiche
-        assertThat(prompt.getValue().systemPrompt()).isEqualTo(WeeklyReportPrompts.systemPrompt("Atelier Dupont"));
+        assertThat(prompt.getValue().systemPrompt()).isEqualTo(WeeklyReportPrompts.systemPrompt("Imprim3D"));
         assertThat(prompt.getValue().history()).isEmpty();
         assertThat(prompt.getValue().tools()).isNull();
         assertThat(prompt.getValue().toolContext()).isEmpty();

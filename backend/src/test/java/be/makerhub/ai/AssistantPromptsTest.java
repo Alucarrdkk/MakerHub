@@ -19,7 +19,7 @@ import be.makerhub.user.Role;
 class AssistantPromptsTest {
 
     private static final ManagementSettings SETTINGS = SettingsTestData.DEFAULT_SETTINGS;
-    private static final String COMPANY = "Atelier Dupont";
+    private static final String COMPANY = "Imprim3D";
 
     private final String prompt = AssistantPrompts.systemPrompt(LocalDate.of(2026, 11, 30),
             ZoneId.of("Europe/Brussels"), COMPANY, "Marc Magasinier", Role.MAGASINIER, SETTINGS);
@@ -183,11 +183,11 @@ class AssistantPromptsTest {
         String other = AssistantPrompts.systemPrompt(LocalDate.of(2026, 11, 30), ZoneId.of("Europe/Brussels"),
                 "Fablab de Namur", "Marc Magasinier", Role.MAGASINIER, SETTINGS);
 
-        assertThat(prompt).contains("CONTEXTE\n", "- Entreprise : « Atelier Dupont ».\n")
+        assertThat(prompt).contains("CONTEXTE\n", "- Entreprise : « Imprim3D ».\n")
                 .doesNotContain("d'un atelier");
         assertThat(other).startsWith("Tu es l'assistant de MakerHub")
                 .contains("- Entreprise : « Fablab de Namur ».\n")
-                .doesNotContain("Atelier Dupont");
+                .doesNotContain("Imprim3D");
     }
 
     /**

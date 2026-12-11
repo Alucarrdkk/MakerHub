@@ -35,7 +35,7 @@ function company(overrides: Partial<Company> = {}): Company {
 }
 
 const COMPLETED = company({
-  name: 'Atelier Dupont',
+  name: 'Imprim3D',
   addressLine: 'Rue des Forges 12',
   postalCode: '4000',
   city: 'Liège',
@@ -113,7 +113,7 @@ describe('CompanyCard', () => {
     fixture.detectChanges();
 
     expect(card.form.getRawValue()).toEqual({
-      name: 'Atelier Dupont',
+      name: 'Imprim3D',
       addressLine: 'Rue des Forges 12',
       postalCode: '4000',
       city: 'Liège',
@@ -192,7 +192,7 @@ describe('CompanyCard', () => {
 
   it('envoie la fiche (vides à null), affiche le toast et met à jour le nom du menu', () => {
     openWith(company());
-    card.form.controls.name.setValue('  Atelier Dupont ');
+    card.form.controls.name.setValue('  Imprim3D ');
     card.form.controls.city.setValue('Liège');
     fixture.detectChanges();
     saveButton()!.click();
@@ -201,7 +201,7 @@ describe('CompanyCard', () => {
     const request = http.expectOne(URL);
     expect(request.request.method).toBe('PUT');
     expect(request.request.body).toEqual({
-      name: 'Atelier Dupont',
+      name: 'Imprim3D',
       addressLine: null,
       postalCode: null,
       city: 'Liège',
@@ -214,7 +214,7 @@ describe('CompanyCard', () => {
 
     request.flush(
       company({
-        name: 'Atelier Dupont',
+        name: 'Imprim3D',
         city: 'Liège',
         needsSetup: false,
         updatedAt: '2026-12-07T14:05:00',
@@ -224,7 +224,7 @@ describe('CompanyCard', () => {
     fixture.detectChanges();
 
     expect(toastSuccess).toHaveBeenCalledWith("Fiche de l'entreprise enregistrée.");
-    expect(setName).toHaveBeenCalledWith('Atelier Dupont');
+    expect(setName).toHaveBeenCalledWith('Imprim3D');
     expect(text()).toContain('Dernière modification par Rita Responsable le 07/12/2026 à 14:05');
     expect(text()).not.toContain('pas encore complétée');
     expect(saveButton()!.disabled).toBe(true);

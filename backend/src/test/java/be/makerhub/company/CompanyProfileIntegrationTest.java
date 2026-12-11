@@ -29,7 +29,7 @@ import be.makerhub.IntegrationTest;
 /**
  * Fiche de l'entreprise par l'API, sur une vraie base : droits (lecture pour tous, modification par le responsable),
  * validation, auteur de la modification, et nom imprimé sur le PDF des bons dès la modification.
- * Fiche de la base de test : celle des données de démonstration (Atelier Dupont, jamais modifiée par l'API).
+ * Fiche de la base de test : celle des données de démonstration (Imprim3D, jamais modifiée par l'API).
  * Chaque test est annulé à la fin (rollback) : la fiche de démonstration est rétablie pour les autres tests.
  */
 class CompanyProfileIntegrationTest extends IntegrationTest {
@@ -65,13 +65,13 @@ class CompanyProfileIntegrationTest extends IntegrationTest {
             mockMvc.perform(get("/api/company").header(HttpHeaders.AUTHORIZATION, bearer))
                     .andExpect(status().isOk())
                     .andExpect(jsonPath("$", aMapWithSize(11)))
-                    .andExpect(jsonPath("$.name").value("Atelier Dupont"))
+                    .andExpect(jsonPath("$.name").value("Imprim3D"))
                     .andExpect(jsonPath("$.addressLine").value("Rue de l'Atelier 12"))
                     .andExpect(jsonPath("$.postalCode").value("1000"))
                     .andExpect(jsonPath("$.city").value("Bruxelles"))
                     .andExpect(jsonPath("$.country").value("Belgique"))
                     .andExpect(jsonPath("$.vatNumber").value("BE 0123.456.789"))
-                    .andExpect(jsonPath("$.email").value("magasin@atelier-dupont.example"))
+                    .andExpect(jsonPath("$.email").value("magasin@imprim3d.example"))
                     .andExpect(jsonPath("$.phone").value("+32 2 123 45 67"))
                     .andExpect(jsonPath("$.needsSetup").value(false))
                     .andExpect(jsonPath("$.updatedAt").value(nullValue()))
@@ -134,7 +134,7 @@ class CompanyProfileIntegrationTest extends IntegrationTest {
                 .andExpect(jsonPath("$.message").value(ROUTE_FORBIDDEN));
 
         mockMvc.perform(get("/api/company").header(HttpHeaders.AUTHORIZATION, storekeeper))
-                .andExpect(jsonPath("$.name").value("Atelier Dupont"))
+                .andExpect(jsonPath("$.name").value("Imprim3D"))
                 .andExpect(jsonPath("$.updatedByName").value(nullValue()));
     }
 
@@ -196,7 +196,7 @@ class CompanyProfileIntegrationTest extends IntegrationTest {
         String text = pdfText(firstReceivedOrderId());
 
         assertThat(text).contains("Société coopérative des", "…", "Généré avec MakerHub")
-                .doesNotContain("Atelier Dupont", "TVA :", "Rue de l'Atelier");
+                .doesNotContain("Imprim3D", "TVA :", "Rue de l'Atelier");
     }
 
     // ---------- Outils ----------
