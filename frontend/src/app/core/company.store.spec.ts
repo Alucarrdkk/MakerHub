@@ -64,14 +64,14 @@ describe('CompanyStore', () => {
 
   it('charge le nom une fois l’utilisateur connecté', () => {
     connect(RITA);
-    http.expectOne(URL).flush(company('Atelier Dupont'));
+    http.expectOne(URL).flush(company('Imprim3D'));
 
-    expect(store.companyName()).toBe('Atelier Dupont');
+    expect(store.companyName()).toBe('Imprim3D');
   });
 
   it('ne relit pas la fiche quand le même utilisateur est relu (nom de compte modifié)', () => {
     connect(RITA);
-    http.expectOne(URL).flush(company('Atelier Dupont'));
+    http.expectOne(URL).flush(company('Imprim3D'));
 
     connect({ ...RITA, fullName: 'Rita Dupont' });
     http.expectNone(URL);
@@ -79,14 +79,14 @@ describe('CompanyStore', () => {
 
   it('vide le nom à la déconnexion et le relit pour le compte suivant', () => {
     connect(RITA);
-    http.expectOne(URL).flush(company('Atelier Dupont'));
+    http.expectOne(URL).flush(company('Imprim3D'));
 
     connect(null);
     expect(store.companyName()).toBeNull();
 
     connect(MARC);
-    http.expectOne(URL).flush(company('Atelier Dupont'));
-    expect(store.companyName()).toBe('Atelier Dupont');
+    http.expectOne(URL).flush(company('Imprim3D'));
+    expect(store.companyName()).toBe('Imprim3D');
   });
 
   it('ignore une réponse arrivée après la déconnexion', () => {
@@ -114,7 +114,7 @@ describe('CompanyStore', () => {
     connect(RITA);
     http.expectOne(URL).flush(company('Mon entreprise'));
 
-    store.setName('Atelier Dupont');
-    expect(store.companyName()).toBe('Atelier Dupont');
+    store.setName('Imprim3D');
+    expect(store.companyName()).toBe('Imprim3D');
   });
 });

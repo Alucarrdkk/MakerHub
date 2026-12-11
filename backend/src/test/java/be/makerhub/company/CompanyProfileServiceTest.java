@@ -55,13 +55,13 @@ class CompanyProfileServiceTest {
     void find_returnsEveryFieldOfTheProfile() {
         CompanyProfileResponse response = service.find();
 
-        assertThat(response.name()).isEqualTo("Atelier Dupont");
+        assertThat(response.name()).isEqualTo("Imprim3D");
         assertThat(response.addressLine()).isEqualTo("Rue de l'Atelier 12");
         assertThat(response.postalCode()).isEqualTo("1000");
         assertThat(response.city()).isEqualTo("Bruxelles");
         assertThat(response.country()).isEqualTo("Belgique");
         assertThat(response.vatNumber()).isEqualTo("BE 0123.456.789");
-        assertThat(response.email()).isEqualTo("magasin@atelier-dupont.example");
+        assertThat(response.email()).isEqualTo("magasin@imprim3d.example");
         assertThat(response.phone()).isEqualTo("+32 2 123 45 67");
         assertThat(response.needsSetup()).isFalse();
         assertThat(response.updatedByName()).isNull();
@@ -141,6 +141,6 @@ class CompanyProfileServiceTest {
 
     private static CompanyProfileRequest request(String name) {
         return new CompanyProfileRequest(name, "Rue de l'Atelier 12", "1000", "Bruxelles", "Belgique",
-                "BE 0123.456.789", "magasin@atelier-dupont.example", "+32 2 123 45 67");
+                "BE 0123.456.789", "magasin@imprim3d.example", "+32 2 123 45 67");
     }
 }

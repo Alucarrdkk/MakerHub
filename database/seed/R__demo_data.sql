@@ -5,7 +5,7 @@
 -- Contenu :
 --   1. les deux comptes de démo (toujours insérés, sans doublon) ;
 --   2. un atelier complet, chargé UNIQUEMENT dans une base vide (aucun produit) :
---      la fiche de l'entreprise fictive « Atelier Dupont » (table company_profile, V11),
+--      la fiche de l'entreprise fictive « Imprim3D » (table company_profile, V11),
 --      5 fournisseurs, 26 produits, et près de trois ans d'historique (mouvements de stock,
 --      bons de commande, réceptions, régularisations d'inventaire), daté par rapport au jour
 --      de création de la base.
@@ -116,13 +116,13 @@ BEGIN
     --    inventés. updated_at / updated_by restent NULL : la fiche n'a encore été modifiée par personne.
     -- ---------------------------------------------------------------------------------------------
     UPDATE company_profile
-    SET name         = 'Atelier Dupont',
+    SET name         = 'Imprim3D',
         address_line = 'Rue de l''Atelier 12',
         postal_code  = '1000',
         city         = 'Bruxelles',
         country      = 'Belgique',
         vat_number   = 'BE 0123.456.789',
-        email        = 'magasin@atelier-dupont.example',
+        email        = 'magasin@imprim3d.example',
         phone        = '+32 2 123 45 67'
     WHERE id = 1;
 

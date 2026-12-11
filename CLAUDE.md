@@ -110,7 +110,7 @@ Swagger : http://localhost:8080/swagger-ui.html — serveur MCP : http://localho
   carte « Entreprise » de la page Paramètres (`GET /api/company` pour les deux rôles, `PUT` pour le responsable seul).
   Elle figure sur le PDF des bons (bandeau, carte « Émetteur » ; pied « Généré avec MakerHub »), sous le logo de la barre
   latérale et dans les consignes de l'IA (passée par `AssistantPrompts.safeName` : une donnée, jamais une consigne).
-  Valeur d'installation « Mon entreprise » (`needsSetup`) ; la démo pose « Atelier Dupont » (coordonnées fictives).
+  Valeur d'installation « Mon entreprise » (`needsSetup`) ; la démo pose « Imprim3D » (coordonnées fictives).
   Une installation par entreprise : pas de multi-entreprise dans une même base.
 - Paramètres de gestion (`settings`, `AppSettingsService.current()`) : seuil d'approbation, marge « À commander »,
   jours de couverture, coefficient de hausse inhabituelle et fournisseur d'IA vivent dans la table à une ligne `app_settings`

@@ -182,7 +182,7 @@ class AssistantServiceTest {
                 .contains("Nous sommes le lundi 30/11/2026 (fuseau Europe/Brussels)")
                 .contains("Utilisateur connecté : Rita Responsable (responsable)")
                 // Nom de l'entreprise lu dans sa fiche
-                .contains("- Entreprise : « Atelier Dupont ».")
+                .contains("- Entreprise : « Imprim3D ».")
                 // Seuil lu dans la configuration (via PurchaseOrderService), jamais écrit dans les consignes
                 .contains("Seuil d'approbation des bons de commande : 500,00");
     }

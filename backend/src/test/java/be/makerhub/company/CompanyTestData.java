@@ -7,9 +7,9 @@ package be.makerhub.company;
 public final class CompanyTestData {
 
     /** Mêmes valeurs que la base de test (seed). */
-    public static final CompanyIdentity DEMO_COMPANY = new CompanyIdentity("Atelier Dupont",
+    public static final CompanyIdentity DEMO_COMPANY = new CompanyIdentity("Imprim3D",
             "Rue de l'Atelier 12", "1000", "Bruxelles", "Belgique", "BE 0123.456.789",
-            "magasin@atelier-dupont.example", "+32 2 123 45 67");
+            "magasin@imprim3d.example", "+32 2 123 45 67");
 
     private CompanyTestData() {
     }
