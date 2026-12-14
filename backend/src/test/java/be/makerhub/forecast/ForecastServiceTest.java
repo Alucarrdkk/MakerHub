@@ -102,6 +102,27 @@ class ForecastServiceTest {
         assertThat(response.unusualConsumption()).isFalse();
     }
 
+    /**
+     * Même produit que ci-dessus (rupture dans 6,43 jours), mais avec son propre délai de 7 jours alors que le
+     * délai habituel du fournisseur est de 4 jours : c'est le délai du produit qui décide du statut.
+     * Avec celui du fournisseur, le produit serait seulement « à commander ».
+     */
+    @Test
+    void findByProductId_usesTheProductLeadTimeRatherThanTheSupplierOne() {
+        Product product = product(1L, "PLA blanc", 3, 5);
+        product.setLeadTimeDays(7);
+        when(productService.getProduct(1L)).thenReturn(product);
+        when(stockMovementRepository.sumOutflowsByProductSince(1L, SINCE_30_DAYS))
+                .thenReturn(List.of(new ProductOutflow(1L, 14)));
+        when(stockMovementRepository.sumOutflowsByProductSince(1L, SINCE_7_DAYS)).thenReturn(List.of());
+
+        ForecastResponse response = forecastService.findByProductId(1L);
+
+        assertThat(response.leadTimeDays()).isEqualTo(7);
+        // 6,43 jours avant rupture < 7 jours de délai : la commande arriverait trop tard
+        assertThat(response.status()).isEqualTo(ForecastStatus.CRITICAL);
+    }
+
     @Test
     void findByProductId_roundsDaysDownSoThatDisplayedDaysMatchTheDate() {
         // 750 ÷ 30 = 25 par jour ; 124 ÷ 25 = 4,96 jours exacts
@@ -225,7 +246,7 @@ class ForecastServiceTest {
      * un mouvement) : le test écrit directement ces champs pour simuler un produit relu en base.
      */
     private static Product product(Long id, String name, int stock, int minThreshold) {
-        Product product = new Product("SKU-" + id, name, "bobine", minThreshold, 1, BigDecimal.ONE, VatRate.STANDARD, SUPPLIER);
+        Product product = new Product("SKU-" + id, name, "bobine", minThreshold, 1, BigDecimal.ONE, VatRate.STANDARD, SUPPLIER.getLeadTimeDays(), SUPPLIER);
         ReflectionTestUtils.setField(product, "id", id);
         ReflectionTestUtils.setField(product, "currentStock", stock);
         return product;

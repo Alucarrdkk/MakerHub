@@ -146,6 +146,7 @@ class ProductIntegrationTest extends IntegrationTest {
                 .andExpect(jsonPath("$.fieldErrors.packSize").exists())
                 .andExpect(jsonPath("$.fieldErrors.unitPrice").exists())
                 .andExpect(jsonPath("$.fieldErrors.vatRate").value("Le taux de TVA est obligatoire"))
+                .andExpect(jsonPath("$.fieldErrors.leadTimeDays").value("Le délai de livraison est obligatoire"))
                 .andExpect(jsonPath("$.fieldErrors.supplierId").exists());
     }
 
@@ -195,6 +196,64 @@ class ProductIntegrationTest extends IntegrationTest {
                 .andExpect(jsonPath("$.vatRate").value(21));
     }
 
+    /** Délai obligatoire, entre 0 et 365 jours (mêmes bornes que la contrainte ck_products_lead_time_days, V13). */
+    @Test
+    void create_withMissingOrOutOfRangeLeadTime_returns400() throws Exception {
+        String bearer = bearerTokenFor(MAGASINIER, MAGASINIER_PASSWORD);
+        long supplierId = supplierIdByName(bearer, "Visserie Express");
+        String valid = productJson("VIS-DEL-01", supplierId);
+
+        mockMvc.perform(post("/api/products").header(HttpHeaders.AUTHORIZATION, bearer)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(valid.replace("\"leadTimeDays\": 2, ", "")))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.fieldErrors.leadTimeDays").value("Le délai de livraison est obligatoire"));
+        for (String invalid : new String[] {"-1", "366"}) {
+            mockMvc.perform(post("/api/products").header(HttpHeaders.AUTHORIZATION, bearer)
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(valid.replace("\"leadTimeDays\": 2", "\"leadTimeDays\": " + invalid)))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.fieldErrors.leadTimeDays")
+                            .value("Le délai doit être compris entre 0 et 365 jours"));
+        }
+    }
+
+    /**
+     * Le délai du produit est enregistré tel quel, même s'il diffère du délai habituel du fournisseur (2 jours
+     * chez Visserie Express), puis modifiable comme le reste de la fiche ; les bornes 0 et 365 sont acceptées.
+     */
+    @Test
+    void createAndUpdate_withOwnLeadTime_storesAndReturnsIt() throws Exception {
+        String bearer = bearerTokenFor(MAGASINIER, MAGASINIER_PASSWORD);
+        long supplierId = supplierIdByName(bearer, "Visserie Express");
+
+        String body = mockMvc.perform(post("/api/products").header(HttpHeaders.AUTHORIZATION, bearer)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(productJson("VIS-DEL-02", supplierId).replace("\"leadTimeDays\": 2", "\"leadTimeDays\": 365")))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.leadTimeDays").value(365))
+                .andReturn().getResponse().getContentAsString();
+        long id = ((Number) JsonPath.read(body, "$.id")).longValue();
+        assertThat(jdbcTemplate.queryForObject("SELECT lead_time_days FROM products WHERE id = ?", Integer.class, id))
+                .isEqualTo(365);
+
+        mockMvc.perform(put("/api/products/" + id).header(HttpHeaders.AUTHORIZATION, bearer)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(productJson("VIS-DEL-02", supplierId).replace("\"leadTimeDays\": 2", "\"leadTimeDays\": 0")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.leadTimeDays").value(0));
+    }
+
+    /** Produits du jeu de démonstration : leur délai est celui de leur fournisseur (seed et migration V13). */
+    @Test
+    void findById_onDemoProduct_hasTheLeadTimeOfItsSupplier() throws Exception {
+        String bearer = bearerTokenFor(MAGASINIER, MAGASINIER_PASSWORD);
+
+        mockMvc.perform(get("/api/products/" + productIdBySku(bearer, "ELE-ESP32")).header(HttpHeaders.AUTHORIZATION, bearer))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.leadTimeDays").value(10));
+    }
+
     @Test
     void create_withThresholdOrPackSizeAboveLimit_returns400() throws Exception {
         // Au-delà d'un million, ces valeurs feraient déborder le calcul de la quantité proposée
@@ -205,7 +264,7 @@ class ProductIntegrationTest extends IntegrationTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"sku": "BIG-001", "name": "Produit démesuré", "unit": "pièce",
-                                 "minThreshold": 1000001, "packSize": 1000001, "unitPrice": 1, "vatRate": 21, "supplierId": %d}
+                                 "minThreshold": 1000001, "packSize": 1000001, "unitPrice": 1, "vatRate": 21, "leadTimeDays": 2, "supplierId": %d}
                                 """.formatted(supplierId)))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.fieldErrors.minThreshold").value("Le seuil minimum ne peut pas dépasser 1 000 000"))
@@ -221,7 +280,7 @@ class ProductIntegrationTest extends IntegrationTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"sku": "BIG-002", "name": "Produit à la limite", "unit": "pièce",
-                                 "minThreshold": 1000000, "packSize": 1000000, "unitPrice": 1, "vatRate": 21, "supplierId": %d}
+                                 "minThreshold": 1000000, "packSize": 1000000, "unitPrice": 1, "vatRate": 21, "leadTimeDays": 2, "supplierId": %d}
                                 """.formatted(supplierId)))
                 .andExpect(status().isCreated());
     }
@@ -335,7 +394,7 @@ class ProductIntegrationTest extends IntegrationTest {
     private static String productJson(String sku, long supplierId) {
         return """
                 {"sku": "%s", "name": "Vis CHC M5", "unit": "pièce", "minThreshold": 100,
-                 "packSize": 50, "unitPrice": 0.18, "vatRate": 21, "supplierId": %d}
+                 "packSize": 50, "unitPrice": 0.18, "vatRate": 21, "leadTimeDays": 2, "supplierId": %d}
                 """.formatted(sku, supplierId);
     }
 }

@@ -198,8 +198,9 @@ BEGIN
     ('BOI-PEU-3MM',  'Panneau peuplier 3 mm pour découpe laser (60 x 40 cm)', 'pièce', 18, 20, 10, 3.20,  'Matériaux Laser Wallonie', 690,  0.80, 2,  40,  2, 2,  1, 6);
 
     -- Le stock actuel est posé directement : l'historique reconstitué ci-dessous y mène exactement
-    INSERT INTO products (sku, name, unit, current_stock, min_threshold, pack_size, unit_price, supplier_id)
-    SELECT dp.sku, dp.name, dp.unit, dp.stock, dp.min_threshold, dp.pack_size, dp.unit_price, s.id
+    -- Délai du produit (V13) = délai habituel de son fournisseur : le profil de démonstration ne change pas
+    INSERT INTO products (sku, name, unit, current_stock, min_threshold, pack_size, unit_price, lead_time_days, supplier_id)
+    SELECT dp.sku, dp.name, dp.unit, dp.stock, dp.min_threshold, dp.pack_size, dp.unit_price, s.lead_time_days, s.id
     FROM demo_products dp
     -- Fournisseur retrouvé par son nom : les id générés peuvent différer d'une base à l'autre
     JOIN suppliers s ON lower(s.name) = lower(dp.supplier_name);
@@ -492,7 +493,8 @@ BEGIN
     WHERE o.status = 'CANCELLED';
 
     -- Dates des bons historiques : validation entre 9 h 30 et 12 h (heure de Bruxelles), brouillon créé
-    -- 5 à 90 minutes plus tôt ; livraison prévue = jour de validation + délai du fournisseur (règle de l'application)
+    -- 5 à 90 minutes plus tôt ; livraison prévue = jour de validation + délai le plus long des produits du bon
+    -- (ici égal à celui du fournisseur : chaque produit de démo reçoit le délai de son fournisseur)
     UPDATE demo_orders o
     SET validated_at = (o.order_day + interval '9 hours 30 minutes'
                         + make_interval(mins => (pg_temp.demo_alea(o.supplier_id || '|' || o.order_day || '|heure') * 150)::int))

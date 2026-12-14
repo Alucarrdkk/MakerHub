@@ -27,7 +27,7 @@ public final class ForecastCalculator {
      *
      * @param currentStock   stock actuel
      * @param minThreshold   seuil minimum du produit
-     * @param leadTimeDays   délai de livraison du fournisseur, en jours
+     * @param leadTimeDays   délai de livraison du produit, en jours
      * @param outLast30Days  total des sorties des 30 derniers jours
      * @param outLast7Days   total des sorties des 7 derniers jours
      * @param today          date du jour (fournie par l'appelant pour rester déterministe)

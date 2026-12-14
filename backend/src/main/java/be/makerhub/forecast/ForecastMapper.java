@@ -29,7 +29,7 @@ public final class ForecastMapper {
                 product.getCurrentStock(),
                 product.getMinThreshold(),
                 product.getSupplier().getName(),
-                product.getSupplier().getLeadTimeDays(),
+                product.getLeadTimeDays(),
                 round(forecast.averageDailyConsumption(), 2),
                 round(forecast.recentDailyConsumption(), 2),
                 forecast.daysUntilStockout() == null ? null : roundDown(forecast.daysUntilStockout(), 1),

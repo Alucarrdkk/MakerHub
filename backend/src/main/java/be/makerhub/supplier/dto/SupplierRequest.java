@@ -12,6 +12,7 @@ import jakarta.validation.constraints.Size;
  * E-mail et téléphone sont facultatifs : une chaîne vide est acceptée (@Email laisse passer "")
  * et enregistrée comme null par le service.
  * Integer plutôt que int pour le délai : un champ absent arrive null et déclenche @NotNull au lieu de valoir 0.
+ * leadTimeDays est le délai habituel, proposé à la création d'un produit (aucun calcul ne l'utilise).
  */
 public record SupplierRequest(
         @NotBlank(message = "Le nom est obligatoire")

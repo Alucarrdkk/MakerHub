@@ -36,7 +36,7 @@ function order(overrides: Partial<PurchaseOrderDetail> = {}): PurchaseOrderDetai
     submittedAt: null,
     createdByName: 'Marc Magasinier',
     supplierEmail: null,
-    supplierLeadTimeDays: 5,
+    leadTimeDays: 5,
     submittedByName: null,
     validatedByName: null,
     rejectedAt: null,
@@ -86,6 +86,15 @@ describe('OrderDetail', () => {
     return harness.routeNativeElement?.textContent ?? '';
   }
 
+  /** Contenu de la case « Livraison prévue » de la carte d'en-tête, espaces normalisés. */
+  function deliveryCell(): string {
+    const cells = Array.from(harness.routeNativeElement?.querySelectorAll('.info-grid > div') ?? []);
+    const cell = cells.find((div) =>
+      div.querySelector('dt')?.textContent?.includes('Livraison prévue'),
+    );
+    return (cell?.querySelector('dd')?.textContent ?? '').replace(/\s+/g, ' ').trim();
+  }
+
   function button(label: string): HTMLButtonElement | undefined {
     return Array.from(harness.routeNativeElement?.querySelectorAll('button') ?? []).find((b) =>
       b.textContent?.includes(label),
@@ -131,6 +140,18 @@ describe('OrderDetail', () => {
     expect(cells).toContain('6 %');
     // Le total reste HTVA : 480,00 € de la ligne, aucun montant majoré de la TVA (508,80 €).
     expect(text()).not.toContain('508,80');
+  });
+
+  it('brouillon avec lignes : délai de sa ligne la plus longue, sous « Livraison prévue »', async () => {
+    await openAs('MAGASINIER', order({ leadTimeDays: 8 }));
+
+    expect(deliveryCell()).toContain('Délai : 8 jour(s) (ligne la plus longue)');
+  });
+
+  it('brouillon sans ligne : aucun délai affiché', async () => {
+    await openAs('MAGASINIER', order({ leadTimeDays: 0, lineCount: 0, lines: [] }));
+
+    expect(text()).not.toContain('Délai :');
   });
 
   it('magasinier, brouillon au-delà du seuil : « Soumettre à approbation » au lieu de « Valider »', async () => {
@@ -244,6 +265,13 @@ describe('OrderDetail', () => {
     expect(button('Annuler le bon')).toBeUndefined();
     expect(button('Réceptionner la livraison')).toBeDefined();
     expect(text()).toContain('par Rita Responsable');
+  });
+
+  it('bon validé : délai fixé à la validation, sous la date prévue', async () => {
+    await openAs('MAGASINIER', { ...validated, leadTimeDays: 8 });
+
+    expect(deliveryCell()).toContain('Délai : 8 jour(s) (fixé à la validation)');
+    expect(text()).not.toContain('ligne la plus longue');
   });
 
   it('bon validé, responsable : il peut l’annuler', async () => {

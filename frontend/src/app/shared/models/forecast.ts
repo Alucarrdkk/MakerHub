@@ -35,7 +35,7 @@ export interface Forecast {
   currentStock: number;
   minThreshold: number;
   supplierName: string;
-  /** Délai de livraison du fournisseur, en jours. */
+  /** Délai de livraison du produit, en jours. */
   leadTimeDays: number;
   /** Sorties des 30 derniers jours ÷ 30 (2 décimales). */
   averageDailyConsumption: number;

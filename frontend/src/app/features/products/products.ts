@@ -84,6 +84,7 @@ export class Products {
     'currentStock',
     'minThreshold',
     'packSize',
+    'leadTimeDays',
     'unitPrice',
     'vatRate',
     'actions',

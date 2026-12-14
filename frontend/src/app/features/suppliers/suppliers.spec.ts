@@ -57,4 +57,11 @@ describe('Suppliers', () => {
     expect(page.querySelector('[aria-label="Modifier Matériaux Laser Wallonie"]')).not.toBeNull();
     expect(page.querySelector('[aria-label="Supprimer Matériaux Laser Wallonie"]')).not.toBeNull();
   });
+
+  it('présente le délai du fournisseur comme un délai habituel', () => {
+    const page = openAs(false);
+
+    const headers = Array.from(page.querySelectorAll('th')).map((th) => th.textContent?.trim());
+    expect(headers).toContain('Délai habituel');
+  });
 });

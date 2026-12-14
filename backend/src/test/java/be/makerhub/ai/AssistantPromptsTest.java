@@ -75,7 +75,7 @@ class AssistantPromptsTest {
                 "RÈGLES DE CALCUL DE MAKERHUB (pour expliquer, jamais pour recalculer)",
                 "sorties des 30 derniers jours ÷ 30",
                 "supérieure à 1,5 fois la moyenne",
-                "délai fournisseur + 14 jours",
+                "délai de livraison du produit + 14 jours",
                 "FORMAT DES RÉPONSES",
                 "En français",
                 "Pas de tableau, pas de");
@@ -91,8 +91,8 @@ class AssistantPromptsTest {
 
         assertThat(adjustedPrompt).contains(
                 "supérieure à 2,25 fois la moyenne",
-                "rupture dans au plus délai fournisseur + 10 jours",
-                "délai fournisseur + 30 jours")
+                "rupture dans au plus délai de livraison du produit + 10 jours",
+                "délai de livraison du produit + 30 jours")
                 .doesNotContain("1,5 fois", "+ 14 jours", "+ 7 jours");
     }
 
@@ -106,11 +106,11 @@ class AssistantPromptsTest {
                 COMPANY, "Marc Magasinier", Role.MAGASINIER, new ManagementSettings(new BigDecimal("500.00"), 1, 2,
                         new BigDecimal("1.50")));
 
-        assertThat(singular).contains("rupture dans au plus délai fournisseur + 0 jour)",
-                "délai fournisseur + 1 jour) + seuil minimum")
+        assertThat(singular).contains("rupture dans au plus délai de livraison du produit + 0 jour)",
+                "délai de livraison du produit + 1 jour) + seuil minimum")
                 .doesNotContain("0 jours", "1 jours");
-        assertThat(plural).contains("rupture dans au plus délai fournisseur + 1 jour)",
-                "délai fournisseur + 2 jours) + seuil minimum")
+        assertThat(plural).contains("rupture dans au plus délai de livraison du produit + 1 jour)",
+                "délai de livraison du produit + 2 jours) + seuil minimum")
                 .doesNotContain("1 jours");
     }
 

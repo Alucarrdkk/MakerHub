@@ -3,6 +3,7 @@ package be.makerhub.order;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.ZoneId;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.List;
@@ -311,6 +312,34 @@ public class PurchaseOrder {
         return status.isAwaitingDelivery()
                 && expectedDeliveryDate != null
                 && expectedDeliveryDate.isBefore(today);
+    }
+
+    /**
+     * Délai de livraison des lignes actuelles : le plus long des délais de leurs produits (0 pour un bon vide).
+     * Un bon regroupe des produits d'un même fournisseur aux délais différents, mais il arrive en une fois :
+     * c'est donc le produit le plus lent qui fixe la livraison prévue, calculée à la validation ou à l'approbation.
+     */
+    public int longestLineLeadTimeDays() {
+        return lines.stream()
+                .mapToInt(line -> line.getProduct().getLeadTimeDays())
+                .max()
+                .orElse(0);
+    }
+
+    /**
+     * Délai de livraison du bon, tel qu'il est affiché (détail, PDF).
+     * Avant validation : le délai des lignes actuelles, qui peut encore changer avec elles.
+     * Après validation : déduit des deux dates figées (jour de validation → livraison prévue), plutôt que relu
+     * sur les produits. Si le délai d'un produit change ensuite, le bon validé reste ainsi cohérent avec la
+     * livraison prévue annoncée au fournisseur, sans colonne supplémentaire à tenir à jour.
+     *
+     * @param zone fuseau de l'atelier, celui dans lequel le jour de validation a été compté
+     */
+    public int leadTimeDays(ZoneId zone) {
+        if (validatedAt == null || expectedDeliveryDate == null) {
+            return longestLineLeadTimeDays();
+        }
+        return (int) ChronoUnit.DAYS.between(LocalDate.ofInstant(validatedAt, zone), expectedDeliveryDate);
     }
 
     /** Montant total du bon (somme des lignes), toujours avec 2 décimales, 0,00 pour un bon vide. */

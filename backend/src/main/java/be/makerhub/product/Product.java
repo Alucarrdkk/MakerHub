@@ -62,6 +62,11 @@ public class Product {
     @Column(name = "vat_rate", nullable = false)
     private VatRate vatRate;
 
+    // Délai de livraison du produit, en jours (V13) : seule valeur utilisée par les prévisions et les bons.
+    // Le délai du fournisseur n'est qu'un « délai habituel » proposé à la création d'un produit.
+    @Column(name = "lead_time_days", nullable = false)
+    private int leadTimeDays;
+
     // LAZY : le fournisseur n'est chargé que si on en a besoin ; la liste le charge en une seule
     // requête grâce à @EntityGraph dans ProductRepository (évite le problème N+1)
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
@@ -73,7 +78,7 @@ public class Product {
     }
 
     public Product(String sku, String name, String unit, int minThreshold, int packSize,
-                   BigDecimal unitPrice, VatRate vatRate, Supplier supplier) {
+                   BigDecimal unitPrice, VatRate vatRate, int leadTimeDays, Supplier supplier) {
         this.sku = sku;
         this.name = name;
         this.unit = unit;
@@ -82,6 +87,7 @@ public class Product {
         this.packSize = packSize;
         this.unitPrice = unitPrice;
         this.vatRate = vatRate;
+        this.leadTimeDays = leadTimeDays;
         this.supplier = supplier;
     }
 
@@ -152,6 +158,14 @@ public class Product {
 
     public void setVatRate(VatRate vatRate) {
         this.vatRate = vatRate;
+    }
+
+    public int getLeadTimeDays() {
+        return leadTimeDays;
+    }
+
+    public void setLeadTimeDays(int leadTimeDays) {
+        this.leadTimeDays = leadTimeDays;
     }
 
     public Supplier getSupplier() {

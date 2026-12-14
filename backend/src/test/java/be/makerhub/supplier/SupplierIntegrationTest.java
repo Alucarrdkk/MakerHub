@@ -197,6 +197,32 @@ class SupplierIntegrationTest extends IntegrationTest {
                 .andExpect(status().isConflict());
     }
 
+    /**
+     * Le délai du fournisseur n'est qu'un délai habituel, proposé à la création d'un produit : le modifier ne
+     * change ni le délai de ses produits existants, ni leur prévision (limite assumée de l'étape 17).
+     */
+    @Test
+    void update_usualLeadTime_doesNotChangeExistingProducts() throws Exception {
+        String bearer = bearerTokenFor(RESPONSABLE, RESPONSABLE_PASSWORD);
+        long id = supplierIdByName(bearer, "ElectroComposants");
+
+        mockMvc.perform(put("/api/suppliers/" + id).header(HttpHeaders.AUTHORIZATION, bearer)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"name": "ElectroComposants", "leadTimeDays": 30}
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.leadTimeDays").value(30));
+
+        long productId = productIdBySku(bearer, "ELE-ESP32");
+        mockMvc.perform(get("/api/products/" + productId).header(HttpHeaders.AUTHORIZATION, bearer))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.leadTimeDays").value(10));
+        mockMvc.perform(get("/api/forecasts/" + productId).header(HttpHeaders.AUTHORIZATION, bearer))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.leadTimeDays").value(10));
+    }
+
     @Test
     void delete_supplierWithProducts_returns409() throws Exception {
         String bearer = bearerTokenFor(RESPONSABLE, RESPONSABLE_PASSWORD);

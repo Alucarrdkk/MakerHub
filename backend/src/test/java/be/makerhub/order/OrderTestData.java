@@ -2,6 +2,8 @@ package be.makerhub.order;
 
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.time.ZoneId;
+import java.time.ZoneOffset;
 
 import org.springframework.test.util.ReflectionTestUtils;
 
@@ -19,6 +21,8 @@ import be.makerhub.user.User;
 final class OrderTestData {
 
     static final Instant NOW = Instant.parse("2026-11-10T10:00:00Z");
+    /** Fuseau des horloges des tests unitaires (Clock.fixed(NOW, ZoneOffset.UTC)). */
+    static final ZoneId ZONE = ZoneOffset.UTC;
     static final User AUTHOR = new User("magasinier", "hash", "Marc Magasinier", Role.MAGASINIER);
     static final User RESPONSIBLE = new User("responsable", "hash", "Rita Responsable", Role.RESPONSABLE);
     /** Seuil d'approbation d'origine des paramètres de gestion (migration V9), comme dans la base de test. */
@@ -33,10 +37,16 @@ final class OrderTestData {
         return supplier;
     }
 
+    /** Produit dont le délai est le délai habituel de son fournisseur, comme dans les données de démonstration. */
     static Product product(Long id, String name, Supplier supplier, int stock, int minThreshold, int packSize,
                            String unitPrice) {
+        return product(id, name, supplier, stock, minThreshold, packSize, unitPrice, supplier.getLeadTimeDays());
+    }
+
+    static Product product(Long id, String name, Supplier supplier, int stock, int minThreshold, int packSize,
+                           String unitPrice, int leadTimeDays) {
         Product product = new Product("SKU-" + id, name, "pièce", minThreshold, packSize, new BigDecimal(unitPrice),
-                VatRate.STANDARD, supplier);
+                VatRate.STANDARD, leadTimeDays, supplier);
         ReflectionTestUtils.setField(product, "id", id);
         ReflectionTestUtils.setField(product, "currentStock", stock);
         return product;

@@ -287,7 +287,7 @@ class PurchaseOrderServiceTest {
         assertThat(detail.status()).isEqualTo(PurchaseOrderStatus.VALIDATED);
         assertThat(detail.validatedAt()).isEqualTo(NOW);
         assertThat(detail.validatedByName()).isEqualTo("Marc Magasinier");
-        // Aujourd'hui + délai du fournisseur (6 jours)
+        // Aujourd'hui + délai des produits du bon (6 jours, celui du fournisseur)
         assertThat(detail.expectedDeliveryDate()).isEqualTo(TODAY.plusDays(6));
         assertThat(detail.late()).isFalse();
     }

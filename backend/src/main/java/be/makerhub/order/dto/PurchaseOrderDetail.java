@@ -15,6 +15,10 @@ import be.makerhub.order.PurchaseOrderStatus;
  * (validatedByName est aussi null pour les bons validés avant l'étape 8b). Le dernier refus (rejected…) reste
  * renseigné après une approbation ultérieure, comme trace. approvalRequired = totalAmount > approvalThreshold,
  * calculé par le serveur ; approvalThreshold est le seuil actuel (paramètres de gestion), fourni pour l'affichage.
+ *
+ * leadTimeDays : délai de livraison du bon, en jours (PurchaseOrder.leadTimeDays). Avant validation, le plus long
+ * des délais des produits de ses lignes (0 sans ligne) ; après, l'écart entre le jour de validation et la
+ * livraison prévue, qui ne bouge plus.
  */
 public record PurchaseOrderDetail(
         Long id,
@@ -31,7 +35,7 @@ public record PurchaseOrderDetail(
         Instant submittedAt,
         String createdByName,
         String supplierEmail,
-        int supplierLeadTimeDays,
+        int leadTimeDays,
         String submittedByName,
         String validatedByName,
         Instant rejectedAt,

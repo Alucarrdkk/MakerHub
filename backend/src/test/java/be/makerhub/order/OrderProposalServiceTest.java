@@ -256,6 +256,27 @@ class OrderProposalServiceTest {
         assertThat(existingDraft.getLines()).hasSize(1);
     }
 
+    /**
+     * Délai propre au produit (3 jours) différent du délai habituel de son fournisseur (10 jours) : la quantité
+     * et sa justification utilisent le délai du produit.
+     */
+    @Test
+    void preview_usesTheProductLeadTimeRatherThanTheSupplierOne() {
+        // Stock 0, seuil 0, conditionnement 1
+        Product fastProduct = product(12L, "Résistance 220 Ω", electro, 0, 0, 1, "0.05", 3);
+        givenForecasts(forecast(fastProduct, 1.0, ForecastStatus.OUT_OF_STOCK));
+        givenOnOrder();
+        givenDrafts();
+
+        List<ProposalPreview> previews = orderProposalService.previewProposals();
+
+        // 1 × (3 + 14) = 17 ; avec le délai du fournisseur, ce serait 1 × (10 + 14) = 24
+        assertThat(previews).singleElement().satisfies(preview -> {
+            assertThat(preview.proposedQuantity()).isEqualTo(17);
+            assertThat(preview.justification()).contains("× (délai 3 j + couverture 14 j)", "→ 17 ");
+        });
+    }
+
     private void givenForecasts(ProductForecast... forecasts) {
         when(forecastService.calculateAll()).thenReturn(List.of(forecasts));
     }

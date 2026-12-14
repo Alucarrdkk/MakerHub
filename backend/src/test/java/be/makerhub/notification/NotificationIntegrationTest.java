@@ -120,11 +120,11 @@ class NotificationIntegrationTest extends IntegrationTest {
         assertThat(all).hasSize(created + (int) approvalRequests);
         assertThat(messageFor(all, "STOCKOUT_FORECAST", "productId", tpuId))
                 .isEqualTo("« Filament TPU flexible rouge 1,75 mm (500 g) » est en rupture de stock "
-                        + "(délai du fournisseur : 4 jours).");
+                        + "(délai de livraison : 4 jours).");
         assertThat(messageFor(all, "STOCKOUT_FORECAST", "productId", esp32Id))
                 .startsWith("Rupture prévue le ")
                 .endsWith("pour « Carte de développement ESP32 », avant la livraison la plus rapide possible "
-                        + "(délai du fournisseur : 10 jours).");
+                        + "(délai de livraison : 10 jours).");
         Map<String, Object> late = all.stream()
                 .filter(notification -> "LATE_DELIVERY".equals(notification.get("type")))
                 .findFirst().orElseThrow();
@@ -431,7 +431,7 @@ class NotificationIntegrationTest extends IntegrationTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"sku": "%s", "name": "Produit %s", "unit": "pièce", "minThreshold": 5,
-                                 "packSize": 1, "unitPrice": 1.00, "vatRate": 21, "supplierId": %d}
+                                 "packSize": 1, "unitPrice": 1.00, "vatRate": 21, "leadTimeDays": 2, "supplierId": %d}
                                 """.formatted(sku, sku, supplierId)))
                 .andExpect(status().isCreated())
                 .andReturn().getResponse().getContentAsString();

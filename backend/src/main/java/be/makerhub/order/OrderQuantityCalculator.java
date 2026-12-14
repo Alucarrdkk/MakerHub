@@ -9,7 +9,7 @@ import java.math.RoundingMode;
  * Quantité à proposer pour un produit : formule pure, sans Spring ni base de données
  * (même principe que ForecastCalculator), donc simple à tester et à expliquer.
  *
- * besoin = consommation moyenne/jour × (délai fournisseur + couverture) + seuil minimum
+ * besoin = consommation moyenne/jour × (délai de livraison du produit + couverture) + seuil minimum
  *          − stock actuel − quantité déjà en commande
  * Si le besoin est nul ou négatif, rien à commander ; sinon il est arrondi au multiple SUPÉRIEUR
  * du conditionnement (on ne commande que des colis entiers), puis plafonné à la borne de saisie
@@ -33,7 +33,7 @@ public final class OrderQuantityCalculator {
 
     /**
      * @param averageDailyConsumption consommation moyenne par jour, valeur EXACTE (non arrondie)
-     * @param leadTimeDays            délai de livraison du fournisseur, en jours
+     * @param leadTimeDays            délai de livraison du produit, en jours
      * @param coverageDays            couverture visée après la livraison, en jours (paramètres de gestion)
      * @param minThreshold            seuil minimum du produit
      * @param currentStock            stock actuel

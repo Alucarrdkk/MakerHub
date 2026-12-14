@@ -40,9 +40,9 @@
     </mat-form-field>
 
     <mat-form-field>
-      <mat-label>Délai de livraison (jours)</mat-label>
+      <mat-label>Délai habituel (jours)</mat-label>
       <input matInput type="number" formControlName="leadTimeDays" min="0" max="365" step="1" />
-      <mat-hint>Nombre de jours entre la commande et la livraison.</mat-hint>
+      <mat-hint>Proposé par défaut pour ses nouveaux produits.</mat-hint>
       <mat-error>
         @if (form.controls.leadTimeDays.hasError('required')) {
           Le délai de livraison est obligatoire.

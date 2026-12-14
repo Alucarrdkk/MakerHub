@@ -61,7 +61,7 @@ export interface PurchaseOrderSummary {
   createdAt: string;
   /** Date et heure de validation (ISO-8601) ; null tant que le bon est en brouillon ou à approuver. */
   validatedAt: string | null;
-  /** Aujourd'hui + délai du fournisseur, fixée à la validation ("YYYY-MM-DD") ; null avant la validation. */
+  /** Aujourd'hui + délai du bon (ligne la plus longue), fixée à la validation ("YYYY-MM-DD") ; null avant la validation. */
   expectedDeliveryDate: string | null;
   /** Calculé par le backend : la livraison prévue est dépassée. */
   late: boolean;
@@ -124,7 +124,12 @@ export interface PurchaseOrderDetail extends PurchaseOrderSummary {
   /** Nom de l'auteur ; null si le compte n'existe plus. */
   createdByName: string | null;
   supplierEmail: string | null;
-  supplierLeadTimeDays: number;
+  /**
+   * Délai de livraison du bon, en jours : le plus long des délais de ses produits (une livraison groupée
+   * attend l'article le plus lent). La livraison prévue = date de validation + ce délai. Après validation,
+   * c'est le délai appliqué (déduit des dates figées), même si les délais des produits ont changé depuis.
+   */
+  leadTimeDays: number;
   /** Auteur de la dernière soumission ; null si jamais soumis ou compte supprimé. */
   submittedByName: string | null;
   /** Qui a validé ou approuvé ; null avant validation et pour les bons validés avant l'étape 8b. */

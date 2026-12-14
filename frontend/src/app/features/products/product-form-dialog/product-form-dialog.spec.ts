@@ -9,7 +9,17 @@ import { ProductFormDialog } from './product-form-dialog';
 
 const SUPPLIERS = [
   { id: 5, name: 'Matériaux Laser Wallonie', email: null, phone: null, leadTimeDays: 5 },
+  { id: 6, name: 'Quincaillerie Liégeoise', email: null, phone: null, leadTimeDays: 3 },
 ];
+
+/** Saisit une valeur dans un champ comme le ferait l'utilisateur (le contrôle devient « dirty »). */
+function typeInto(fixture: ComponentFixture<ProductFormDialog>, name: string, value: string): void {
+  const input = (fixture.nativeElement as HTMLElement).querySelector<HTMLInputElement>(
+    `input[formcontrolname="${name}"]`,
+  )!;
+  input.value = value;
+  input.dispatchEvent(new Event('input'));
+}
 
 /** Produit existant, ouvert en modification, avec un taux de TVA autre que le taux par défaut. */
 const existingProduct: Product = {
@@ -22,6 +32,7 @@ const existingProduct: Product = {
   packSize: 10,
   unitPrice: 3.2,
   vatRate: 12,
+  leadTimeDays: 9,
   supplierId: 5,
   supplierName: 'Matériaux Laser Wallonie',
   belowThreshold: false,
@@ -60,6 +71,7 @@ describe('ProductFormDialog', () => {
       packSize,
       unitPrice: 0.05,
       vatRate: 21,
+      leadTimeDays: 5,
       supplierId: 5,
     });
   }
@@ -126,6 +138,68 @@ describe('ProductFormDialog', () => {
     dialog.save();
     http.expectNone('/api/products');
   });
+
+  it('pré-remplit le délai avec le délai habituel du fournisseur choisi et l’envoie dans le POST', () => {
+    const dialog = fixture.componentInstance;
+    expect(dialog.form.controls.leadTimeDays.value).toBeNull();
+
+    dialog.form.patchValue({ sku: 'VIS-M3', name: 'Vis M3', unit: 'pièce', unitPrice: 0.05 });
+    dialog.form.controls.supplierId.setValue(5);
+    fixture.detectChanges();
+    expect(dialog.form.controls.leadTimeDays.value).toBe(5);
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain(
+      'Proposé : délai habituel du fournisseur (5 j)',
+    );
+
+    dialog.save();
+    const request = http.expectOne('/api/products');
+    expect(request.request.body.leadTimeDays).toBe(5);
+    request.flush({});
+  });
+
+  it('suit le changement de fournisseur tant que le délai n’a pas été saisi', () => {
+    const dialog = fixture.componentInstance;
+    dialog.form.controls.supplierId.setValue(5);
+    dialog.form.controls.supplierId.setValue(6);
+    expect(dialog.form.controls.leadTimeDays.value).toBe(3);
+  });
+
+  it('n’écrase jamais un délai saisi par l’utilisateur', () => {
+    const dialog = fixture.componentInstance;
+    fixture.detectChanges();
+    dialog.form.controls.supplierId.setValue(5);
+    typeInto(fixture, 'leadTimeDays', '12');
+    expect(dialog.form.controls.leadTimeDays.value).toBe(12);
+
+    dialog.form.controls.supplierId.setValue(6);
+    expect(dialog.form.controls.leadTimeDays.value).toBe(12);
+  });
+
+  it('refuse un délai vide avec un message en français, sans appeler le serveur', () => {
+    const dialog = fixture.componentInstance;
+    fill(0, 1);
+    dialog.form.controls.leadTimeDays.setValue(null);
+    dialog.form.markAllAsTouched();
+    fixture.detectChanges();
+
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain(
+      'Le délai de livraison est obligatoire.',
+    );
+    dialog.save();
+    http.expectNone('/api/products');
+  });
+
+  it('refuse un délai décimal ou hors bornes', () => {
+    const control = fixture.componentInstance.form.controls.leadTimeDays;
+    control.setValue(2.5);
+    expect(control.hasError('integer')).toBe(true);
+    control.setValue(-1);
+    expect(control.hasError('min')).toBe(true);
+    control.setValue(366);
+    expect(control.hasError('max')).toBe(true);
+    control.setValue(365);
+    expect(control.valid).toBe(true);
+  });
 });
 
 /** Modification : le formulaire reprend le taux du produit et le renvoie avec les autres champs. */
@@ -159,6 +233,23 @@ describe('ProductFormDialog (modification)', () => {
     const request = http.expectOne('/api/products/7');
     expect(request.request.method).toBe('PUT');
     expect(request.request.body.vatRate).toBe(0);
+    request.flush(existingProduct);
+  });
+
+  it('garde le délai du produit quand on change de fournisseur et l’envoie dans le PUT', () => {
+    const fixture = TestBed.createComponent(ProductFormDialog);
+    TestBed.tick();
+    http.expectOne('/api/suppliers').flush(SUPPLIERS);
+    const dialog = fixture.componentInstance;
+    expect(dialog.form.controls.leadTimeDays.value).toBe(9);
+
+    dialog.form.controls.supplierId.setValue(6);
+    expect(dialog.form.controls.leadTimeDays.value).toBe(9);
+
+    dialog.save();
+    const request = http.expectOne('/api/products/7');
+    expect(request.request.body.leadTimeDays).toBe(9);
+    expect(request.request.body.supplierId).toBe(6);
     request.flush(existingProduct);
   });
 });

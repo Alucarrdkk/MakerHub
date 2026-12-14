@@ -23,14 +23,14 @@ public final class ProposalJustification {
     }
 
     /**
-     * @param product         produit proposé (stock, seuil, conditionnement, délai de son fournisseur)
+     * @param product         produit proposé (stock, seuil, conditionnement, délai de livraison)
      * @param forecast        prévision brute du produit (consommations exactes, situation inhabituelle)
      * @param quantityOnOrder quantité déjà commandée et pas encore livrée
      * @param result          calcul de la quantité proposée
      */
     public static String build(Product product, Forecast forecast, long quantityOnOrder, OrderQuantity result) {
         String calculation = "Consommation moyenne " + decimal(forecast.averageDailyConsumption(), 2) + "/jour"
-                + " × (délai " + product.getSupplier().getLeadTimeDays() + " j"
+                + " × (délai " + product.getLeadTimeDays() + " j"
                 + " + couverture " + result.coverageDays() + " j)"
                 + " = " + decimal(result.coverageNeed(), 1)
                 + " ; + seuil minimum " + product.getMinThreshold()

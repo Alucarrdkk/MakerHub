@@ -27,16 +27,16 @@ public final class NotificationMessages {
     }
 
     /**
-     * Rupture prévue (statut CRITICAL) ou stock déjà nul (OUT_OF_STOCK). Le délai du fournisseur est rappelé :
+     * Rupture prévue (statut CRITICAL) ou stock déjà nul (OUT_OF_STOCK). Le délai de livraison du produit est rappelé :
      * c'est lui qui explique l'urgence (la commande arrivera au plus tôt dans ce délai).
      */
     public static String stockoutForecast(ProductForecast productForecast) {
         Product product = productForecast.product();
-        String leadTime = days(product.getSupplier().getLeadTimeDays());
+        String leadTime = days(product.getLeadTimeDays());
         if (product.getCurrentStock() == 0) {
-            return "« %s » est en rupture de stock (délai du fournisseur : %s).".formatted(product.getName(), leadTime);
+            return "« %s » est en rupture de stock (délai de livraison : %s).".formatted(product.getName(), leadTime);
         }
-        return "Rupture prévue le %s pour « %s », avant la livraison la plus rapide possible (délai du fournisseur : %s)."
+        return "Rupture prévue le %s pour « %s », avant la livraison la plus rapide possible (délai de livraison : %s)."
                 .formatted(FrenchFormat.date(productForecast.forecast().estimatedStockoutDate()),
                         product.getName(), leadTime);
     }

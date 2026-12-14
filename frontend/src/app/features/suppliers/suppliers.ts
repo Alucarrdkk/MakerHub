@@ -63,7 +63,7 @@ export class Suppliers {
 
   readonly subtitle = computed(() =>
     this.canManage()
-      ? 'Coordonnées et délais de livraison, utilisés par les prévisions.'
+      ? 'Coordonnées et délais habituels, proposés par défaut pour les nouveaux produits.'
       : 'Consultation seule : la gestion des fournisseurs est réservée au responsable.',
   );
 

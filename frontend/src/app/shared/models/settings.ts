@@ -9,7 +9,7 @@ import { AiProvider, AssistantProviderInfo, providerDisplayName } from './assist
 export interface Settings {
   /** Montant (€) au-delà duquel un bon doit être approuvé par un responsable. */
   approvalThreshold: number;
-  /** Marge (jours) ajoutée au délai fournisseur pour le statut « À commander » : décide QUAND commander. */
+  /** Marge (jours) ajoutée au délai de livraison du produit pour le statut « À commander » : décide QUAND commander. */
   orderMarginDays: number;
   /** Jours de consommation couverts par une proposition de commande : décide COMBIEN commander. */
   coverageDays: number;
@@ -125,7 +125,7 @@ export function settingErrorMessage(
   return (error && ERROR_MESSAGES[key][error]) ?? null;
 }
 
-/** Délai fournisseur fictif utilisé dans les exemples : le même pour les deux réglages en jours. */
+/** Délai de livraison fictif utilisé dans les exemples : le même pour les deux réglages en jours. */
 const EXAMPLE_LEAD_TIME_DAYS = 5;
 /** Consommation moyenne fictive utilisée dans l'exemple de la hausse inhabituelle. */
 const EXAMPLE_DAILY_CONSUMPTION = 4;
@@ -143,12 +143,12 @@ export function settingExample(key: NumericSettingKey, value: number): string {
             "magasinier ; un bon plus cher attend l'accord d'un responsable.";
     case 'orderMarginDays':
       return (
-        `Exemple : pour un fournisseur qui livre en ${days(EXAMPLE_LEAD_TIME_DAYS)}, un produit passe ` +
+        `Exemple : pour un produit livré en ${days(EXAMPLE_LEAD_TIME_DAYS)}, il passe ` +
         `« À commander » dès qu'il ne lui reste que ${days(EXAMPLE_LEAD_TIME_DAYS + value)} de stock.`
       );
     case 'coverageDays':
       return (
-        `Exemple : pour un fournisseur qui livre en ${days(EXAMPLE_LEAD_TIME_DAYS)}, la quantité ` +
+        `Exemple : pour un produit livré en ${days(EXAMPLE_LEAD_TIME_DAYS)}, la quantité ` +
         `proposée correspond à ${days(EXAMPLE_LEAD_TIME_DAYS + value)} de consommation, plus le seuil ` +
         'minimum, moins le stock et ce qui est déjà commandé.'
       );

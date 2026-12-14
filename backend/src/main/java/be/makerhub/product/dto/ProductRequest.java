@@ -53,6 +53,13 @@ public record ProductRequest(
         @ValidVatRate
         Integer vatRate,
 
+        // Délai propre au produit, seul utilisé par les calculs ; le formulaire le pré-remplit avec le délai
+        // habituel du fournisseur. Mêmes bornes que la colonne (contrainte ck_products_lead_time_days, V13)
+        @NotNull(message = "Le délai de livraison est obligatoire")
+        @Min(value = 0, message = "Le délai doit être compris entre 0 et 365 jours")
+        @Max(value = 365, message = "Le délai doit être compris entre 0 et 365 jours")
+        Integer leadTimeDays,
+
         @NotNull(message = "Le fournisseur est obligatoire")
         Long supplierId) {
 }

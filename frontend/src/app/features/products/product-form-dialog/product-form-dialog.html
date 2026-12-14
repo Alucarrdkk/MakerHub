@@ -61,6 +61,34 @@
       <mat-error>Le fournisseur est obligatoire.</mat-error>
     </mat-form-field>
 
+    <!-- Délai propre au produit, seul utilisé par les calculs ; celui du fournisseur n'est qu'une proposition. -->
+    <mat-form-field>
+      <mat-label>Délai de livraison (jours)</mat-label>
+      <input
+        matInput
+        type="number"
+        formControlName="leadTimeDays"
+        [min]="limits.LEAD_TIME_MIN"
+        [max]="limits.LEAD_TIME_MAX"
+        step="1"
+      />
+      @if (selectedSupplier(); as supplier) {
+        <mat-hint>
+          {{ isEditMode ? 'Délai habituel du fournisseur' : 'Proposé : délai habituel du fournisseur' }}
+          ({{ supplier.leadTimeDays }} j)
+        </mat-hint>
+      }
+      <mat-error>
+        @if (form.controls.leadTimeDays.hasError('required')) {
+          Le délai de livraison est obligatoire.
+        } @else if (form.controls.leadTimeDays.hasError('integer')) {
+          Le délai doit être un nombre entier de jours.
+        } @else {
+          Entre {{ limits.LEAD_TIME_MIN }} et {{ limits.LEAD_TIME_MAX }} jours.
+        }
+      </mat-error>
+    </mat-form-field>
+
     <div class="form-row">
       <mat-form-field>
         <mat-label>Seuil minimum</mat-label>

@@ -39,7 +39,7 @@ import be.makerhub.order.dto.UpdateLineRequest;
  */
 @Tag(name = "Bons de commande", description = """
         Propositions automatiques, brouillons modifiables, validation, annulation, réception, solde et export PDF. \
-        Quantité proposée = consommation moyenne/jour × (délai fournisseur + couverture) \
+        Quantité proposée = consommation moyenne/jour × (délai de livraison du produit + couverture) \
         + seuil minimum − stock actuel − quantité déjà en commande (bons validés ou partiellement reçus), \
         arrondie au multiple supérieur du conditionnement ; aucune proposition si le résultat est <= 0. \
         Couverture (coverageDays) et seuil d'approbation (approvalThreshold) : réglables par le responsable \
@@ -142,8 +142,8 @@ public class PurchaseOrderController {
 
     // L'utilisateur connecté est transmis : son rôle décide au-delà du seuil, et il est enregistré comme validateur
     @Operation(summary = "Valider un brouillon (au moins une ligne)",
-            description = "Fixe la date de validation, le validateur et la livraison prévue (aujourd'hui + délai du "
-                    + "fournisseur). 409 si le bon n'est pas un brouillon, s'il est vide ou si un produit n'est plus "
+            description = "Fixe la date de validation, le validateur et la livraison prévue (aujourd'hui + délai le plus "
+                    + "long des produits du bon). 409 si le bon n'est pas un brouillon, s'il est vide ou si un produit n'est plus "
                     + "fourni par le fournisseur du bon ; 403 pour un magasinier si le total dépasse le seuil "
                     + "d'approbation (il doit soumettre le bon).")
     @PostMapping("/{id}/validate")
@@ -170,7 +170,7 @@ public class PurchaseOrderController {
 
     @Operation(summary = "Approuver un bon à approuver (responsable uniquement)",
             description = "Le bon est validé : date de validation, validateur et livraison prévue (aujourd'hui + délai "
-                    + "du fournisseur) ; les magasiniers sont notifiés. 403 pour un magasinier ; 409 si le bon n'est "
+                    + "le plus long des produits du bon) ; les magasiniers sont notifiés. 403 pour un magasinier ; 409 si le bon n'est "
                     + "pas à approuver, s'il est vide ou si un produit n'est plus fourni par le fournisseur du bon.")
     @PostMapping("/{id}/approve")
     public PurchaseOrderDetail approve(@PathVariable Long id, @AuthenticationPrincipal UserDetails currentUser) {

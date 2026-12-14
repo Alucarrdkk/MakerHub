@@ -15,6 +15,7 @@ const product: Product = {
   packSize: 10,
   unitPrice: 3.2,
   vatRate: 6,
+  leadTimeDays: 4,
   supplierId: 5,
   supplierName: 'Matériaux Laser Wallonie',
   belowThreshold: false,
@@ -48,5 +49,20 @@ describe('Products', () => {
       td.textContent?.replace(/\s/g, ' ').trim(),
     );
     expect(cells).toContain('6 %');
+  });
+
+  it('affiche une colonne « Délai » avec le délai de livraison du produit', () => {
+    const fixture = TestBed.createComponent(Products);
+    TestBed.tick();
+    http.expectOne('/api/products').flush([product]);
+    TestBed.tick();
+
+    const page = fixture.nativeElement as HTMLElement;
+    const headers = Array.from(page.querySelectorAll('th')).map((th) => th.textContent?.trim());
+    expect(headers).toContain('Délai');
+    const cells = Array.from(page.querySelectorAll('td')).map((td) =>
+      td.textContent?.replace(/\s/g, ' ').trim(),
+    );
+    expect(cells).toContain('4 j');
   });
 });

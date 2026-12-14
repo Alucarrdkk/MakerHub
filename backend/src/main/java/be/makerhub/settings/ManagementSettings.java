@@ -8,7 +8,7 @@ import java.math.BigDecimal;
  * erreur, et toutes ses règles s'appuient sur les mêmes valeurs du début à la fin de son calcul.
  *
  * @param approvalThreshold       montant total (euros, hors taxes) au-delà duquel un bon doit être approuvé
- * @param orderMarginDays         marge ajoutée au délai fournisseur pour le statut « à commander »
+ * @param orderMarginDays         marge ajoutée au délai de livraison du produit pour le statut « à commander »
  * @param coverageDays            jours de consommation que couvre une commande après sa livraison
  * @param unusualConsumptionRatio consommation récente au-delà de ce coefficient × la moyenne = hausse inhabituelle
  */

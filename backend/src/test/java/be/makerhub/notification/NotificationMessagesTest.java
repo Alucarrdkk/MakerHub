@@ -34,14 +34,14 @@ class NotificationMessagesTest {
                 product(1L, "Carte de développement ESP32", "pièce", 4, 10, 10),
                 ForecastStatus.CRITICAL, TODAY.plusDays(8))))
                 .isEqualTo("Rupture prévue le 18/11/2026 pour « Carte de développement ESP32 », avant la livraison "
-                        + "la plus rapide possible (délai du fournisseur : 10 jours).");
+                        + "la plus rapide possible (délai de livraison : 10 jours).");
     }
 
     @Test
     void stockoutForecast_outOfStock_saysOutOfStockWithSingularDay() {
         assertThat(NotificationMessages.stockoutForecast(forecast(
                 product(1L, "Filament TPU flexible rouge", "bobine", 0, 2, 1), ForecastStatus.OUT_OF_STOCK, TODAY)))
-                .isEqualTo("« Filament TPU flexible rouge » est en rupture de stock (délai du fournisseur : 1 jour).");
+                .isEqualTo("« Filament TPU flexible rouge » est en rupture de stock (délai de livraison : 1 jour).");
     }
 
     @Test

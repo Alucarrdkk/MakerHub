@@ -67,6 +67,7 @@ public class ProductService {
                 data.packSize(),
                 data.unitPrice(),
                 VatRate.ofPercent(data.vatRate()),
+                data.leadTimeDays(),
                 supplier);
         return ProductMapper.toResponse(productRepository.save(product));
     }
@@ -88,6 +89,8 @@ public class ProductService {
         product.setUnitPrice(data.unitPrice());
         // Les bons existants gardent le taux copié dans leurs lignes : seul le catalogue change
         product.setVatRate(VatRate.ofPercent(data.vatRate()));
+        // Prévisions et propositions suivent aussitôt ; un bon déjà validé garde sa livraison prévue (PurchaseOrder)
+        product.setLeadTimeDays(data.leadTimeDays());
         product.setSupplier(supplierService.getSupplier(data.supplierId()));
         // Pas besoin de save() : l'entité est suivie par JPA et sera mise à jour à la fin de la transaction
         return ProductMapper.toResponse(product);
@@ -129,6 +132,7 @@ public class ProductService {
                 request.packSize(),
                 request.unitPrice(),
                 request.vatRate(),
+                request.leadTimeDays(),
                 request.supplierId());
     }
 
