@@ -174,13 +174,13 @@ class WeeklyReportServiceTest {
     @Test
     void generate_withTruncatedAnswer_marksTheReportIncomplete(CapturedOutput output) {
         when(factsService.calculate(any())).thenReturn(facts());
-        when(aiClient.generate(any())).thenReturn(claudeAnswer("## En bref\nDébut du rapport", true));
+        when(aiClient.generate(any())).thenReturn(claudeAnswer("## Résumé\nDébut du rapport", true));
         when(weeklyReportRepository.findByWeekStart(WEEK_START)).thenReturn(Optional.empty());
 
         WeeklyReportDetail detail = service(CONFIGURED).generate(GenerationMode.SCHEDULED, null);
 
         assertThat(detail.content()).isEqualTo(
-                "## En bref\nDébut du rapport\n\n**Rapport incomplet : la rédaction a été interrompue.**");
+                "## Résumé\nDébut du rapport\n\n**Rapport incomplet : la rédaction a été interrompue.**");
         assertThat(output).contains("incomplet : rédaction coupée par la limite de jetons");
     }
 

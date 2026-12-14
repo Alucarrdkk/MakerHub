@@ -30,7 +30,7 @@ public final class WeeklyReportPrompts {
 
             Structure imposée, en Markdown simple (titres « ## », listes « - », gras **…** ; pas de tableau, pas de HTML,
             pas de lien) :
-            ## En bref
+            ## Résumé
             Contenu : 3 à 5 phrases sur ce qu'il faut retenir et sur l'action la plus urgente.
             ## Bilan de la semaine du <weekStart> au <weekEnd>
             Contenu : nombres de mouvements d'entrée et de sortie, quantités par unité, produits les plus consommés,
