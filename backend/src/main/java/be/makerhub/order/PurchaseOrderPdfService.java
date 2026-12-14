@@ -47,8 +47,8 @@ import be.makerhub.user.User;
  * 4. tableau des lignes numérotées, avec le conditionnement sous la quantité et le taux de TVA de chaque ligne ;
  * 5. total HTVA, TVA indicative par taux présent dans le bon, et total TVAC (voir IndicativeVat), à côté d'une
  *    consigne pour le fournisseur ;
- * 6. pied de document : mention du logiciel (MakerHub), référence et date de génération.
- * L'émetteur est l'entreprise cliente (fiche saisie par le responsable, CompanyProfileService) : MakerHub n'est
+ * 6. pied de document : mention du logiciel (Prévistock), référence et date de génération.
+ * L'émetteur est l'entreprise cliente (fiche saisie par le responsable, CompanyProfileService) : Prévistock n'est
  * que le logiciel qui produit le document.
  * Un bon très long continue simplement sur la page suivante, avec les en-têtes de colonnes répétés.
  *
@@ -62,7 +62,7 @@ import be.makerhub.user.User;
 @Transactional(readOnly = true)
 public class PurchaseOrderPdfService {
 
-    private static final String SOFTWARE_NAME = "MakerHub";
+    private static final String SOFTWARE_NAME = "Prévistock";
     private static final String NOT_PROVIDED = "non renseigné";
     private static final String ELLIPSIS = "…";
 

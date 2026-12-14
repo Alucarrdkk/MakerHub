@@ -14,7 +14,7 @@ class NotificationBellStub {}
 
 const RITA: User = { id: 1, username: 'rita', fullName: 'Rita Responsable', role: 'RESPONSABLE' };
 
-/** Coquille : nom de l'entreprise cliente sous le logo MakerHub. */
+/** Coquille : nom de l'entreprise cliente sous le logo Prévistock. */
 describe('Layout', () => {
   let fixture: ComponentFixture<Layout>;
   let companyName: WritableSignal<string | null>;
@@ -57,6 +57,6 @@ describe('Layout', () => {
     expect(name.textContent?.trim()).toBe('Atelier de mécanique Dupont & Fils');
     expect(name.title).toBe('Atelier de mécanique Dupont & Fils');
     // Le logo continue de désigner le logiciel.
-    expect(brand().querySelector('app-logo')!.textContent).toContain('MakerHub');
+    expect(brand().querySelector('app-logo')!.textContent).toContain('Prévistock');
   });
 });

@@ -19,7 +19,7 @@ import be.makerhub.company.dto.CompanyProfileResponse;
  * (voir SecurityConfig).
  */
 @Tag(name = "Entreprise", description = """
-        Fiche de l'entreprise cliente (celle qui commande ; MakerHub est le nom du logiciel) : nom et coordonnées \
+        Fiche de l'entreprise cliente (celle qui commande ; Prévistock est le nom du logiciel) : nom et coordonnées \
         imprimés sur le PDF des bons de commande (bandeau et carte « Émetteur ») et rappelés dans les consignes de \
         l'assistant IA et du rapport hebdomadaire. Seul le nom est obligatoire ; une coordonnée non renseignée vaut \
         null. Un changement s'applique dès le PDF ou la question suivante.""")

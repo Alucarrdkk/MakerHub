@@ -381,7 +381,7 @@ class AssistantToolsTest {
     /**
      * Le ratio part des consommations EXACTES, comme la règle « consommation inhabituelle » : 0,5 ÷ (10/30) = 1,5.
      * Calculé sur les valeurs affichées (0,5 ÷ 0,33), il vaudrait 1,52 et laisserait croire à une situation
-     * inhabituelle (> 1,5) que MakerHub ne signale pas.
+     * inhabituelle (> 1,5) que Prévistock ne signale pas.
      */
     @Test
     void getProductDetail_computesTheRatioOnExactConsumptionsThenRoundsIt() {

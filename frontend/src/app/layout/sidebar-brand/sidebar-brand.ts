@@ -4,7 +4,7 @@ import { CompanyStore } from '../../core/company.store';
 import { Logo } from '../../shared/components/logo/logo';
 
 /**
- * En-tête de la barre latérale : le logo MakerHub (le logiciel) et, dessous, le nom de l'entreprise
+ * En-tête de la barre latérale : le logo Prévistock (le logiciel) et, dessous, le nom de l'entreprise
  * cliente qui l'utilise. Le nom vient de CompanyStore, chargé dès la connexion ; tant qu'il n'est pas
  * connu (ou si sa lecture a échoué), seul le logo s'affiche.
  */

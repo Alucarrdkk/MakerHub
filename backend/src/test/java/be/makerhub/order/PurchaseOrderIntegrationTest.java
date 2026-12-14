@@ -211,9 +211,9 @@ class PurchaseOrderIntegrationTest extends IntegrationTest {
         assertThat(text).contains("BON DE COMMANDE", reference, "Atelier Fournitures", "Alcool isopropylique",
                 "Établi par Marc Magasinier", "Livraison prévue", "129,30", "TVA 21 %", "27,15", "Total TVAC",
                 "156,45");
-        // Émetteur : l'entreprise de la fiche (données de démo), MakerHub n'est cité que comme logiciel
+        // Émetteur : l'entreprise de la fiche (données de démo), Prévistock n'est cité que comme logiciel
         assertThat(text).contains("Imprim3D", "Rue de l'Atelier 12", "1000 Bruxelles",
-                "TVA : BE 0123.456.789", "magasin@imprim3d.example", "Généré avec MakerHub · " + reference)
+                "TVA : BE 0123.456.789", "magasin@imprim3d.example", "Généré avec Prévistock · " + reference)
                 .doesNotContain("Service magasin", "Atelier de fabrication");
 
         // 8. Annulation, une seule fois, par le responsable (le magasinier reçoit 403 avant même la lecture du bon)

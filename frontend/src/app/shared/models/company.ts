@@ -1,6 +1,6 @@
 /**
  * Fiche de l'entreprise cliente (nom, adresse, TVA, contact), calquée exactement sur le DTO de
- * GET / PUT /api/company. MakerHub est le nom du logiciel ; cette fiche décrit l'entreprise qui l'utilise :
+ * GET / PUT /api/company. Prévistock est le nom du logiciel ; cette fiche décrit l'entreprise qui l'utilise :
  * son nom s'affiche sous le logo et ses coordonnées figurent sur les bons envoyés aux fournisseurs.
  */
 

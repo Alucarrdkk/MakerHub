@@ -11,7 +11,7 @@ public record ProductsToOrderResult(int totalCount, List<ProductToOrder> product
     /**
      * @param daysUntilStockout     null si aucune consommation
      * @param estimatedStockoutDate null si aucune consommation
-     * @param proposedQuantity      quantité que MakerHub proposerait maintenant ; 0 si le besoin est couvert
+     * @param proposedQuantity      quantité que Prévistock proposerait maintenant ; 0 si le besoin est couvert
      * @param alreadyInDraft        déjà présent dans un brouillon ou un bon à approuver (la préparation d'un bon l'ignorerait)
      */
     public record ProductToOrder(

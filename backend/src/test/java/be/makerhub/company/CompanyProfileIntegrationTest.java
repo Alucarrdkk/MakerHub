@@ -195,7 +195,7 @@ class CompanyProfileIntegrationTest extends IntegrationTest {
 
         String text = pdfText(firstReceivedOrderId());
 
-        assertThat(text).contains("Société coopérative des", "…", "Généré avec MakerHub")
+        assertThat(text).contains("Société coopérative des", "…", "Généré avec Prévistock")
                 .doesNotContain("Imprim3D", "TVA :", "Rue de l'Atelier");
     }
 

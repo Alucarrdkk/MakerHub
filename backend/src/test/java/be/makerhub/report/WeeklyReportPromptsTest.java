@@ -19,7 +19,7 @@ class WeeklyReportPromptsTest {
                         + "destiné au magasinier et au responsable.\n\n")
                 .contains("c'est ta SEULE source", "## En bref", "## Commandes à passer",
                         "recopiée exactement : « " + WeeklyReportPrompts.ORDERS_REMINDER + " »")
-                .doesNotContain("atelier MakerHub");
+                .doesNotContain("atelier MakerHub", "atelier Prévistock");
     }
 
     /** Même neutralisation que le nom de l'utilisateur dans l'assistant (AssistantPrompts.safeName). */

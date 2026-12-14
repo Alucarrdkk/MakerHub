@@ -20,7 +20,7 @@ public final class WeeklyReportPrompts {
             "Les bons se préparent dans la page Bons de commande et restent à valider par le magasinier.";
 
     private static final String INSTRUCTIONS = """
-            Le message suivant contient un objet JSON calculé par MakerHub : c'est ta SEULE source. N'ajoute aucun
+            Le message suivant contient un objet JSON calculé par Prévistock : c'est ta SEULE source. N'ajoute aucun
             chiffre, produit, fournisseur ou bon qui n'y figure pas ; ne recalcule rien, reprends les valeurs telles
             quelles. Les quantités, montants, nombres de mouvements et retards y sont déjà rédigés en français, avec
             leur unité accordée (« 100 pièces », « 1 bobine », « 42,00 € », « 2 jours ») : recopie ces libellés

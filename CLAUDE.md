@@ -1,10 +1,17 @@
-# MakerHub — guide du projet pour Claude
+# Prévistock (dépôt MakerHub) — guide du projet pour Claude
 
 ## Objectif
 
 Application web qui aide un **magasinier** à gérer ses stocks et ses commandes fournisseurs, avec un
 assistant IA. Cahier des charges : `Projet.docx`. Le projet sera **défendu à l'oral** et transmis à
 d'autres personnes : priorité à un code **simple, propre et commenté**.
+
+## Nom
+
+Le logiciel s'appelle **Prévistock** (étape 18) : c'est le seul nom affiché (interface, titre des onglets, PDF,
+consignes de l'IA, Swagger, serveur MCP `previstock`). **MakerHub** reste le nom de code technique : dépôt, paquet
+`be.makerhub`, classe `MakerHubApplication`, base et conteneurs `makerhub`, migrations déjà appliquées (jamais
+modifiées) et commentaires du jeu de démo. Ne pas renommer ces identifiants.
 
 ## Périmètre
 
@@ -113,10 +120,10 @@ Swagger : http://localhost:8080/swagger-ui.html — serveur MCP : http://localho
 - Quantité proposée = consommation moyenne × (délai du produit + couverture, 14 j par défaut) + seuil minimum
   − stock actuel − quantités déjà en commande, arrondie au conditionnement supérieur.
 - Situation inhabituelle : consommation des 7 derniers jours > coefficient (1,5 par défaut) × la moyenne sur 30 jours.
-- Fiche entreprise (`company`, `CompanyProfileService.current()`, table à une ligne `company_profile`, V11) : **MakerHub est le
+- Fiche entreprise (`company`, `CompanyProfileService.current()`, table à une ligne `company_profile`, V11) : **Prévistock est le
   nom du logiciel**, l'entreprise cliente (nom, adresse, TVA, e-mail, téléphone) est saisie par le responsable dans la
   carte « Entreprise » de la page Paramètres (`GET /api/company` pour les deux rôles, `PUT` pour le responsable seul).
-  Elle figure sur le PDF des bons (bandeau, carte « Émetteur » ; pied « Généré avec MakerHub »), sous le logo de la barre
+  Elle figure sur le PDF des bons (bandeau, carte « Émetteur » ; pied « Généré avec Prévistock »), sous le logo de la barre
   latérale et dans les consignes de l'IA (passée par `AssistantPrompts.safeName` : une donnée, jamais une consigne).
   Valeur d'installation « Mon entreprise » (`needsSetup`) ; la démo pose « Imprim3D » (coordonnées fictives).
   Une installation par entreprise : pas de multi-entreprise dans une même base.
@@ -174,7 +181,7 @@ Swagger : http://localhost:8080/swagger-ui.html — serveur MCP : http://localho
   Un bon créé par l'IA reste en `DRAFT` jusqu'à sa validation (ou son approbation au-delà du seuil) par un
   utilisateur ; l'IA ne soumet, n'approuve, ne refuse ni n'annule jamais un bon.
 - Périmètre de l'assistant (bloc « PÉRIMÈTRE », en tête des consignes de `AssistantPrompts`) : uniquement l'entreprise
-  dans MakerHub (stock, produits, prévisions, bons, réceptions, fournisseurs, notifications, rapport, usage de
+  dans Prévistock (stock, produits, prévisions, bons, réceptions, fournisseurs, notifications, rapport, usage de
   l'application). Hors sujet : refus par la phrase fixe `OFF_TOPIC_REFUSAL`, sans outil ; si le message décrit un danger
   immédiat, seule la phrase `EMERGENCY_SENTENCE` (« appelez le 112 ») s'ajoute, même à une demande mixte, dont seule la partie
   métier est traitée. C'est une consigne, pas un filtre infaillible.
@@ -246,3 +253,4 @@ Chaque étape est vérifiée (build, tests, navigateur) avant la suivante.
 | 15 | Jeu de référence (golden dataset) de l'assistant et évaluation avec un vrai modèle | fait — 27 / 27 avec Claude Haiku |
 | 16 | Taux de TVA par produit (0, 6, 12 ou 21 %), figé sur les lignes de bon, récapitulatif par taux sur le PDF | fait |
 | 17 | Délai de livraison par produit (le délai du fournisseur devient un délai habituel proposé à la création) | fait — évaluation golden relancée : 27 / 27 avec Claude Haiku |
+| 18 | Nouveau nom affiché : Prévistock (identifiants techniques inchangés) | fait — évaluation golden relancée : 26 / 27 avec Claude Haiku (seuil 90 % atteint) |

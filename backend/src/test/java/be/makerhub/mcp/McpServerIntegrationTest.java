@@ -49,14 +49,14 @@ class McpServerIntegrationTest extends IntegrationTest {
     }
 
     @Test
-    void initialize_presentsTheMakerHubServerWithToolsOnly() throws Exception {
+    void initialize_presentsThePrevistockServerWithToolsOnly() throws Exception {
         String params = """
                 {"protocolVersion": "2025-06-18", "capabilities": {},
                  "clientInfo": {"name": "test-client", "version": "1.0.0"}}
                 """;
 
         call("initialize", params)
-                .andExpect(jsonPath("$.result.serverInfo.name").value("makerhub"))
+                .andExpect(jsonPath("$.result.serverInfo.name").value("previstock"))
                 .andExpect(jsonPath("$.result.serverInfo.version").value("1.0.0"))
                 .andExpect(jsonPath("$.result.capabilities.tools").exists())
                 .andExpect(jsonPath("$.result.instructions").value(containsString("lecture seule")));

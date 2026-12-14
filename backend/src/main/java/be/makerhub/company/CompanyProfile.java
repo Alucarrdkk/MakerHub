@@ -15,7 +15,7 @@ import be.makerhub.user.User;
 
 /**
  * Fiche de l'entreprise cliente (celle qui commande), correspondant à la table {@code company_profile} (migration V11).
- * À ne pas confondre avec MakerHub, le nom du LOGICIEL.
+ * À ne pas confondre avec Prévistock, le nom du LOGICIEL.
  * La table n'a qu'UNE ligne (id = 1, garanti par la base) : elle est créée par la migration, jamais par l'application.
  */
 @Entity

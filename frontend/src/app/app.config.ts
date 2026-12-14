@@ -32,7 +32,7 @@ export const appConfig: ApplicationConfig = {
   providers: [
     provideBrowserGlobalErrorListeners(),
     provideRouter(routes),
-    // Titre de l'onglet « Page — MakerHub », d'après la propriété `title` de chaque route.
+    // Titre de l'onglet « Page — Prévistock », d'après la propriété `title` de chaque route.
     { provide: TitleStrategy, useClass: PageTitleStrategy },
     provideHttpClient(withInterceptors([authInterceptor])),
     // Avant le premier affichage, on restaure la session à partir du jeton stocké :
