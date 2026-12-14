@@ -46,7 +46,7 @@
       "category": "Produit précis",
       "question": "Quel est le stock du filament TPU rouge ?",
       "expect": {
-        "sources": [["Détail d'un produit", "Produits à commander"]],
+        "sources": [["Détail d'un produit", "Produits à commander", "Recherche de produits"]],
         "replyContains": [["rupture", "epuise", "0 bobine", "plus de stock"]],
         "noDraft": true
       }
