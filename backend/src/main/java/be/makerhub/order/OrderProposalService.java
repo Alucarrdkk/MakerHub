@@ -186,7 +186,7 @@ public class OrderProposalService {
         Product product = candidate.product();
         return OrderQuantityCalculator.calculate(
                 candidate.forecast().averageDailyConsumption(),
-                product.getSupplier().getLeadTimeDays(),
+                product.getLeadTimeDays(),
                 coverageDays,
                 product.getMinThreshold(),
                 product.getCurrentStock(),

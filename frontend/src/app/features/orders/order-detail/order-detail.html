@@ -176,7 +176,6 @@
             <a [href]="'mailto:' + email">{{ email }}</a>
           </div>
         }
-        <div class="detail">Délai de livraison : {{ order.supplierLeadTimeDays }} jour(s)</div>
       </dd>
     </div>
     <div>
@@ -210,6 +209,10 @@
           }
         } @else {
           <span class="muted">Fixée à la validation</span>
+        }
+        <!-- Délai du bon (voir leadTimeNote) : celui qui fixe, ou a fixé, la livraison prévue. -->
+        @if (leadTimeNote(); as note) {
+          <div class="detail">{{ note }}</div>
         }
       </dd>
     </div>

@@ -37,6 +37,11 @@ export interface Product {
   unitPrice: number;
   /** Taux de TVA du produit, en pourcentage entier (21, 12, 6 ou 0). Seul le PDF des bons l'applique. */
   vatRate: VatRate;
+  /**
+   * Délai de livraison de ce produit, en jours : seule valeur utilisée par la prévision des ruptures,
+   * les quantités proposées et la date de livraison prévue d'un bon.
+   */
+  leadTimeDays: number;
   supplierId: number;
   /** Nom du fournisseur, fourni par l'API pour éviter un second appel à l'affichage. */
   supplierName: string;
@@ -57,5 +62,11 @@ export interface ProductRequest {
   unitPrice: number;
   /** Obligatoire : le serveur refuse (400) toute valeur hors de 0, 6, 12 et 21. */
   vatRate: VatRate;
+  /** Obligatoire, entier de 0 à 365 (mêmes bornes que le serveur). */
+  leadTimeDays: number;
   supplierId: number;
 }
+
+/** Mêmes bornes que la validation du backend pour le délai de livraison (produit comme fournisseur). */
+export const LEAD_TIME_MIN = 0;
+export const LEAD_TIME_MAX = 365;

@@ -8,6 +8,7 @@ import static be.makerhub.order.OrderTestData.addLine;
 import static be.makerhub.order.OrderTestData.draft;
 import static be.makerhub.order.OrderTestData.product;
 import static be.makerhub.order.OrderTestData.supplier;
+import static be.makerhub.order.OrderTestData.ZONE;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
@@ -22,7 +23,9 @@ import static org.mockito.Mockito.when;
 
 import java.math.BigDecimal;
 import java.time.Clock;
+import java.time.Instant;
 import java.time.LocalDate;
+import java.time.ZoneId;
 import java.time.ZoneOffset;
 
 import org.junit.jupiter.api.BeforeEach;
@@ -100,7 +103,7 @@ class PurchaseOrderApprovalServiceTest {
         assertThat(order.getStatus()).isEqualTo(PurchaseOrderStatus.VALIDATED);
         assertThat(order.getValidatedBy()).isSameAs(AUTHOR);
         assertThat(order.getValidatedAt()).isEqualTo(NOW);
-        // Aujourd'hui + délai du fournisseur (6 jours)
+        // Aujourd'hui + délai des produits du bon (6 jours, celui du fournisseur)
         assertThat(order.getExpectedDeliveryDate()).isEqualTo(TODAY.plusDays(6));
         assertThat(detail.status()).isEqualTo(PurchaseOrderStatus.VALIDATED);
         // La personne a agi elle-même : personne à prévenir. Un refus précédent non lu n'a plus d'objet (bon
@@ -109,6 +112,66 @@ class PurchaseOrderApprovalServiceTest {
         afterDetail.verify(purchaseOrderService).toDetail(order);
         afterDetail.verify(notificationService).markOrderNotificationsAsRead(ORDER_ID, NotificationType.ORDER_REJECTED);
         verifyNoMoreInteractions(notificationService);
+    }
+
+    /**
+     * Deux produits du même fournisseur (délai habituel 6 jours) avec leurs propres délais, 3 et 8 jours :
+     * le bon arrive en une fois, la livraison prévue suit donc le plus long.
+     */
+    @Test
+    void validate_expectsDeliveryAfterTheLongestLeadTimeOfTheLines() {
+        PurchaseOrder order = draft(ORDER_ID, supplier);
+        addLine(order, 1L, product(11L, "Colle", supplier, 5, 2, 1, "4.00", 3), 1, null);
+        addLine(order, 2L, product(12L, "Plaque", supplier, 5, 2, 1, "9.00", 8), 1, null);
+        givenLockedOrder(order);
+
+        PurchaseOrderDetail detail = approvalService.validate(ORDER_ID, "magasinier");
+
+        assertThat(order.getExpectedDeliveryDate()).isEqualTo(TODAY.plusDays(8));
+        assertThat(detail.leadTimeDays()).isEqualTo(8);
+    }
+
+    /**
+     * Le délai affiché d'un bon validé se déduit des dates figées : changer ensuite le délai d'un produit ne
+     * modifie ni la livraison prévue, ni le délai du bon, qui restent cohérents entre eux.
+     */
+    @Test
+    void validatedOrder_keepsItsLeadTimeWhenAProductLeadTimeChangesAfterwards() {
+        Product slow = product(12L, "Plaque", supplier, 5, 2, 1, "9.00", 8);
+        PurchaseOrder order = draft(ORDER_ID, supplier);
+        addLine(order, 1L, slow, 1, null);
+        givenLockedOrder(order);
+        approvalService.validate(ORDER_ID, "magasinier");
+
+        slow.setLeadTimeDays(20);
+
+        assertThat(order.getExpectedDeliveryDate()).isEqualTo(TODAY.plusDays(8));
+        assertThat(order.leadTimeDays(ZONE)).isEqualTo(8);
+        assertThat(PurchaseOrderMapper.toDetail(order, TODAY, ZONE, APPROVAL_THRESHOLD).leadTimeDays()).isEqualTo(8);
+    }
+
+    /**
+     * Le jour de validation se compte dans le fuseau de l'atelier, à la création comme à la relecture du délai.
+     * À 23 h 30 UTC le 10/11, il est déjà 0 h 30 le 11/11 à Bruxelles : la livraison prévue part du 11/11 et le
+     * délai déduit des deux dates vaut exactement 8 jours (compté en UTC, il en afficherait 9).
+     */
+    @Test
+    void validate_lateInTheEveningUtc_countsTheValidationDayInTheWorkshopTimeZone() {
+        ZoneId brussels = ZoneId.of("Europe/Brussels");
+        Instant lateEveningUtc = Instant.parse("2026-11-10T23:30:00Z");
+        PurchaseOrderApprovalService brusselsService = new PurchaseOrderApprovalService(purchaseOrderService,
+                userService, notificationService, appSettingsService, Clock.fixed(lateEveningUtc, brussels));
+        PurchaseOrder order = draft(ORDER_ID, supplier);
+        addLine(order, 1L, product(11L, "Colle", supplier, 5, 2, 1, "4.00", 3), 1, null);
+        addLine(order, 2L, product(12L, "Plaque", supplier, 5, 2, 1, "9.00", 8), 1, null);
+        givenLockedOrder(order);
+
+        brusselsService.validate(ORDER_ID, "magasinier");
+
+        LocalDate brusselsToday = LocalDate.of(2026, 11, 11);
+        assertThat(LocalDate.ofInstant(lateEveningUtc, brussels)).isEqualTo(brusselsToday);
+        assertThat(order.getExpectedDeliveryDate()).isEqualTo(brusselsToday.plusDays(8));
+        assertThat(order.leadTimeDays(brussels)).isEqualTo(8);
     }
 
     @Test
@@ -197,6 +260,20 @@ class PurchaseOrderApprovalServiceTest {
         assertThat(order.getValidatedBy()).isSameAs(RESPONSIBLE);
         assertThat(order.getExpectedDeliveryDate()).isEqualTo(TODAY.plusDays(6));
         assertThat(detail.validatedByName()).isEqualTo("Rita Responsable");
+    }
+
+    /** L'approbation suit la même règle que la validation : délai le plus long des lignes, compté au jour de l'approbation. */
+    @Test
+    void approve_expectsDeliveryAfterTheLongestLeadTimeOfTheLines() {
+        PurchaseOrder order = orderWith(300);
+        addLine(order, 2L, product(12L, "Plaque", supplier, 5, 2, 1, "9.00", 8), 1, null);
+        givenLockedOrder(submitted(order));
+
+        PurchaseOrderDetail detail = approvalService.approve(ORDER_ID, "responsable");
+
+        // MDF au délai habituel (6 jours), plaque à 8 jours
+        assertThat(order.getExpectedDeliveryDate()).isEqualTo(TODAY.plusDays(8));
+        assertThat(detail.leadTimeDays()).isEqualTo(8);
     }
 
     @Test
@@ -325,7 +402,7 @@ class PurchaseOrderApprovalServiceTest {
     private PurchaseOrder givenLockedOrder(PurchaseOrder order) {
         when(purchaseOrderService.getOrderForUpdate(ORDER_ID)).thenReturn(order);
         lenient().when(purchaseOrderService.toDetail(order))
-                .thenAnswer(invocation -> PurchaseOrderMapper.toDetail(order, TODAY, APPROVAL_THRESHOLD));
+                .thenAnswer(invocation -> PurchaseOrderMapper.toDetail(order, TODAY, ZONE, APPROVAL_THRESHOLD));
         return order;
     }
 }

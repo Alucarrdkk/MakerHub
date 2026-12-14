@@ -98,11 +98,19 @@ Swagger : http://localhost:8080/swagger-ui.html — serveur MCP : http://localho
 - Date de rupture estimée = aujourd'hui + stock actuel ÷ consommation moyenne (jours arrondis à l'entier
   inférieur ; pas de date si la consommation est nulle et le stock positif).
 - Statut d'un produit (`ForecastStatus`, premier qui correspond) : `OUT_OF_STOCK` (stock = 0) ;
-  `CRITICAL` (jours avant rupture < délai fournisseur) ; `TO_ORDER` (stock ≤ seuil minimum, ou jours avant
-  rupture ≤ délai fournisseur + marge, 7 j par défaut) ; `OK` sinon. Formules : `ForecastCalculator`.
+  `CRITICAL` (jours avant rupture < délai du produit) ; `TO_ORDER` (stock ≤ seuil minimum, ou jours avant
+  rupture ≤ délai du produit + marge, 7 j par défaut) ; `OK` sinon. Formules : `ForecastCalculator`.
 - Les comparaisons se font sur les valeurs exactes ; l'arrondi ne sert qu'à l'affichage. Pour les calculs
   des étapes suivantes, utiliser `ForecastService.calculateAll()` / `calculateFor()` (valeurs non arrondies).
-- Quantité proposée = consommation moyenne × (délai fournisseur + couverture, 14 j par défaut) + seuil minimum
+- Délai de livraison (étape 17, V13) : chaque produit porte son délai (`Product.leadTimeDays`, 0 à 365 j,
+  obligatoire), **seule valeur utilisée par les calculs** (statuts, quantité proposée, justification, notifications,
+  outils de l'IA). Le délai du fournisseur est un **délai habituel** qui pré-remplit seulement le formulaire de création
+  d'un produit ; le modifier ne change pas les produits existants. Un bon arrive en une fois : livraison prévue =
+  validation (ou approbation) + délai le plus long de ses lignes (`PurchaseOrder.longestLineLeadTimeDays`).
+  `PurchaseOrderDetail.leadTimeDays` vaut ce maximum avant validation, puis le délai déduit des dates figées
+  (`PurchaseOrder.leadTimeDays(ZoneId)`), stable si un produit change de délai ensuite. Le jeu de démo donne à chaque
+  produit le délai de son fournisseur (V13 recopie de même le délai sur une base existante).
+- Quantité proposée = consommation moyenne × (délai du produit + couverture, 14 j par défaut) + seuil minimum
   − stock actuel − quantités déjà en commande, arrondie au conditionnement supérieur.
 - Situation inhabituelle : consommation des 7 derniers jours > coefficient (1,5 par défaut) × la moyenne sur 30 jours.
 - Fiche entreprise (`company`, `CompanyProfileService.current()`, table à une ligne `company_profile`, V11) : **MakerHub est le
@@ -122,7 +130,7 @@ Swagger : http://localhost:8080/swagger-ui.html — serveur MCP : http://localho
   un produit déjà présent dans un brouillon est ignoré ; un brouillon par fournisseur (le brouillon
   existant est complété). Chaque ligne proposée conserve sa justification chiffrée.
 - Bon de commande : seul un `DRAFT` est modifiable ou supprimable ; validation `DRAFT` → `VALIDATED`
-  (au moins une ligne, livraison prévue = aujourd'hui + délai fournisseur) ; annulation `VALIDATED` →
+  (au moins une ligne, livraison prévue = aujourd'hui + délai le plus long des lignes) ; annulation `VALIDATED` →
   `CANCELLED` (responsable uniquement) ; PDF uniquement pour `VALIDATED`, `PARTIALLY_RECEIVED`, `RECEIVED`,
   `CLOSED` (mise en page aux couleurs de l'application ; seul le PDF montre une TVA **indicative**, voir « TVA » ci-dessous :
   le reste de l'application, seuil compris, reste HTVA). Les règles de statut sont dans l'entité `PurchaseOrder` ; toute écriture passe par
@@ -237,3 +245,4 @@ Chaque étape est vérifiée (build, tests, navigateur) avant la suivante.
 | 14 | Serveur MCP exposant un outil en lecture (produits à commander), protégé par le JWT | fait |
 | 15 | Jeu de référence (golden dataset) de l'assistant et évaluation avec un vrai modèle | fait — 27 / 27 avec Claude Haiku |
 | 16 | Taux de TVA par produit (0, 6, 12 ou 21 %), figé sur les lignes de bon, récapitulatif par taux sur le PDF | fait |
+| 17 | Délai de livraison par produit (le délai du fournisseur devient un délai habituel proposé à la création) | fait — évaluation golden à relancer (consignes modifiées) |

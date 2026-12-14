@@ -47,8 +47,8 @@ public class PurchaseOrderApprovalService {
     }
 
     /**
-     * Valide un brouillon : il devient le document envoyé au fournisseur, livraison attendue après le délai du
-     * fournisseur. Au-delà du seuil d'approbation, réservé au responsable (403 pour un magasinier, qui doit
+     * Valide un brouillon : il devient le document envoyé au fournisseur, livraison attendue après le délai le plus
+     * long de ses produits. Au-delà du seuil d'approbation, réservé au responsable (403 pour un magasinier, qui doit
      * soumettre le bon). Aucune notification créée : la personne a agi elle-même. Un refus précédent encore
      * non lu est marqué lu : le bon refusé a été corrigé puis validé, l'alerte « refusé » n'a plus d'objet.
      */
@@ -116,8 +116,12 @@ public class PurchaseOrderApprovalService {
         return detail;
     }
 
-    /** Livraison attendue après le délai du fournisseur, compté à partir d'aujourd'hui (fuseau de l'atelier). */
+    /**
+     * Livraison attendue après le délai le plus long des lignes (le bon arrive en une fois), compté à partir
+     * d'aujourd'hui (fuseau de l'atelier). Les contrôles de l'entité (bon non vide) passent après ce calcul :
+     * un bon vide donne ici aujourd'hui + 0, puis est refusé par validate / approve.
+     */
     private LocalDate expectedDeliveryDate(PurchaseOrder order) {
-        return LocalDate.now(clock).plusDays(order.getSupplier().getLeadTimeDays());
+        return LocalDate.now(clock).plusDays(order.longestLineLeadTimeDays());
     }
 }

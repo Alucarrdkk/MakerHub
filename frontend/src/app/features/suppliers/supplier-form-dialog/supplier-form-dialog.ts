@@ -7,6 +7,7 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 
 import { getErrorMessage } from '../../../shared/models/api-error';
+import { LEAD_TIME_MAX, LEAD_TIME_MIN } from '../../../shared/models/product';
 import { Supplier, SupplierRequest } from '../../../shared/models/supplier';
 import { integer } from '../../../shared/validators/number-validators';
 import { notBlank } from '../../../shared/validators/not-blank';
@@ -16,8 +17,6 @@ import { SupplierService } from '../supplier.service';
 const NAME_MAX = 100;
 const EMAIL_MAX = 150;
 const PHONE_MAX = 30;
-const LEAD_TIME_MIN = 0;
-const LEAD_TIME_MAX = 365;
 
 /** Données d'ouverture du dialogue : le fournisseur à modifier, ou null pour une création. */
 export interface SupplierFormDialogData {

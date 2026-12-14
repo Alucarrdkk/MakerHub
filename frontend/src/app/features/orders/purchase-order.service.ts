@@ -104,7 +104,7 @@ export class PurchaseOrderService {
     return this.http.delete<PurchaseOrderDetail>(`${API_URL}/${orderId}/lines/${lineId}`);
   }
 
-  /** Le backend fixe alors la date de livraison prévue (aujourd'hui + délai du fournisseur). */
+  /** Le backend fixe alors la date de livraison prévue (aujourd'hui + délai du bon, celui de sa ligne la plus longue). */
   validate(id: number): Observable<PurchaseOrderDetail> {
     return this.http.post<PurchaseOrderDetail>(`${API_URL}/${id}/validate`, null);
   }

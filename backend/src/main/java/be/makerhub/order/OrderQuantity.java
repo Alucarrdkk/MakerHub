@@ -6,7 +6,7 @@ package be.makerhub.order;
  *
  * @param coverageDays couverture utilisée pour ce calcul, en jours : la justification cite ainsi la valeur
  *                     réellement appliquée, même si le paramètre change ensuite
- * @param coverageNeed consommation moyenne × (délai fournisseur + couverture), valeur exacte
+ * @param coverageNeed consommation moyenne × (délai de livraison du produit + couverture), valeur exacte
  * @param need         besoin avant arrondi (peut être négatif : stock suffisant)
  * @param quantity     quantité à commander, multiple du conditionnement ; 0 si rien à commander
  */

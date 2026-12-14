@@ -9,8 +9,9 @@ export interface Supplier {
   email: string | null;
   phone: string | null;
   /**
-   * Délai de livraison en jours. Il sert à la prévision des ruptures (statuts CRITICAL / TO_ORDER),
-   * au calcul de la quantité proposée et à la date de livraison prévue d'un bon validé.
+   * Délai habituel de livraison, en jours. Il ne sert qu'à pré-remplir le délai d'un nouveau produit de ce
+   * fournisseur : les calculs utilisent le délai propre à chaque produit (Product.leadTimeDays).
+   * Le modifier ne change donc pas les produits existants.
    */
   leadTimeDays: number;
 }

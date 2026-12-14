@@ -3,6 +3,7 @@ package be.makerhub.order;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.List;
 
 import be.makerhub.order.dto.PurchaseOrderDetail;
@@ -16,7 +17,8 @@ import be.makerhub.user.User;
  * Le résumé lit le fournisseur (et les lignes, sauf si leurs totaux sont fournis) ; le détail lit aussi
  * les auteurs (création, soumission, validation, refus) et les produits des lignes :
  * ils doivent être chargés avec le bon (@EntityGraph) ou lus dans une transaction.
- * « Aujourd'hui » est fourni par l'appelant (horloge de l'application) pour calculer le retard.
+ * « Aujourd'hui » est fourni par l'appelant (horloge de l'application) pour calculer le retard, et le fuseau
+ * de l'atelier pour retrouver le délai d'un bon validé (PurchaseOrder.leadTimeDays).
  */
 public final class PurchaseOrderMapper {
 
@@ -52,7 +54,8 @@ public final class PurchaseOrderMapper {
      * Détail complet. Le seuil d'approbation est fourni par l'appelant (PurchaseOrderService, qui le lit dans les
      * paramètres de gestion) : l'écran affiche le seuil et sait si le bon doit être approuvé sans connaître la règle.
      */
-    public static PurchaseOrderDetail toDetail(PurchaseOrder order, LocalDate today, BigDecimal approvalThreshold) {
+    public static PurchaseOrderDetail toDetail(PurchaseOrder order, LocalDate today, ZoneId zone,
+                                               BigDecimal approvalThreshold) {
         List<PurchaseOrderLineResponse> lines = order.getLines().stream()
                 .sorted(PurchaseOrderLine.BY_PRODUCT_NAME)
                 .map(PurchaseOrderMapper::toLineResponse)
@@ -72,7 +75,7 @@ public final class PurchaseOrderMapper {
                 order.getSubmittedAt(),
                 fullNameOf(order.getCreatedBy()),
                 order.getSupplier().getEmail(),
-                order.getSupplier().getLeadTimeDays(),
+                order.leadTimeDays(zone),
                 fullNameOf(order.getSubmittedBy()),
                 fullNameOf(order.getValidatedBy()),
                 order.getRejectedAt(),

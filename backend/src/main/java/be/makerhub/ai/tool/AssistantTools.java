@@ -141,7 +141,9 @@ public class AssistantTools {
     }
 
     @Tool(description = "Recherche des fournisseurs dont le nom contient le texte donné. À appeler avant de préparer un "
-            + "bon pour un fournisseur cité par son nom. Renvoie au plus 10 fournisseurs.")
+            + "bon pour un fournisseur cité par son nom. Renvoie au plus 10 fournisseurs, avec le délai de livraison HABITUEL "
+            + "du fournisseur (usualLeadTimeDays, proposé pour ses nouveaux produits) : ce n'est pas forcément le délai "
+            + "d'un produit, qui se lit avec getProductDetail.")
     public SupplierSearchResult findSuppliers(
             @ToolParam(description = "Texte cherché dans le nom du fournisseur (2 à 50 caractères)") String query,
             ToolContext toolContext) {

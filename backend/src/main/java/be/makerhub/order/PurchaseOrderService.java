@@ -308,7 +308,8 @@ public class PurchaseOrderService {
      * réception et le circuit d'approbation construisent leur réponse ici, le seuil n'est ainsi lu qu'à un endroit.
      */
     public PurchaseOrderDetail toDetail(PurchaseOrder order) {
-        return PurchaseOrderMapper.toDetail(order, today(), appSettingsService.current().approvalThreshold());
+        return PurchaseOrderMapper.toDetail(order, today(), clock.getZone(),
+                appSettingsService.current().approvalThreshold());
     }
 
     private static ResourceNotFoundException orderNotFound(Long id) {

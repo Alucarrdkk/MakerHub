@@ -88,11 +88,11 @@
           <li><strong>En rupture</strong> : le stock est à 0.</li>
           <li>
             <strong>Critique</strong> : la rupture arrivera avant la livraison la plus rapide
-            possible (moins de jours que le délai du fournisseur).
+            possible (moins de jours que le délai de livraison du produit).
           </li>
           <li>
             <strong>À commander</strong> : le stock est au seuil minimum ou en dessous, ou la
-            rupture est prévue au plus tard dans le délai du fournisseur +
+            rupture est prévue au plus tard dans le délai de livraison du produit +
             @if (settings(); as current) {
               {{ current.orderMarginDays }} {{ current.orderMarginDays > 1 ? 'jours' : 'jour' }}.
             } @else {

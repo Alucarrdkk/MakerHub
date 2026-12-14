@@ -402,7 +402,7 @@ class AssistantToolsTest {
     /** Prévision brute d'un produit de test (fournisseur ElectroComposants, délai 10 jours, seuil 10). */
     private static ProductForecast exactForecast(long id, int stock, Forecast forecast) {
         Product entity = new Product("SKU-" + id, "Produit " + id, "pièce", 10, 5, new BigDecimal("7.90"),
-                VatRate.STANDARD, new Supplier("ElectroComposants", null, null, 10));
+                VatRate.STANDARD, 10, new Supplier("ElectroComposants", null, null, 10));
         ReflectionTestUtils.setField(entity, "id", id);
         ReflectionTestUtils.setField(entity, "currentStock", stock);
         return new ProductForecast(entity, forecast);
@@ -467,7 +467,7 @@ class AssistantToolsTest {
 
     private static ProductResponse product(int id) {
         return new ProductResponse((long) id, "SKU-" + id, "Produit " + id, "pièce", 5, 10, 5,
-                new BigDecimal("7.90"), 21, 1L, "ElectroComposants", true);
+                new BigDecimal("7.90"), 21, 10, 1L, "ElectroComposants", true);
     }
 
     private static ForecastResponse forecast(long id, ForecastStatus status) {

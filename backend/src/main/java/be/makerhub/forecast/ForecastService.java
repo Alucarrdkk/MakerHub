@@ -113,7 +113,7 @@ public class ForecastService {
         Forecast forecast = ForecastCalculator.calculate(
                 product.getCurrentStock(),
                 product.getMinThreshold(),
-                product.getSupplier().getLeadTimeDays(),
+                product.getLeadTimeDays(),
                 outLast30Days.getOrDefault(product.getId(), 0L),
                 outLast7Days.getOrDefault(product.getId(), 0L),
                 today,

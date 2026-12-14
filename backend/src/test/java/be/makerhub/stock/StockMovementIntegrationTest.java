@@ -432,7 +432,7 @@ class StockMovementIntegrationTest extends IntegrationTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"sku": "%s", "name": "Produit de test", "unit": "pièce", "minThreshold": 2,
-                                 "packSize": 1, "unitPrice": 1.00, "vatRate": 21, "supplierId": %d}
+                                 "packSize": 1, "unitPrice": 1.00, "vatRate": 21, "leadTimeDays": 2, "supplierId": %d}
                                 """.formatted(sku, supplierId)))
                 .andExpect(status().isCreated())
                 .andReturn().getResponse().getContentAsString();

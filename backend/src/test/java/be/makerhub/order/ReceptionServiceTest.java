@@ -7,6 +7,7 @@ import static be.makerhub.order.OrderTestData.addLine;
 import static be.makerhub.order.OrderTestData.draft;
 import static be.makerhub.order.OrderTestData.product;
 import static be.makerhub.order.OrderTestData.supplier;
+import static be.makerhub.order.OrderTestData.ZONE;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
@@ -311,7 +312,7 @@ class ReceptionServiceTest {
     private PurchaseOrder givenLockedOrder(PurchaseOrder order) {
         when(purchaseOrderService.getOrderForUpdate(order.getId())).thenReturn(order);
         lenient().when(purchaseOrderService.toDetail(order))
-                .thenAnswer(invocation -> PurchaseOrderMapper.toDetail(order, TODAY, APPROVAL_THRESHOLD));
+                .thenAnswer(invocation -> PurchaseOrderMapper.toDetail(order, TODAY, ZONE, APPROVAL_THRESHOLD));
         return order;
     }
 }

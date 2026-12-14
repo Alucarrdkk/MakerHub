@@ -56,7 +56,7 @@ describe('Forecasts (aide sur les formules)', () => {
     fixture.detectChanges();
 
     expect(helpText()).toContain('1,8 × la consommation moyenne');
-    expect(helpText()).toContain('délai du fournisseur + 10 jours');
+    expect(helpText()).toContain('délai de livraison du produit + 10 jours');
     expect(helpText()).not.toContain('1,5');
   });
 

@@ -23,6 +23,7 @@ public final class ProductMapper {
                 product.getPackSize(),
                 product.getUnitPrice(),
                 product.getVatRate().percent(),
+                product.getLeadTimeDays(),
                 product.getSupplier().getId(),
                 product.getSupplier().getName(),
                 product.isBelowThreshold());

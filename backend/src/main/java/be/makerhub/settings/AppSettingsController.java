@@ -21,7 +21,7 @@ import be.makerhub.settings.dto.AppSettingsResponse;
 @Tag(name = "Paramètres", description = """
         Paramètres de gestion réglables par le responsable, appliqués dès l'action suivante : \
         approvalThreshold = montant total (euros HT) au-delà duquel un bon doit être approuvé (0 à 1 000 000, \
-        2 décimales) ; orderMarginDays = marge ajoutée au délai fournisseur pour le statut TO_ORDER (0 à 60 jours) ; \
+        2 décimales) ; orderMarginDays = marge ajoutée au délai de livraison du produit pour le statut TO_ORDER (0 à 60 jours) ; \
         coverageDays = jours de consommation couverts par une commande après sa livraison (1 à 180 jours) ; \
         unusualConsumptionRatio = consommation récente au-delà de ce coefficient × la moyenne = situation \
         inhabituelle (1,10 à 5,00, 2 décimales) ; aiProvider = fournisseur d'IA (anthropic = Claude, google-genai = \

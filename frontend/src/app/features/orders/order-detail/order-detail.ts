@@ -140,6 +140,23 @@ export class OrderDetail {
     return !!order && hasReception(order);
   });
 
+  /**
+   * Délai du bon, affiché sous « Livraison prévue ». Avant validation, c'est le délai de sa ligne la plus
+   * longue, celui qui fixera la date (masqué sans ligne : un « 0 jour(s) » n'aurait pas de sens). Après,
+   * c'est le délai appliqué, figé avec la date prévue (absent d'un bon annulé avant d'avoir été validé).
+   */
+  readonly leadTimeNote = computed(() => {
+    const order = this.order();
+    if (!order) {
+      return null;
+    }
+    const delay = `Délai : ${order.leadTimeDays} jour(s)`;
+    if (order.status === 'DRAFT' || order.status === 'PENDING_APPROVAL') {
+      return order.lineCount > 0 ? `${delay} (ligne la plus longue)` : null;
+    }
+    return order.expectedDeliveryDate ? `${delay} (fixé à la validation)` : null;
+  });
+
   /** Colonnes du tableau des lignes : « Reçu », « Reste » et « Actions » n'apparaissent que lorsqu'elles servent. */
   readonly columns = computed(() => [
     'product',
@@ -281,7 +298,7 @@ export class OrderDetail {
       message:
         approvalNote +
         `Le bon ${order.reference} (${order.lineCount} ligne(s)) ne sera plus modifiable. ` +
-        `La livraison sera prévue dans ${order.supplierLeadTimeDays} jour(s), selon le délai du fournisseur.`,
+        `La livraison sera prévue dans ${order.leadTimeDays} jour(s), selon le délai le plus long de ses lignes.`,
       confirmLabel: 'Valider',
       danger: false,
     }).subscribe(() =>
@@ -332,7 +349,7 @@ export class OrderDetail {
       message:
         `Le bon ${order.reference} (${this.amount(order.totalAmount)}) sera validé et pourra être ` +
         `envoyé au fournisseur. La livraison sera prévue le ${this.deliveryDateIfValidatedToday(order)}, ` +
-        `selon le délai du fournisseur (${order.supplierLeadTimeDays} jour(s)).`,
+        `selon le délai le plus long de ses lignes (${order.leadTimeDays} jour(s)).`,
       confirmLabel: 'Approuver',
       danger: false,
     }).subscribe(() =>
@@ -416,10 +433,10 @@ export class OrderDetail {
     return formatCurrency(value, this.locale, '€', 'EUR');
   }
 
-  /** Aujourd'hui + délai du fournisseur, la règle appliquée par le serveur à la validation. */
+  /** Aujourd'hui + délai du bon (ligne la plus longue), la règle appliquée par le serveur à la validation. */
   private deliveryDateIfValidatedToday(order: PurchaseOrderDetail): string {
     const date = new Date();
-    date.setDate(date.getDate() + order.supplierLeadTimeDays);
+    date.setDate(date.getDate() + order.leadTimeDays);
     return formatDate(date, 'dd/MM/yyyy', this.locale);
   }
 

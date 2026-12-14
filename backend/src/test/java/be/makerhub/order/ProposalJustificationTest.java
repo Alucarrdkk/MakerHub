@@ -89,7 +89,7 @@ class ProposalJustificationTest {
     }
 
     private static Product product(int stock, int minThreshold, int packSize) {
-        Product product = new Product("ELE-ESP32", "ESP32", "pièce", minThreshold, packSize, BigDecimal.ONE, VatRate.STANDARD, SUPPLIER);
+        Product product = new Product("ELE-ESP32", "ESP32", "pièce", minThreshold, packSize, BigDecimal.ONE, VatRate.STANDARD, SUPPLIER.getLeadTimeDays(), SUPPLIER);
         ReflectionTestUtils.setField(product, "currentStock", stock);
         return product;
     }

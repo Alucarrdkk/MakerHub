@@ -123,7 +123,8 @@ class PurchaseOrderIntegrationTest extends IntegrationTest {
                 .andExpect(jsonPath("$.status").value("DRAFT"))
                 .andExpect(jsonPath("$.supplierName").value("Atelier Fournitures"))
                 .andExpect(jsonPath("$.supplierEmail").value("contact@atelier-fournitures.be"))
-                .andExpect(jsonPath("$.supplierLeadTimeDays").value(6))
+                // Bon sans ligne : aucun délai encore (il suivra le plus long des produits ajoutés)
+                .andExpect(jsonPath("$.leadTimeDays").value(0))
                 .andExpect(jsonPath("$.createdByName").value("Marc Magasinier"))
                 .andExpect(jsonPath("$.createdAt").isNotEmpty())
                 .andExpect(jsonPath("$.validatedAt").value(nullValue()))
@@ -184,6 +185,7 @@ class PurchaseOrderIntegrationTest extends IntegrationTest {
                 .andExpect(jsonPath("$.status").value("VALIDATED"))
                 .andExpect(jsonPath("$.validatedAt").isNotEmpty())
                 .andExpect(jsonPath("$.expectedDeliveryDate").value(today().plusDays(6).toString()))
+                .andExpect(jsonPath("$.leadTimeDays").value(6))
                 .andExpect(jsonPath("$.late").value(false));
 
         // 6. Un bon validé n'est plus modifiable
@@ -331,7 +333,7 @@ class PurchaseOrderIntegrationTest extends IntegrationTest {
         long supplierId = supplierIdByName(bearer, "Atelier Fournitures");
         String productJson = """
                 {"sku": "TST-TVA-06", "name": "Manuel d'atelier", "unit": "pièce", "minThreshold": 1,
-                 "packSize": 1, "unitPrice": 10.00, "vatRate": %d, "supplierId": %d}
+                 "packSize": 1, "unitPrice": 10.00, "vatRate": %d, "leadTimeDays": 6, "supplierId": %d}
                 """;
         String product = mockMvc.perform(post("/api/products").header(HttpHeaders.AUTHORIZATION, bearer)
                         .contentType(MediaType.APPLICATION_JSON)
@@ -374,6 +376,53 @@ class PurchaseOrderIntegrationTest extends IntegrationTest {
         assertThat(text.indexOf("TVA 21 %")).isLessThan(text.indexOf("TVA 6 %"));
     }
 
+    /**
+     * Deux produits d'Atelier Fournitures (délai habituel 6 jours) avec leurs propres délais, 3 et 8 jours :
+     * le bon prend le plus long, avant comme après la validation. Changer ensuite le délai d'un produit ne
+     * modifie ni la livraison prévue ni le délai affiché du bon validé (écran et PDF).
+     */
+    @Test
+    void leadTime_isTheLongestOfTheLines_andStaysStableOnceValidated() throws Exception {
+        String bearer = bearerTokenFor(MAGASINIER, MAGASINIER_PASSWORD);
+        long supplierId = supplierIdByName(bearer, "Atelier Fournitures");
+        String productJson = """
+                {"sku": "%s", "name": "Produit délai %d", "unit": "pièce", "minThreshold": 1,
+                 "packSize": 1, "unitPrice": 1.00, "vatRate": 21, "leadTimeDays": %d, "supplierId": %d}
+                """;
+        long fastId = createProduct(bearer, productJson.formatted("TST-DEL-03", 3, 3, supplierId));
+        long slowId = createProduct(bearer, productJson.formatted("TST-DEL-08", 8, 8, supplierId));
+
+        long orderId = createDraft(bearer, "Atelier Fournitures");
+        addLine(bearer, orderId, fastId, 1)
+                .andExpect(jsonPath("$.leadTimeDays").value(3));
+        addLine(bearer, orderId, slowId, 1)
+                .andExpect(jsonPath("$.leadTimeDays").value(8));
+
+        postAction(bearer, orderId, "validate")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.expectedDeliveryDate").value(today().plusDays(8).toString()))
+                .andExpect(jsonPath("$.leadTimeDays").value(8));
+
+        // Le produit le plus lent passe à 20 jours APRÈS la validation
+        mockMvc.perform(put("/api/products/" + slowId).header(HttpHeaders.AUTHORIZATION, bearer)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(productJson.formatted("TST-DEL-08", 8, 20, supplierId)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.leadTimeDays").value(20));
+
+        mockMvc.perform(get("/api/purchase-orders/" + orderId).header(HttpHeaders.AUTHORIZATION, bearer))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.expectedDeliveryDate").value(today().plusDays(8).toString()))
+                .andExpect(jsonPath("$.leadTimeDays").value(8));
+        byte[] pdf = mockMvc.perform(get("/api/purchase-orders/%d/pdf".formatted(orderId))
+                        .header(HttpHeaders.AUTHORIZATION, bearer))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsByteArray();
+        assertThat(new PdfTextExtractor(new PdfReader(pdf)).getTextFromPage(1))
+                .contains("Délai de livraison", "8 jours")
+                .doesNotContain("Délai fournisseur", "20 jours");
+    }
+
     // ---------- Conséquences sur les produits et les fournisseurs ----------
 
     @Test
@@ -385,7 +434,7 @@ class PurchaseOrderIntegrationTest extends IntegrationTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"sku": "TST-BC-01", "name": "Produit commandé", "unit": "pièce", "minThreshold": 1,
-                                 "packSize": 1, "unitPrice": 1.00, "vatRate": 21, "supplierId": %d}
+                                 "packSize": 1, "unitPrice": 1.00, "vatRate": 21, "leadTimeDays": 6, "supplierId": %d}
                                 """.formatted(supplierId)))
                 .andExpect(status().isCreated())
                 .andReturn().getResponse().getContentAsString();
@@ -448,6 +497,16 @@ class PurchaseOrderIntegrationTest extends IntegrationTest {
 
     private LocalDate today() {
         return LocalDate.now(clock);
+    }
+
+    /** Crée un produit à partir de sa fiche JSON et renvoie son identifiant. */
+    private long createProduct(String bearer, String productJson) throws Exception {
+        String body = mockMvc.perform(post("/api/products").header(HttpHeaders.AUTHORIZATION, bearer)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(productJson))
+                .andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString();
+        return ((Number) JsonPath.read(body, "$.id")).longValue();
     }
 
     /** Crée un brouillon vide pour un fournisseur (retrouvé par son nom) et renvoie son identifiant. */

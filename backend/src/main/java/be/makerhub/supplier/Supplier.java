@@ -28,8 +28,9 @@ public class Supplier {
     @Column(length = 30)
     private String phone;
 
-    // Délai de livraison en jours, utilisé par la prévision des ruptures, les propositions de commande
-    // et la date de livraison prévue d'un bon validé
+    // Délai HABITUEL du fournisseur, en jours (V13) : seulement la valeur proposée à la création d'un produit.
+    // Aucun calcul ne le lit : chaque produit porte son propre délai (Product.leadTimeDays). Le modifier ne
+    // change donc pas les produits existants.
     @Column(name = "lead_time_days", nullable = false)
     private int leadTimeDays;
 

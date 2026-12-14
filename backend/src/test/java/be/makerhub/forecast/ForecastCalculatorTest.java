@@ -10,7 +10,7 @@ import org.junit.jupiter.api.Test;
 /**
  * Tests unitaires des formules de prévision (aucune base, aucun Spring : de simples appels de méthode).
  *
- * Repères utilisés dans les tests de statut : délai fournisseur de 4 jours et règles d'origine (marge de 7 jours,
+ * Repères utilisés dans les tests de statut : délai de livraison de 4 jours et règles d'origine (marge de 7 jours,
  * coefficient 1,5), donc fenêtre de commande = 4 + 7 (marge) = 11 jours. Une consommation de 300 sorties sur 30 jours donne 10 par jour,
  * si bien qu'un stock de 39 correspond à 3,9 jours avant rupture, 40 à 4,0 jours, etc.
  */
@@ -109,7 +109,7 @@ class ForecastCalculatorTest {
         assertThat(calculate(0, 5, 0, 0).status()).isEqualTo(ForecastStatus.OUT_OF_STOCK);
     }
 
-    // ---------- Frontière CRITICAL / TO_ORDER : délai fournisseur (4 jours) ----------
+    // ---------- Frontière CRITICAL / TO_ORDER : délai de livraison (4 jours) ----------
 
     @Test
     void status_stockoutJustBeforeLeadTime_isCritical() {

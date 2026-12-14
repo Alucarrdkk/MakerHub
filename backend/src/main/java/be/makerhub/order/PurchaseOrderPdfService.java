@@ -42,7 +42,7 @@ import be.makerhub.user.User;
  * Mise en page A4 aux couleurs de l'application, de haut en bas :
  * 1. bandeau bleu nuit pleine largeur (nom de l'entreprise et son adresse, « Bon de commande », référence) et
  *    filet orange ;
- * 2. chiffres clés : date de validation, livraison prévue (mise en évidence), délai du fournisseur ;
+ * 2. chiffres clés : date de validation, livraison prévue (mise en évidence), délai de livraison ;
  * 3. cartes émetteur (fiche de l'entreprise, auteur du bon) et fournisseur (coordonnées) ;
  * 4. tableau des lignes numérotées, avec le conditionnement sous la quantité et le taux de TVA de chaque ligne ;
  * 5. total HTVA, TVA indicative par taux présent dans le bon, et total TVAC (voir IndicativeVat), à côté d'une
@@ -227,8 +227,9 @@ public class PurchaseOrderPdfService {
         figures.addCell(keyFigureCell("Validé le", date(validationDate), MUTED_FONT, BODY_FONT, null));
         figures.addCell(keyFigureCell("Livraison prévue", date(order.getExpectedDeliveryDate()),
                 WARNING_LABEL_FONT, WARNING_VALUE_FONT, WARNING_BACKGROUND));
-        figures.addCell(keyFigureCell("Délai fournisseur",
-                quantity(order.getSupplier().getLeadTimeDays(), "jour"), MUTED_FONT, BODY_FONT, null));
+        // Même délai que l'écran de détail : celui qui a fixé la livraison prévue à la validation
+        figures.addCell(keyFigureCell("Délai de livraison",
+                quantity(order.leadTimeDays(clock.getZone()), "jour"), MUTED_FONT, BODY_FONT, null));
         return figures;
     }
 
