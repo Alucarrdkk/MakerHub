@@ -169,7 +169,8 @@ public class AssistantTools {
         return productsToOrderFinder.find(supplierId);
     }
 
-    @Tool(description = "Détail d'un produit : stock, seuil, conditionnement, prix, fournisseur et délai, prévision "
+    @Tool(description = "Détail d'un produit : stock, seuil, conditionnement, prix, fournisseur, délai de livraison DU PRODUIT "
+            + "(leadTimeDays, en jours : c'est le délai à citer, pas un délai du fournisseur), prévision "
             + "(statut, jours avant rupture, date), consommation moyenne sur 30 jours comparée à celle des 7 derniers "
             + "jours, quantité déjà en commande et, s'il est à commander, quantité proposée avec sa justification chiffrée.")
     public ProductDetail getProductDetail(
