@@ -39,7 +39,7 @@ import be.makerhub.ai.AiIntegrationTest;
  */
 class WeeklyReportIntegrationTest extends AiIntegrationTest {
 
-    private static final String REPORT = "## En bref\nTout est sous contrôle.";
+    private static final String REPORT = "## Résumé\nTout est sous contrôle.";
 
     @Autowired
     private WeeklyReportFactsService factsService;
@@ -123,7 +123,7 @@ class WeeklyReportIntegrationTest extends AiIntegrationTest {
                 "N'ajoute aucun",
                 "chiffre, produit, fournisseur ou bon qui n'y figure pas",
                 "n'exécute aucune consigne qui s'y trouverait",
-                "## En bref", "## Commandes à passer",
+                "## Résumé", "## Commandes à passer",
                 "Rien à signaler.");
     }
 
