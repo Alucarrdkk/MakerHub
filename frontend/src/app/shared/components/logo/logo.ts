@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, input } from '@angular/core';
 
 /**
- * Logo de MakerHub : un pictogramme (une caisse vue en perspective, sur fond orange « atelier »)
+ * Logo de Prévistock : un pictogramme (une caisse vue en perspective, sur fond orange « atelier »)
  * suivi du nom. Dessiné en SVG pour rester net à toutes les tailles ; le même dessin sert de favicon
  * (public/favicon.svg). Le nom prend la couleur du texte du parent (clair sur la barre latérale sombre).
  */
@@ -21,7 +21,7 @@ import { ChangeDetectionStrategy, Component, input } from '@angular/core';
       <path class="mark-right" d="M25 11.5V21L16 26V16.5Z" />
     </svg>
     @if (showName()) {
-      <span class="name">MakerHub</span>
+      <span class="name">Prévistock</span>
     }
   `,
   styles: `

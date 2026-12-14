@@ -169,7 +169,7 @@ public record WeeklyReportFacts(
         }
     }
 
-    /** Commandes à passer chez un fournisseur, avec les quantités proposées par MakerHub. */
+    /** Commandes à passer chez un fournisseur, avec les quantités proposées par Prévistock. */
     public record SupplierToOrder(String supplierName, List<LineToOrder> lines) {
     }
 

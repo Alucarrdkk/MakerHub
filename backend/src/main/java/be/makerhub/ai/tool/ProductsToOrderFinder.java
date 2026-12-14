@@ -38,7 +38,7 @@ public class ProductsToOrderFinder {
 
     /**
      * Produits dont la prévision n'est pas OK, du plus urgent au moins urgent, avec la quantité proposée par
-     * MakerHub. Liste bornée à 20 produits ; totalCount donne le nombre total.
+     * Prévistock. Liste bornée à 20 produits ; totalCount donne le nombre total.
      *
      * @param supplierId fournisseur dont on ne garde que les produits ; null = tous les fournisseurs
      */

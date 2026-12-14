@@ -1,4 +1,4 @@
-# Configuration du backend MakerHub.
+# Configuration du backend Prévistock.
 # Chaque valeur ${NOM:défaut} peut être remplacée par une variable d'environnement
 # (fichier .env à la racine du projet, voir .env.example).
 
@@ -86,7 +86,7 @@ spring:
     # spring-ai-autoconfigure-mcp-server-common 2.0.1.
     mcp:
       server:
-        name: makerhub
+        name: previstock
         version: 1.0.0
         # Méthodes synchrones (Spring MVC classique), comme le reste de l'API
         type: SYNC
@@ -98,7 +98,7 @@ spring:
         streamable-http:
           mcp-endpoint: /api/mcp
         instructions: >-
-          Serveur MCP de MakerHub, logiciel de gestion de stock de l'entreprise. Outil en lecture seule : getProductsToOrder
+          Serveur MCP de Prévistock, logiciel de gestion de stock de l'entreprise. Outil en lecture seule : getProductsToOrder
           (produits à réapprovisionner et quantités proposées). Aucune commande ne peut être créée ici.
         # Pas de recherche des annotations @McpTool / @McpResource... : seul McpServerConfig publie des outils
         annotation-scanner:

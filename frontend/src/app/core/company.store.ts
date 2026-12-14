@@ -5,7 +5,7 @@ import { CompanyService } from './company.service';
 import { AuthService } from './auth/auth.service';
 
 /**
- * Nom de l'entreprise cliente, partagé par la barre latérale (sous le logo MakerHub) et la page Paramètres.
+ * Nom de l'entreprise cliente, partagé par la barre latérale (sous le logo Prévistock) et la page Paramètres.
  *
  * Il suit la session : chargé dès qu'un utilisateur est connecté, vidé à la déconnexion (le compte suivant
  * ne doit pas voir, même un instant, le nom lu par le précédent). Après un enregistrement de la fiche, la page

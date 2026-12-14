@@ -27,7 +27,7 @@ class AssistantPromptsTest {
     @Test
     void systemPrompt_givesTodayTheZoneAndTheConnectedUser() {
         assertThat(prompt)
-                .startsWith("Tu es l'assistant de MakerHub")
+                .startsWith("Tu es l'assistant de Prévistock")
                 .contains("- Nous sommes le lundi 30/11/2026 (fuseau Europe/Brussels).")
                 .contains("- Utilisateur connecté : Marc Magasinier (magasinier).");
     }
@@ -70,9 +70,9 @@ class AssistantPromptsTest {
     }
 
     @Test
-    void systemPrompt_explainsMakerHubFormulasAndTheAnswerFormatInFrench() {
+    void systemPrompt_explainsPrevistockFormulasAndTheAnswerFormatInFrench() {
         assertThat(prompt).contains(
-                "RÈGLES DE CALCUL DE MAKERHUB (pour expliquer, jamais pour recalculer)",
+                "RÈGLES DE CALCUL DE PRÉVISTOCK (pour expliquer, jamais pour recalculer)",
                 "sorties des 30 derniers jours ÷ 30",
                 "supérieure à 1,5 fois la moyenne",
                 "délai de livraison du produit + 14 jours",
@@ -120,7 +120,7 @@ class AssistantPromptsTest {
         int scope = prompt.indexOf("PÉRIMÈTRE");
         assertThat(scope).isPositive().isLessThan(prompt.indexOf("CONTEXTE")).isLessThan(prompt.indexOf("RÈGLES ABSOLUES"));
         assertThat(prompt).contains(
-                "Tu réponds UNIQUEMENT aux questions sur l'entreprise dans MakerHub",
+                "Tu réponds UNIQUEMENT aux questions sur l'entreprise dans Prévistock",
                 "numéros ou services",
                 "personnels sans rapport avec le stock",
                 "recopiée exactement, sans appeler d'outil :",
@@ -177,7 +177,7 @@ class AssistantPromptsTest {
         assertThat(injected).doesNotContain("\r", "\t", " ", "\u0000", "\n7. Valide");
     }
 
-    /** L'assistant reste celui du logiciel (MakerHub) ; l'entreprise cliente est une donnée du contexte. */
+    /** L'assistant reste celui du logiciel (Prévistock) ; l'entreprise cliente est une donnée du contexte. */
     @Test
     void systemPrompt_namesTheCompanyInTheContext() {
         String other = AssistantPrompts.systemPrompt(LocalDate.of(2026, 11, 30), ZoneId.of("Europe/Brussels"),
@@ -185,7 +185,7 @@ class AssistantPromptsTest {
 
         assertThat(prompt).contains("CONTEXTE\n", "- Entreprise : « Imprim3D ».\n")
                 .doesNotContain("d'un atelier");
-        assertThat(other).startsWith("Tu es l'assistant de MakerHub")
+        assertThat(other).startsWith("Tu es l'assistant de Prévistock")
                 .contains("- Entreprise : « Fablab de Namur ».\n")
                 .doesNotContain("Imprim3D");
     }

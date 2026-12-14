@@ -21,8 +21,8 @@ import be.makerhub.ai.dto.AssistantStatusResponse;
 @Tag(name = "Assistant IA", description = """
         Questions en langage naturel sur le stock, les prévisions et les bons de commande. Le modèle (Claude ou \
         Gemini, choisi par le responsable dans les paramètres ; par défaut AI_PROVIDER) n'accède aux données que \
-        par des outils qui appellent les services de MakerHub (jamais de SQL). Sa seule écriture possible : \
-        préparer un bon en BROUILLON pour un fournisseur, avec les quantités calculées par MakerHub ; il ne soumet, \
+        par des outils qui appellent les services de Prévistock (jamais de SQL). Sa seule écriture possible : \
+        préparer un bon en BROUILLON pour un fournisseur, avec les quantités calculées par Prévistock ; il ne soumet, \
         n'approuve, ne refuse, ne valide, n'annule, ne supprime ni ne réceptionne aucun bon. Le serveur ne garde \
         aucune conversation : le client renvoie les derniers échanges à chaque question.""")
 @RestController

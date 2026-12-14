@@ -158,7 +158,7 @@ public class AssistantTools {
     // ---------- 4. et 5. Prévisions et propositions ----------
 
     @Tool(description = "Liste des produits à réapprovisionner (statut rupture, critique ou à commander), du plus urgent "
-            + "au moins urgent, avec la date de rupture estimée, la quantité proposée par MakerHub et le signalement "
+            + "au moins urgent, avec la date de rupture estimée, la quantité proposée par Prévistock et le signalement "
             + "d'une consommation inhabituelle. Renvoie au plus " + ProductsToOrderFinder.MAX_PRODUCTS_TO_ORDER + " produits.")
     public ProductsToOrderResult getProductsToOrder(
             @ToolParam(required = false, description = "Identifiant du fournisseur, pour ne garder que ses produits "
@@ -264,7 +264,7 @@ public class AssistantTools {
     // ---------- 9. Seule écriture : un brouillon ----------
 
     @Tool(description = "Prépare un bon de commande en BROUILLON pour UN fournisseur, avec les quantités calculées par "
-            + "MakerHub pour ses produits à commander (le brouillon existant du fournisseur est complété ; un produit "
+            + "Prévistock pour ses produits à commander (le brouillon existant du fournisseur est complété ; un produit "
             + "déjà présent dans un brouillon ou un bon à approuver est ignoré). N'appeler que si l'utilisateur le "
             + "demande explicitement. Le bon n'est PAS validé : l'utilisateur doit le vérifier puis le valider "
             + "lui-même (au-delà du seuil d'approbation, il est soumis à un responsable).")

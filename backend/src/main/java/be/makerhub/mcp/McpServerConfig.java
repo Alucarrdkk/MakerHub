@@ -6,7 +6,7 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
 /**
- * Serveur MCP (Model Context Protocol) : ce que MakerHub publie pour un client IA externe.
+ * Serveur MCP (Model Context Protocol) : ce que Prévistock publie pour un client IA externe.
  * Le transport (point d'accès /api/mcp, protocole sans état) est réglé dans application.yaml
  * (spring.ai.mcp.server) ; la sécurité est celle de toute l'API (jeton JWT obligatoire, SecurityConfig).
  *

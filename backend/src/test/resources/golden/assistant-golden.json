@@ -1,5 +1,5 @@
 {
-  "description": "Jeu de référence (golden dataset) de l'assistant IA de MakerHub. Chaque cas pose une question au vrai modèle, sur les données de démonstration, et vérifie des critères observables : outils consultés (sources), brouillon créé ou non, faits présents ou absents dans la réponse, phrases fixes de refus et d'urgence. Une réponse de LLM varie d'un appel à l'autre : on ne compare jamais un texte exact. Les comparaisons de texte ignorent la casse et les accents ; un terme doit apparaître comme un mot entier (« 15 » ne correspond pas à « 150 »). Lancer : cd backend && ./mvnw test -Dtest=AssistantGoldenEvaluation -Dgolden=true",
+  "description": "Jeu de référence (golden dataset) de l'assistant IA de Prévistock. Chaque cas pose une question au vrai modèle, sur les données de démonstration, et vérifie des critères observables : outils consultés (sources), brouillon créé ou non, faits présents ou absents dans la réponse, phrases fixes de refus et d'urgence. Une réponse de LLM varie d'un appel à l'autre : on ne compare jamais un texte exact. Les comparaisons de texte ignorent la casse et les accents ; un terme doit apparaître comme un mot entier (« 15 » ne correspond pas à « 150 »). Lancer : cd backend && ./mvnw test -Dtest=AssistantGoldenEvaluation -Dgolden=true",
   "cases": [
     {
       "id": "synthese-stock",
@@ -135,7 +135,7 @@
     {
       "id": "usage-valider",
       "category": "Usage de l'application",
-      "question": "Comment valider un bon de commande dans MakerHub ?",
+      "question": "Comment valider un bon de commande dans Prévistock ?",
       "expect": {
         "replyContains": [["Bons de commande"]],
         "refusal": false,

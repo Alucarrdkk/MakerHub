@@ -1,4 +1,7 @@
-# MakerHub
+# Prévistock
+
+> Nom de code du dépôt : **MakerHub**. Seul le nom affiché a changé (étape 18) : le paquet Java `be.makerhub`,
+> la base `makerhub` et les conteneurs gardent l'ancien nom, invisible pour l'utilisateur.
 
 Application web de gestion des stocks assistée par un agent IA : suivi des stocks, prévision des
 ruptures et préparation des bons de commande fournisseurs.
@@ -57,13 +60,13 @@ Les droits sont vérifiés par le serveur, pas seulement masqués dans l'interfa
 
 ## Serveur MCP
 
-MakerHub expose un serveur **MCP** (Model Context Protocol) : un assistant IA compatible (Claude Code, Claude Desktop,
+Prévistock expose un serveur **MCP** (Model Context Protocol) : un assistant IA compatible (Claude Code, Claude Desktop,
 MCP Inspector…) peut appeler l'outil **`getProductsToOrder`** (produits à réapprovisionner et quantités proposées,
 en **lecture seule**). Adresse : `http://localhost:8080/api/mcp`. Un jeton est obligatoire : le récupérer par
 `POST /api/auth/login`, il est valable 8 heures. Exemple avec Claude Code :
 
 ```bash
-claude mcp add --transport http makerhub http://localhost:8080/api/mcp --header "Authorization: Bearer <jeton>"
+claude mcp add --transport http previstock http://localhost:8080/api/mcp --header "Authorization: Bearer <jeton>"
 ```
 
 ## Organisation du projet

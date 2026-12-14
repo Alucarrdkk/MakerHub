@@ -1,4 +1,4 @@
-/* En-tête de la barre latérale : logo MakerHub puis, dessous, nom de l'entreprise cliente.
+/* En-tête de la barre latérale : logo Prévistock puis, dessous, nom de l'entreprise cliente.
    Empilés et centrés verticalement dans la hauteur de la barre du haut, pour que le filet du bas
    reste aligné avec elle. */
 :host {
@@ -14,7 +14,7 @@
 }
 
 /* Nom de l'entreprise : petit, atténué, sur une ligne (tronqué, le nom complet reste dans l'infobulle).
-   Aligné sous le nom « MakerHub » : décalé de la largeur du pictogramme (2rem, taille par défaut du logo)
+   Aligné sous le nom « Prévistock » : décalé de la largeur du pictogramme (2rem, taille par défaut du logo)
    et de l'écart qui le sépare du nom. */
 .sidebar-company {
   width: 100%;

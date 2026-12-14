@@ -26,7 +26,7 @@ import be.makerhub.common.BusinessRuleException;
 import be.makerhub.common.ResourceNotFoundException;
 
 /**
- * Réglages de Spring AI propres à MakerHub.
+ * Réglages de Spring AI propres à Prévistock.
  */
 @Configuration
 // Prix des modèles (app.ai.pricing), utilisés par AiCostCalculator
@@ -84,7 +84,7 @@ public class AiConfig {
      * .env est lu comme des propriétés, une ligne « GEMINI_API_KEY= » vaut "" et non la valeur par défaut. Ici, une
      * clé absente ou vide est remplacée par « not-set » : l'application démarre et Gemini est simplement « non
      * configuré » (AiStatus), sans aucun appel réseau. Seul le mode « clé API » (Gemini Developer API) est pris en
-     * charge : le mode Vertex AI (projet + région Google Cloud) n'est pas utilisé par MakerHub.
+     * charge : le mode Vertex AI (projet + région Google Cloud) n'est pas utilisé par Prévistock.
      */
     @Bean
     Client googleGenAiClient(@Value("${spring.ai.google.genai.api-key:}") String apiKey) {

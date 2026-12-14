@@ -20,7 +20,7 @@ import be.makerhub.report.dto.WeeklyReportSummary;
  * Rapports hebdomadaires, accessibles à tout utilisateur connecté (magasinier et responsable).
  */
 @Tag(name = "Rapports hebdomadaires", description = """
-        Un rapport par semaine ISO (du lundi au dimanche), rédigé par l'IA à partir de chiffres calculés par MakerHub \
+        Un rapport par semaine ISO (du lundi au dimanche), rédigé par l'IA à partir de chiffres calculés par Prévistock \
         (mouvements, bons validés, retards, ruptures, prévisions, commandes à passer) : le modèle ne calcule rien \
         et n'a accès à aucun outil. Généré automatiquement le lundi à 7 h (si l'IA est configurée et que le rapport \
         n'existe pas encore) ou à la demande.""")

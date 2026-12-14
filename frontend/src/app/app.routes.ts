@@ -9,7 +9,7 @@ import { roleGuard } from './core/auth/role.guard';
  * pour garder un premier chargement léger.
  * Toutes les pages sauf /login sont des enfants du layout, protégé par authGuard :
  * une nouvelle page protégée n'a donc qu'à être ajoutée dans `children`.
- * `title` donne le titre de l'onglet du navigateur (« Produits — MakerHub », voir PageTitleStrategy).
+ * `title` donne le titre de l'onglet du navigateur (« Produits — Prévistock », voir PageTitleStrategy).
  */
 export const routes: Routes = [
   {

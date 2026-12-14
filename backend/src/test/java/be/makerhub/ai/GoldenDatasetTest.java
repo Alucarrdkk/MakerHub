@@ -22,7 +22,7 @@ import be.makerhub.order.dto.PurchaseOrderSummary;
 class GoldenDatasetTest {
 
     private static final String ESP32_REPLY = "La carte ESP32 est critique : il en reste 4 et le délai est de "
-            + "10 jours. MakerHub propose 15 cartes.";
+            + "10 jours. Prévistock propose 15 cartes.";
 
     // ---------- Le jeu de données ----------
 
