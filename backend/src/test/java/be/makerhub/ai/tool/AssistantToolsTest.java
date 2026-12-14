@@ -162,6 +162,18 @@ class AssistantToolsTest {
                 .contains("attendent l'approbation d'un responsable", "10 bons à approuver");
     }
 
+    /** Le délai renvoyé par getProductDetail est celui du produit (étape 17) : sinon le modèle le cite comme « délai du fournisseur ». */
+    @Test
+    void getProductDetailDescription_presentsTheLeadTimeAsTheProducts() {
+        ToolCallback productDetail = Arrays.stream(ToolCallbacks.from(tools))
+                .filter(callback -> callback.getToolDefinition().name().equals("getProductDetail"))
+                .findFirst().orElseThrow();
+
+        assertThat(productDetail.getToolDefinition().description())
+                .contains("délai de livraison DU PRODUIT", "pas un délai du fournisseur")
+                .doesNotContain("fournisseur et délai");
+    }
+
     // ---------- Listes bornées et totaux ----------
 
     @Test
