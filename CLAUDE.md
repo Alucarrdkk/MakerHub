@@ -253,4 +253,4 @@ Chaque étape est vérifiée (build, tests, navigateur) avant la suivante.
 | 15 | Jeu de référence (golden dataset) de l'assistant et évaluation avec un vrai modèle | fait — 27 / 27 avec Claude Haiku |
 | 16 | Taux de TVA par produit (0, 6, 12 ou 21 %), figé sur les lignes de bon, récapitulatif par taux sur le PDF | fait |
 | 17 | Délai de livraison par produit (le délai du fournisseur devient un délai habituel proposé à la création) | fait — évaluation golden relancée : 27 / 27 avec Claude Haiku |
-| 18 | Nouveau nom affiché : Prévistock (identifiants techniques inchangés) | fait — évaluation golden à relancer (consignes modifiées) |
+| 18 | Nouveau nom affiché : Prévistock (identifiants techniques inchangés) | fait — évaluation golden relancée : 26 / 27 avec Claude Haiku (seuil 90 % atteint) |
