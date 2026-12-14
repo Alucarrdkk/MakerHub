@@ -53,6 +53,7 @@ import be.makerhub.order.dto.PurchaseOrderLineResponse;
 import be.makerhub.order.dto.PurchaseOrderSummary;
 import be.makerhub.product.Product;
 import be.makerhub.product.ProductService;
+import be.makerhub.product.VatRate;
 import be.makerhub.product.dto.ProductResponse;
 import be.makerhub.stock.StockMovementService;
 import be.makerhub.supplier.Supplier;
@@ -313,7 +314,7 @@ class AssistantToolsTest {
     void getOrderDetail_boundsLinesAndUsesTheWorkshopTimeZone() {
         List<PurchaseOrderLineResponse> lines = IntStream.rangeClosed(1, 35)
                 .mapToObj(id -> new PurchaseOrderLineResponse((long) id, (long) id, "SKU-" + id, "Produit " + id,
-                        "pièce", 1, 10, 4, 6, new BigDecimal("1.50"), new BigDecimal("15.00"), null))
+                        "pièce", 1, 10, 4, 6, new BigDecimal("1.50"), 21, new BigDecimal("15.00"), null))
                 .toList();
         // 23 h 30 UTC le 29 = 0 h 30 le 30 à Bruxelles
         PurchaseOrderDetail detail = new PurchaseOrderDetail(1L, "BC-2026-0001", 3L, "Visserie Express",
@@ -401,7 +402,7 @@ class AssistantToolsTest {
     /** Prévision brute d'un produit de test (fournisseur ElectroComposants, délai 10 jours, seuil 10). */
     private static ProductForecast exactForecast(long id, int stock, Forecast forecast) {
         Product entity = new Product("SKU-" + id, "Produit " + id, "pièce", 10, 5, new BigDecimal("7.90"),
-                new Supplier("ElectroComposants", null, null, 10));
+                VatRate.STANDARD, new Supplier("ElectroComposants", null, null, 10));
         ReflectionTestUtils.setField(entity, "id", id);
         ReflectionTestUtils.setField(entity, "currentStock", stock);
         return new ProductForecast(entity, forecast);
@@ -466,7 +467,7 @@ class AssistantToolsTest {
 
     private static ProductResponse product(int id) {
         return new ProductResponse((long) id, "SKU-" + id, "Produit " + id, "pièce", 5, 10, 5,
-                new BigDecimal("7.90"), 1L, "ElectroComposants", true);
+                new BigDecimal("7.90"), 21, 1L, "ElectroComposants", true);
     }
 
     private static ForecastResponse forecast(long id, ForecastStatus status) {

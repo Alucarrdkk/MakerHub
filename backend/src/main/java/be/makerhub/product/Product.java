@@ -3,6 +3,7 @@ package be.makerhub.product;
 import java.math.BigDecimal;
 
 import jakarta.persistence.Column;
+import jakarta.persistence.Convert;
 import jakarta.persistence.Entity;
 import jakarta.persistence.FetchType;
 import jakarta.persistence.GeneratedValue;
@@ -56,6 +57,11 @@ public class Product {
     @Column(name = "unit_price", nullable = false, precision = 10, scale = 2)
     private BigDecimal unitPrice;
 
+    // Taux de TVA du produit, stocké en pourcentage entier (21) ; recopié dans chaque ligne de bon à sa création
+    @Convert(converter = VatRateConverter.class)
+    @Column(name = "vat_rate", nullable = false)
+    private VatRate vatRate;
+
     // LAZY : le fournisseur n'est chargé que si on en a besoin ; la liste le charge en une seule
     // requête grâce à @EntityGraph dans ProductRepository (évite le problème N+1)
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
@@ -67,7 +73,7 @@ public class Product {
     }
 
     public Product(String sku, String name, String unit, int minThreshold, int packSize,
-                   BigDecimal unitPrice, Supplier supplier) {
+                   BigDecimal unitPrice, VatRate vatRate, Supplier supplier) {
         this.sku = sku;
         this.name = name;
         this.unit = unit;
@@ -75,6 +81,7 @@ public class Product {
         this.minThreshold = minThreshold;
         this.packSize = packSize;
         this.unitPrice = unitPrice;
+        this.vatRate = vatRate;
         this.supplier = supplier;
     }
 
@@ -137,6 +144,14 @@ public class Product {
 
     public void setUnitPrice(BigDecimal unitPrice) {
         this.unitPrice = unitPrice;
+    }
+
+    public VatRate getVatRate() {
+        return vatRate;
+    }
+
+    public void setVatRate(VatRate vatRate) {
+        this.vatRate = vatRate;
     }
 
     public Supplier getSupplier() {

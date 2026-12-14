@@ -26,6 +26,7 @@ import be.makerhub.notification.NotificationService;
 import be.makerhub.product.Product;
 import be.makerhub.product.ProductRepository;
 import be.makerhub.product.ProductService;
+import be.makerhub.product.VatRate;
 import be.makerhub.stock.dto.StockMovementRequest;
 import be.makerhub.stock.dto.StockMovementResponse;
 import be.makerhub.supplier.Supplier;
@@ -226,7 +227,7 @@ class StockMovementServiceTest {
      * le test simule donc la valeur relue en base en écrivant directement le champ.
      */
     private static Product productWithStock(int stock) {
-        Product product = new Product("FIL-PLA-BLK", "PLA noir", "bobine", 5, 1, BigDecimal.ONE, SUPPLIER);
+        Product product = new Product("FIL-PLA-BLK", "PLA noir", "bobine", 5, 1, BigDecimal.ONE, VatRate.STANDARD, SUPPLIER);
         ReflectionTestUtils.setField(product, "currentStock", stock);
         return product;
     }

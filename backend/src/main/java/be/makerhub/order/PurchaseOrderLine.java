@@ -4,6 +4,7 @@ import java.math.BigDecimal;
 import java.util.Comparator;
 
 import jakarta.persistence.Column;
+import jakarta.persistence.Convert;
 import jakarta.persistence.Entity;
 import jakarta.persistence.FetchType;
 import jakarta.persistence.GeneratedValue;
@@ -15,6 +16,8 @@ import jakarta.persistence.Table;
 
 import be.makerhub.common.BusinessRuleException;
 import be.makerhub.product.Product;
+import be.makerhub.product.VatRate;
+import be.makerhub.product.VatRateConverter;
 
 /**
  * Ligne d'un bon de commande, correspondant à la table {@code purchase_order_lines} (migration V4).
@@ -52,6 +55,12 @@ public class PurchaseOrderLine {
     @Column(name = "unit_price", nullable = false, precision = 10, scale = 2, updatable = false)
     private BigDecimal unitPrice;
 
+    // Taux de TVA figé à l'ajout de la ligne, pour la même raison que le prix : changer le taux du produit
+    // ensuite ne modifie pas un bon déjà établi
+    @Convert(converter = VatRateConverter.class)
+    @Column(name = "vat_rate", nullable = false, updatable = false)
+    private VatRate vatRate;
+
     // Explication de la quantité proposée automatiquement ; null pour une ligne saisie à la main
     @Column(length = 500, updatable = false)
     private String justification;
@@ -66,6 +75,7 @@ public class PurchaseOrderLine {
         this.quantityOrdered = quantityOrdered;
         this.quantityReceived = 0;
         this.unitPrice = product.getUnitPrice();
+        this.vatRate = product.getVatRate();
         this.justification = justification;
     }
 
@@ -133,6 +143,10 @@ public class PurchaseOrderLine {
 
     public BigDecimal getUnitPrice() {
         return unitPrice;
+    }
+
+    public VatRate getVatRate() {
+        return vatRate;
     }
 
     public String getJustification() {

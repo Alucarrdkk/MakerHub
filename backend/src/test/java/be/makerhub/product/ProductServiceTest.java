@@ -86,7 +86,7 @@ class ProductServiceTest {
 
     @Test
     void update_whenSkuBelongsToAnotherProduct_throwsBusinessRuleException() {
-        Product product = new Product("OLD-001", "Ancien", "pièce", 5, 1, BigDecimal.ONE, SUPPLIER);
+        Product product = new Product("OLD-001", "Ancien", "pièce", 5, 1, BigDecimal.ONE, VatRate.STANDARD, SUPPLIER);
         when(productRepository.findById(1L)).thenReturn(Optional.of(product));
         when(productRepository.existsBySkuIgnoreCaseAndIdNot("FIL-PLA-BLK", 1L)).thenReturn(true);
 
@@ -113,7 +113,7 @@ class ProductServiceTest {
 
     @Test
     void delete_whenProductHasStockMovements_throwsBusinessRuleException() {
-        Product product = new Product("FIL-PLA-BLK", "PLA noir", "bobine", 5, 1, BigDecimal.ONE, SUPPLIER);
+        Product product = new Product("FIL-PLA-BLK", "PLA noir", "bobine", 5, 1, BigDecimal.ONE, VatRate.STANDARD, SUPPLIER);
         when(productRepository.findById(1L)).thenReturn(Optional.of(product));
         when(stockMovementRepository.existsByProductId(1L)).thenReturn(true);
 
@@ -125,7 +125,7 @@ class ProductServiceTest {
 
     @Test
     void delete_whenProductIsInPurchaseOrder_throwsBusinessRuleException() {
-        Product product = new Product("ELE-ESP32", "ESP32", "pièce", 5, 1, BigDecimal.ONE, SUPPLIER);
+        Product product = new Product("ELE-ESP32", "ESP32", "pièce", 5, 1, BigDecimal.ONE, VatRate.STANDARD, SUPPLIER);
         when(productRepository.findById(1L)).thenReturn(Optional.of(product));
         when(stockMovementRepository.existsByProductId(1L)).thenReturn(false);
         when(purchaseOrderLineRepository.existsByProductId(1L)).thenReturn(true);
@@ -137,6 +137,6 @@ class ProductServiceTest {
     }
 
     private static ProductRequest request(String sku, Long supplierId) {
-        return new ProductRequest(sku, "Produit test", "pièce", 5, 10, new BigDecimal("1.50"), supplierId);
+        return new ProductRequest(sku, "Produit test", "pièce", 5, 10, new BigDecimal("1.50"), 21, supplierId);
     }
 }

@@ -101,6 +101,7 @@ public final class PurchaseOrderMapper {
                 line.getQuantityReceived(),
                 line.getRemainingQuantity(),
                 line.getUnitPrice(),
+                line.getVatRate().percent(),
                 line.getLineTotal(),
                 line.getJustification());
     }

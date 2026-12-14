@@ -124,9 +124,15 @@ Swagger : http://localhost:8080/swagger-ui.html — serveur MCP : http://localho
 - Bon de commande : seul un `DRAFT` est modifiable ou supprimable ; validation `DRAFT` → `VALIDATED`
   (au moins une ligne, livraison prévue = aujourd'hui + délai fournisseur) ; annulation `VALIDATED` →
   `CANCELLED` (responsable uniquement) ; PDF uniquement pour `VALIDATED`, `PARTIALLY_RECEIVED`, `RECEIVED`,
-  `CLOSED` (mise en page aux couleurs de l'application ; seul le PDF montre une TVA **indicative** à 21 % pour
-  tous les produits, `IndicativeVat` : le reste de l'application, seuil compris, reste HTVA). Les règles de statut sont dans l'entité `PurchaseOrder` ; toute écriture passe par
+  `CLOSED` (mise en page aux couleurs de l'application ; seul le PDF montre une TVA **indicative**, voir « TVA » ci-dessous :
+  le reste de l'application, seuil compris, reste HTVA). Les règles de statut sont dans l'entité `PurchaseOrder` ; toute écriture passe par
   `PurchaseOrderService.getOrderForUpdate`.
+- TVA (étape 16, V12) : chaque produit porte un taux (`VatRate` : 21, 12, 6 ou 0 %, défaut 21, validé par
+  `@ValidVatRate`), géré par les deux rôles dans la fiche produit. Le taux est **copié et figé** sur la ligne de bon à sa
+  création, comme le prix : changer le taux d'un produit ne modifie pas les bons existants. Le PDF affiche une colonne
+  TVA et un récapitulatif par taux (`IndicativeVat` : TVA arrondie une fois par taux, TVAC = HTVA + somme des TVA). La
+  TVA est indicative (la facture du fournisseur fait foi) ; aucun montant TVAC n'est calculé ailleurs. Le jeu de démo
+  laisse tous les produits à 21 % (`DEFAULT 21` des deux colonnes, gardé car le seed n'insère pas le taux).
 - Approbation (`PurchaseOrderApprovalService`, conception : `docs/architecture/approbation-des-bons.md`) :
   seuil lu dans les paramètres de gestion (500 € par défaut, réglable par le responsable).
   Total ≤ seuil : le magasinier valide. Total > seuil (strictement) : le magasinier ne peut que **soumettre**
@@ -230,3 +236,4 @@ Chaque étape est vérifiée (build, tests, navigateur) avant la suivante.
 | 13 | Assistant limité aux questions sur l'entreprise (refus fixe hors sujet, 112 seulement en cas de danger) | fait |
 | 14 | Serveur MCP exposant un outil en lecture (produits à commander), protégé par le JWT | fait |
 | 15 | Jeu de référence (golden dataset) de l'assistant et évaluation avec un vrai modèle | fait — 27 / 27 avec Claude Haiku |
+| 16 | Taux de TVA par produit (0, 6, 12 ou 21 %), figé sur les lignes de bon, récapitulatif par taux sur le PDF | fait |

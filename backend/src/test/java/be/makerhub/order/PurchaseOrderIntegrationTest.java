@@ -144,6 +144,7 @@ class PurchaseOrderIntegrationTest extends IntegrationTest {
                 .andExpect(jsonPath("$.lines[0].quantityOrdered").value(20))
                 .andExpect(jsonPath("$.lines[0].quantityReceived").value(0))
                 .andExpect(jsonPath("$.lines[0].unitPrice").value(2.35))
+                .andExpect(jsonPath("$.lines[0].vatRate").value(21))
                 .andExpect(jsonPath("$.lines[0].lineTotal").value(47.0))
                 .andExpect(jsonPath("$.lines[0].justification").value(nullValue()));
         addLine(bearer, orderId, plateId, 1).andExpect(status().isCreated());
@@ -318,6 +319,61 @@ class PurchaseOrderIntegrationTest extends IntegrationTest {
                 .andExpect(status().isNotFound());
     }
 
+    // ---------- TVA par produit ----------
+
+    /**
+     * Le taux de TVA est copié dans la ligne à sa création, comme le prix : le changer ensuite sur le produit ne
+     * modifie pas le bon. Le PDF imprime le taux de chaque ligne et une ligne de TVA par taux présent.
+     */
+    @Test
+    void vatRate_isFrozenOnTheLine_andThePdfSummarizesEachRate() throws Exception {
+        String bearer = bearerTokenFor(MAGASINIER, MAGASINIER_PASSWORD);
+        long supplierId = supplierIdByName(bearer, "Atelier Fournitures");
+        String productJson = """
+                {"sku": "TST-TVA-06", "name": "Manuel d'atelier", "unit": "pièce", "minThreshold": 1,
+                 "packSize": 1, "unitPrice": 10.00, "vatRate": %d, "supplierId": %d}
+                """;
+        String product = mockMvc.perform(post("/api/products").header(HttpHeaders.AUTHORIZATION, bearer)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(productJson.formatted(6, supplierId)))
+                .andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString();
+        long bookId = ((Number) JsonPath.read(product, "$.id")).longValue();
+
+        long orderId = createDraft(bearer, "Atelier Fournitures");
+        // 10 × 10,00 = 100,00 à 6 % ; 6 × 9,80 = 58,80 à 21 % (taux du jeu de démonstration)
+        addLine(bearer, orderId, bookId, 10).andExpect(status().isCreated());
+        addLine(bearer, orderId, productIdBySku(bearer, "CON-IPA-1L"), 6).andExpect(status().isCreated());
+
+        // Le produit passe à 12 % APRÈS la création de sa ligne
+        mockMvc.perform(put("/api/products/" + bookId).header(HttpHeaders.AUTHORIZATION, bearer)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(productJson.formatted(12, supplierId)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.vatRate").value(12));
+
+        // Le total à l'écran reste HTVA ; la ligne garde le taux de sa création
+        String detail = postAction(bearer, orderId, "validate")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalAmount").value(158.8))
+                .andExpect(jsonPath("$.lines[?(@.sku == 'TST-TVA-06')].vatRate").value(contains(6)))
+                .andExpect(jsonPath("$.lines[?(@.sku == 'CON-IPA-1L')].vatRate").value(contains(21)))
+                .andReturn().getResponse().getContentAsString();
+        String reference = JsonPath.read(detail, "$.reference");
+
+        byte[] pdf = mockMvc.perform(get("/api/purchase-orders/%d/pdf".formatted(orderId))
+                        .header(HttpHeaders.AUTHORIZATION, bearer))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsByteArray();
+        String text = new PdfTextExtractor(new PdfReader(pdf)).getTextFromPage(1);
+        // TVA 21 % : 58,80 × 0,21 = 12,348 → 12,35 ; TVA 6 % : 6,00 ; TVAC = 158,80 + 18,35 = 177,15
+        assertThat(text).contains(reference, "PU HTVA", "TVA", "6 %", "21 %", "Total HTVA", "158,80",
+                "TVA 21 %", "12,35", "TVA 6 %", "6,00", "Total TVAC", "177,15");
+        assertThat(text).doesNotContain("12 %");
+        // Ordre du récapitulatif : taux décroissant
+        assertThat(text.indexOf("TVA 21 %")).isLessThan(text.indexOf("TVA 6 %"));
+    }
+
     // ---------- Conséquences sur les produits et les fournisseurs ----------
 
     @Test
@@ -329,7 +385,7 @@ class PurchaseOrderIntegrationTest extends IntegrationTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"sku": "TST-BC-01", "name": "Produit commandé", "unit": "pièce", "minThreshold": 1,
-                                 "packSize": 1, "unitPrice": 1.00, "supplierId": %d}
+                                 "packSize": 1, "unitPrice": 1.00, "vatRate": 21, "supplierId": %d}
                                 """.formatted(supplierId)))
                 .andExpect(status().isCreated())
                 .andReturn().getResponse().getContentAsString();

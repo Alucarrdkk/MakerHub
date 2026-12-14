@@ -382,6 +382,13 @@
           </td>
         </ng-container>
 
+        <!-- Taux figé à la création de la ligne ; la TVA n'est calculée que sur le PDF. -->
+        <ng-container matColumnDef="vatRate">
+          <th mat-header-cell *matHeaderCellDef class="number-column">TVA</th>
+          <td mat-cell *matCellDef="let line" class="number-column">{{ line.vatRate }}&nbsp;%</td>
+          <td mat-footer-cell *matFooterCellDef></td>
+        </ng-container>
+
         <ng-container matColumnDef="actions">
           <th mat-header-cell *matHeaderCellDef class="actions-column">
             <span class="visually-hidden">Actions</span>
