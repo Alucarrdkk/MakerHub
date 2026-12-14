@@ -4,7 +4,7 @@
  * le front se contente de les afficher, avec quelques aides de saisie (conditionnement, produits ajoutables,
  * quantités restant à recevoir).
  */
-import { Product } from './product';
+import { Product, VatRate } from './product';
 import { QUANTITY_MAX } from './quantity-limits';
 import { Role } from './user';
 
@@ -106,7 +106,14 @@ export interface PurchaseOrderLine {
   quantityReceived: number;
   /** Calculé par le backend : ce qu'il reste à livrer (commandé − reçu, jamais négatif). */
   remainingQuantity: number;
+  /** Prix unitaire HTVA, figé à la création de la ligne. */
   unitPrice: number;
+  /**
+   * Taux de TVA figé à la création de la ligne : changer ensuite le taux du produit ne modifie pas un bon
+   * déjà préparé. Affiché pour information ; la TVA n'est calculée que sur le PDF (par le backend).
+   */
+  vatRate: VatRate;
+  /** Total HTVA de la ligne. */
   lineTotal: number;
   /** Explication en français de la quantité proposée ; null pour une ligne ajoutée à la main. */
   justification: string | null;

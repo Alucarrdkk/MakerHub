@@ -66,6 +66,7 @@ public class ProductService {
                 data.minThreshold(),
                 data.packSize(),
                 data.unitPrice(),
+                VatRate.ofPercent(data.vatRate()),
                 supplier);
         return ProductMapper.toResponse(productRepository.save(product));
     }
@@ -85,6 +86,8 @@ public class ProductService {
         product.setMinThreshold(data.minThreshold());
         product.setPackSize(data.packSize());
         product.setUnitPrice(data.unitPrice());
+        // Les bons existants gardent le taux copié dans leurs lignes : seul le catalogue change
+        product.setVatRate(VatRate.ofPercent(data.vatRate()));
         product.setSupplier(supplierService.getSupplier(data.supplierId()));
         // Pas besoin de save() : l'entité est suivie par JPA et sera mise à jour à la fin de la transaction
         return ProductMapper.toResponse(product);
@@ -125,6 +128,7 @@ public class ProductService {
                 request.minThreshold(),
                 request.packSize(),
                 request.unitPrice(),
+                request.vatRate(),
                 request.supplierId());
     }
 

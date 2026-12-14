@@ -44,8 +44,9 @@ import be.makerhub.user.User;
  *    filet orange ;
  * 2. chiffres clés : date de validation, livraison prévue (mise en évidence), délai du fournisseur ;
  * 3. cartes émetteur (fiche de l'entreprise, auteur du bon) et fournisseur (coordonnées) ;
- * 4. tableau des lignes numérotées, avec le conditionnement sous la quantité ;
- * 5. totaux HTVA, TVA indicative à 21 % et TVAC (voir IndicativeVat), à côté d'une consigne pour le fournisseur ;
+ * 4. tableau des lignes numérotées, avec le conditionnement sous la quantité et le taux de TVA de chaque ligne ;
+ * 5. total HTVA, TVA indicative par taux présent dans le bon, et total TVAC (voir IndicativeVat), à côté d'une
+ *    consigne pour le fournisseur ;
  * 6. pied de document : mention du logiciel (MakerHub), référence et date de génération.
  * L'émetteur est l'entreprise cliente (fiche saisie par le responsable, CompanyProfileService) : MakerHub n'est
  * que le logiciel qui produit le document.
@@ -104,8 +105,9 @@ public class PurchaseOrderPdfService {
     private static final float ACCENT_LINE_HEIGHT = 3;
     private static final float FIRST_PAGE_TOP_MARGIN = BAND_HEIGHT + ACCENT_LINE_HEIGHT + 22;
 
-    // Largeurs relatives des colonnes : n°, référence, désignation, quantité, prix unitaire, total
-    private static final float[] LINE_COLUMN_WIDTHS = {0.6f, 2f, 4.4f, 2f, 1.7f, 1.9f};
+    // Largeurs relatives des colonnes : n°, référence, désignation, quantité, prix unitaire, TVA, total.
+    // La colonne TVA (« 21 % ») est prise sur la désignation, la seule qui passe à la ligne sans gêner la lecture.
+    private static final float[] LINE_COLUMN_WIDTHS = {0.6f, 2f, 3.5f, 2f, 1.7f, 1.1f, 1.9f};
 
     private final PurchaseOrderService purchaseOrderService;
     // Émetteur du bon : nom et coordonnées de l'entreprise cliente, relus à chaque génération
@@ -318,6 +320,7 @@ public class PurchaseOrderPdfService {
         table.addCell(headerCell("Désignation", Element.ALIGN_LEFT));
         table.addCell(headerCell("Quantité", Element.ALIGN_RIGHT));
         table.addCell(headerCell("PU HTVA", Element.ALIGN_RIGHT));
+        table.addCell(headerCell("TVA", Element.ALIGN_RIGHT));
         table.addCell(headerCell("Total HTVA", Element.ALIGN_RIGHT));
         int number = 1;
         for (PurchaseOrderLine line : order.getLines().stream().sorted(PurchaseOrderLine.BY_PRODUCT_NAME).toList()) {
@@ -336,6 +339,7 @@ public class PurchaseOrderPdfService {
         table.addCell(bodyCell(new Phrase(product.getName(), BODY_FONT), Element.ALIGN_LEFT, background));
         table.addCell(bodyCell(quantityWithPacks(line.getQuantityOrdered(), product), Element.ALIGN_RIGHT, background));
         table.addCell(bodyCell(new Phrase(amount(line.getUnitPrice()), BODY_FONT), Element.ALIGN_RIGHT, background));
+        table.addCell(bodyCell(new Phrase(line.getVatRate().label(), BODY_FONT), Element.ALIGN_RIGHT, background));
         table.addCell(bodyCell(new Phrase(amount(line.getLineTotal()), BODY_FONT), Element.ALIGN_RIGHT, background));
     }
 
@@ -352,9 +356,9 @@ public class PurchaseOrderPdfService {
         return phrase;
     }
 
-    /** Consigne au fournisseur à gauche, totaux HTVA / TVA / TVAC à droite. */
+    /** Consigne au fournisseur à gauche ; à droite, total HTVA, une ligne de TVA par taux présent, puis total TVAC. */
     private PdfPTable totals(PurchaseOrder order) {
-        IndicativeVat vat = IndicativeVat.of(order.getTotalAmount());
+        IndicativeVat vat = IndicativeVat.of(order.getLines());
         PdfPTable layout = new PdfPTable(new float[] {1.15f, 1});
         layout.setWidthPercentage(100);
         layout.setSpacingAfter(18);
@@ -369,8 +373,14 @@ public class PurchaseOrderPdfService {
         PdfPTable amounts = new PdfPTable(2);
         amounts.addCell(amountLabel("Total HTVA", false));
         amounts.addCell(amountValue(amount(vat.excludingVat()), BODY_FONT, false));
-        amounts.addCell(amountLabel("TVA " + IndicativeVat.RATE_LABEL, true));
-        amounts.addCell(amountValue(amount(vat.vat()), BODY_FONT, true));
+        List<IndicativeVat.RateSubtotal> subtotals = vat.subtotals();
+        for (int index = 0; index < subtotals.size(); index++) {
+            IndicativeVat.RateSubtotal subtotal = subtotals.get(index);
+            // Seule la dernière ligne de TVA est soulignée : le filet sépare le détail du total à payer
+            boolean last = index == subtotals.size() - 1;
+            amounts.addCell(amountLabel("TVA " + subtotal.rate().label(), last));
+            amounts.addCell(amountValue(amount(subtotal.vat()), BODY_FONT, last));
+        }
         // Espace avant le total à payer, mis en avant dans un cadre orange
         PdfPCell spacer = emptyCell();
         spacer.setColspan(2);

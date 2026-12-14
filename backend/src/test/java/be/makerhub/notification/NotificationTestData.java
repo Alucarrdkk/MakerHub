@@ -12,6 +12,7 @@ import be.makerhub.forecast.ProductForecast;
 import be.makerhub.order.PurchaseOrderStatus;
 import be.makerhub.order.dto.PurchaseOrderSummary;
 import be.makerhub.product.Product;
+import be.makerhub.product.VatRate;
 import be.makerhub.supplier.Supplier;
 
 /**
@@ -28,7 +29,7 @@ final class NotificationTestData {
 
     static Product product(Long id, String name, String unit, int stock, int minThreshold, int leadTimeDays) {
         Supplier supplier = new Supplier("Filaments Benelux", null, null, leadTimeDays);
-        Product product = new Product("SKU-" + id, name, unit, minThreshold, 1, BigDecimal.ONE, supplier);
+        Product product = new Product("SKU-" + id, name, unit, minThreshold, 1, BigDecimal.ONE, VatRate.STANDARD, supplier);
         ReflectionTestUtils.setField(product, "id", id);
         ReflectionTestUtils.setField(product, "currentStock", stock);
         return product;

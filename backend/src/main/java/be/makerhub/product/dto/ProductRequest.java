@@ -48,6 +48,11 @@ public record ProductRequest(
         @Digits(integer = 8, fraction = 2, message = "Le prix unitaire doit avoir au plus 2 décimales (et 8 chiffres avant la virgule)")
         BigDecimal unitPrice,
 
+        // Pourcentage entier ; seuls les taux belges sont acceptés (VatRate)
+        @NotNull(message = "Le taux de TVA est obligatoire")
+        @ValidVatRate
+        Integer vatRate,
+
         @NotNull(message = "Le fournisseur est obligatoire")
         Long supplierId) {
 }

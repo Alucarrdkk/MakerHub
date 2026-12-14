@@ -148,6 +148,8 @@ export class OrderDetail {
     'packSize',
     'unitPrice',
     'lineTotal',
+    // Après le total HTVA, comme sur une facture : le taux informe, il n'entre dans aucun montant affiché.
+    'vatRate',
     ...(this.canEditLines() ? ['actions'] : []),
   ]);
 

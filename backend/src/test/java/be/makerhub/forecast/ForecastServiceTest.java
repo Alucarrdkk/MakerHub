@@ -25,6 +25,7 @@ import be.makerhub.forecast.dto.ForecastResponse;
 import be.makerhub.product.Product;
 import be.makerhub.product.ProductRepository;
 import be.makerhub.product.ProductService;
+import be.makerhub.product.VatRate;
 import be.makerhub.settings.AppSettingsService;
 import be.makerhub.settings.SettingsTestData;
 import be.makerhub.stock.ProductOutflow;
@@ -224,7 +225,7 @@ class ForecastServiceTest {
      * un mouvement) : le test écrit directement ces champs pour simuler un produit relu en base.
      */
     private static Product product(Long id, String name, int stock, int minThreshold) {
-        Product product = new Product("SKU-" + id, name, "bobine", minThreshold, 1, BigDecimal.ONE, SUPPLIER);
+        Product product = new Product("SKU-" + id, name, "bobine", minThreshold, 1, BigDecimal.ONE, VatRate.STANDARD, SUPPLIER);
         ReflectionTestUtils.setField(product, "id", id);
         ReflectionTestUtils.setField(product, "currentStock", stock);
         return product;

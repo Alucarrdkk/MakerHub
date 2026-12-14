@@ -186,6 +186,7 @@ public class AssistantTools {
         return new ProductDetail(
                 product.id(), product.sku(), product.name(), product.unit(),
                 product.currentStock(), product.minThreshold(), product.packSize(), product.unitPrice(),
+                product.vatRate(),
                 product.supplierName(), forecast.leadTimeDays(),
                 StatusLabels.of(forecast.status()),
                 forecast.averageDailyConsumption(), forecast.recentDailyConsumption(),

@@ -9,7 +9,13 @@ import { MatInputModule } from '@angular/material/input';
 import { MatSelectModule } from '@angular/material/select';
 
 import { getErrorMessage } from '../../../shared/models/api-error';
-import { Product, ProductRequest } from '../../../shared/models/product';
+import {
+  DEFAULT_VAT_RATE,
+  Product,
+  ProductRequest,
+  VAT_RATE_OPTIONS,
+  VatRate,
+} from '../../../shared/models/product';
 import { QUANTITY_MAX } from '../../../shared/models/quantity-limits';
 import { Supplier } from '../../../shared/models/supplier';
 import { integer, maxDecimals } from '../../../shared/validators/number-validators';
@@ -75,6 +81,8 @@ export class ProductFormDialog {
     PRICE_DECIMALS,
   };
 
+  readonly vatRateOptions = VAT_RATE_OPTIONS;
+
   readonly suppliers = signal<Supplier[]>([]);
   readonly suppliersLoaded = signal(false);
   readonly saving = signal(false);
@@ -113,6 +121,11 @@ export class ProductFormDialog {
       Validators.min(PRICE_MIN),
       maxDecimals(PRICE_DECIMALS),
     ]),
+    // Taux normal par défaut à la création ; null reste possible pour que « obligatoire » soit vérifié.
+    vatRate: this.formBuilder.control<VatRate | null>(
+      this.editedProduct?.vatRate ?? DEFAULT_VAT_RATE,
+      [Validators.required],
+    ),
     supplierId: this.formBuilder.control<number | null>(this.editedProduct?.supplierId ?? null, [
       Validators.required,
     ]),
@@ -168,7 +181,7 @@ export class ProductFormDialog {
    * sans tenir compte de la casse) ; le faire ici envoie simplement les valeurs telles qu'elles seront enregistrées.
    */
   private buildRequest(): ProductRequest {
-    const { sku, name, unit, minThreshold, packSize, unitPrice, supplierId } =
+    const { sku, name, unit, minThreshold, packSize, unitPrice, vatRate, supplierId } =
       this.form.getRawValue();
     // Les « ! » sont sûrs : Validators.required a été vérifié par save().
     return {
@@ -178,6 +191,7 @@ export class ProductFormDialog {
       minThreshold: minThreshold!,
       packSize: packSize!,
       unitPrice: unitPrice!,
+      vatRate: vatRate!,
       supplierId: supplierId!,
     };
   }

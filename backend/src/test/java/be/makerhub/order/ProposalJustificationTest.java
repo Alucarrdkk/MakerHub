@@ -10,6 +10,7 @@ import org.springframework.test.util.ReflectionTestUtils;
 import be.makerhub.forecast.Forecast;
 import be.makerhub.forecast.ForecastStatus;
 import be.makerhub.product.Product;
+import be.makerhub.product.VatRate;
 import be.makerhub.supplier.Supplier;
 
 /**
@@ -88,7 +89,7 @@ class ProposalJustificationTest {
     }
 
     private static Product product(int stock, int minThreshold, int packSize) {
-        Product product = new Product("ELE-ESP32", "ESP32", "pièce", minThreshold, packSize, BigDecimal.ONE, SUPPLIER);
+        Product product = new Product("ELE-ESP32", "ESP32", "pièce", minThreshold, packSize, BigDecimal.ONE, VatRate.STANDARD, SUPPLIER);
         ReflectionTestUtils.setField(product, "currentStock", stock);
         return product;
     }

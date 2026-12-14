@@ -6,6 +6,7 @@ import java.time.Instant;
 import org.springframework.test.util.ReflectionTestUtils;
 
 import be.makerhub.product.Product;
+import be.makerhub.product.VatRate;
 import be.makerhub.supplier.Supplier;
 import be.makerhub.user.Role;
 import be.makerhub.user.User;
@@ -35,7 +36,7 @@ final class OrderTestData {
     static Product product(Long id, String name, Supplier supplier, int stock, int minThreshold, int packSize,
                            String unitPrice) {
         Product product = new Product("SKU-" + id, name, "pièce", minThreshold, packSize, new BigDecimal(unitPrice),
-                supplier);
+                VatRate.STANDARD, supplier);
         ReflectionTestUtils.setField(product, "id", id);
         ReflectionTestUtils.setField(product, "currentStock", stock);
         return product;

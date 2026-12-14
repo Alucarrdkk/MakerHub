@@ -56,6 +56,7 @@ function order(overrides: Partial<PurchaseOrderDetail> = {}): PurchaseOrderDetai
         quantityReceived: 0,
         remainingQuantity: 150,
         unitPrice: 3.2,
+        vatRate: 6,
         lineTotal: 480,
         justification: null,
       },
@@ -116,6 +117,21 @@ describe('OrderDetail', () => {
   });
 
   afterEach(() => http.verify());
+
+  it('affiche le taux de TVA figé de chaque ligne, sans montant TVAC', async () => {
+    await openAs('MAGASINIER', order());
+
+    const headers = Array.from(harness.routeNativeElement?.querySelectorAll('th') ?? []).map((th) =>
+      th.textContent?.trim(),
+    );
+    expect(headers).toContain('TVA');
+    const cells = Array.from(harness.routeNativeElement?.querySelectorAll('td') ?? []).map((td) =>
+      td.textContent?.replace(/\s/g, ' ').trim(),
+    );
+    expect(cells).toContain('6 %');
+    // Le total reste HTVA : 480,00 € de la ligne, aucun montant majoré de la TVA (508,80 €).
+    expect(text()).not.toContain('508,80');
+  });
 
   it('magasinier, brouillon au-delà du seuil : « Soumettre à approbation » au lieu de « Valider »', async () => {
     await openAs('MAGASINIER', order());

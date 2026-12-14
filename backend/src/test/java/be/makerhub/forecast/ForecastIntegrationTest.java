@@ -226,7 +226,7 @@ class ForecastIntegrationTest extends IntegrationTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"sku": "%s", "name": "%s", "unit": "pièce", "minThreshold": 10,
-                                 "packSize": 1, "unitPrice": 1.00, "supplierId": %d}
+                                 "packSize": 1, "unitPrice": 1.00, "vatRate": 21, "supplierId": %d}
                                 """.formatted(sku, name, supplierId)))
                 .andExpect(status().isCreated())
                 .andReturn().getResponse().getContentAsString();

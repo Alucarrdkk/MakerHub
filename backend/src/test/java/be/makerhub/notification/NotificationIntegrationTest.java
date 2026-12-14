@@ -431,7 +431,7 @@ class NotificationIntegrationTest extends IntegrationTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"sku": "%s", "name": "Produit %s", "unit": "pièce", "minThreshold": 5,
-                                 "packSize": 1, "unitPrice": 1.00, "supplierId": %d}
+                                 "packSize": 1, "unitPrice": 1.00, "vatRate": 21, "supplierId": %d}
                                 """.formatted(sku, sku, supplierId)))
                 .andExpect(status().isCreated())
                 .andReturn().getResponse().getContentAsString();

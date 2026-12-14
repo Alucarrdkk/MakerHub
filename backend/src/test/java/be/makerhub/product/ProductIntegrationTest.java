@@ -145,7 +145,54 @@ class ProductIntegrationTest extends IntegrationTest {
                 .andExpect(jsonPath("$.fieldErrors.minThreshold").exists())
                 .andExpect(jsonPath("$.fieldErrors.packSize").exists())
                 .andExpect(jsonPath("$.fieldErrors.unitPrice").exists())
+                .andExpect(jsonPath("$.fieldErrors.vatRate").value("Le taux de TVA est obligatoire"))
                 .andExpect(jsonPath("$.fieldErrors.supplierId").exists());
+    }
+
+    /** Seuls les taux belges (0, 6, 12, 21 %) sont acceptés : 19 % n'existe pas en Belgique. */
+    @Test
+    void create_withUnknownVatRate_returns400() throws Exception {
+        String bearer = bearerTokenFor(MAGASINIER, MAGASINIER_PASSWORD);
+        long supplierId = supplierIdByName(bearer, "Visserie Express");
+
+        mockMvc.perform(post("/api/products").header(HttpHeaders.AUTHORIZATION, bearer)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(productJson("VIS-TVA-19", supplierId).replace("\"vatRate\": 21", "\"vatRate\": 19")))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.fieldErrors.vatRate").value("Taux de TVA invalide : 0, 6, 12 ou 21 %"));
+    }
+
+    /** Un taux réduit est enregistré, renvoyé, puis modifiable comme le reste de la fiche. */
+    @Test
+    void createAndUpdate_withReducedVatRate_storesAndReturnsIt() throws Exception {
+        String bearer = bearerTokenFor(MAGASINIER, MAGASINIER_PASSWORD);
+        long supplierId = supplierIdByName(bearer, "Visserie Express");
+
+        String body = mockMvc.perform(post("/api/products").header(HttpHeaders.AUTHORIZATION, bearer)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(productJson("VIS-TVA-06", supplierId).replace("\"vatRate\": 21", "\"vatRate\": 6")))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.vatRate").value(6))
+                .andReturn().getResponse().getContentAsString();
+        long id = ((Number) JsonPath.read(body, "$.id")).longValue();
+        assertThat(jdbcTemplate.queryForObject("SELECT vat_rate FROM products WHERE id = ?", Integer.class, id))
+                .isEqualTo(6);
+
+        mockMvc.perform(put("/api/products/" + id).header(HttpHeaders.AUTHORIZATION, bearer)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(productJson("VIS-TVA-06", supplierId).replace("\"vatRate\": 21", "\"vatRate\": 12")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.vatRate").value(12));
+    }
+
+    /** Produits du jeu de démonstration, insérés sans taux : ils reçoivent le taux normal (DEFAULT 21, V12). */
+    @Test
+    void findById_onDemoProduct_hasStandardVatRate() throws Exception {
+        String bearer = bearerTokenFor(MAGASINIER, MAGASINIER_PASSWORD);
+
+        mockMvc.perform(get("/api/products/" + productIdBySku(bearer, "ELE-ESP32")).header(HttpHeaders.AUTHORIZATION, bearer))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.vatRate").value(21));
     }
 
     @Test
@@ -158,7 +205,7 @@ class ProductIntegrationTest extends IntegrationTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"sku": "BIG-001", "name": "Produit démesuré", "unit": "pièce",
-                                 "minThreshold": 1000001, "packSize": 1000001, "unitPrice": 1, "supplierId": %d}
+                                 "minThreshold": 1000001, "packSize": 1000001, "unitPrice": 1, "vatRate": 21, "supplierId": %d}
                                 """.formatted(supplierId)))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.fieldErrors.minThreshold").value("Le seuil minimum ne peut pas dépasser 1 000 000"))
@@ -174,7 +221,7 @@ class ProductIntegrationTest extends IntegrationTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"sku": "BIG-002", "name": "Produit à la limite", "unit": "pièce",
-                                 "minThreshold": 1000000, "packSize": 1000000, "unitPrice": 1, "supplierId": %d}
+                                 "minThreshold": 1000000, "packSize": 1000000, "unitPrice": 1, "vatRate": 21, "supplierId": %d}
                                 """.formatted(supplierId)))
                 .andExpect(status().isCreated());
     }
@@ -288,7 +335,7 @@ class ProductIntegrationTest extends IntegrationTest {
     private static String productJson(String sku, long supplierId) {
         return """
                 {"sku": "%s", "name": "Vis CHC M5", "unit": "pièce", "minThreshold": 100,
-                 "packSize": 50, "unitPrice": 0.18, "supplierId": %d}
+                 "packSize": 50, "unitPrice": 0.18, "vatRate": 21, "supplierId": %d}
                 """.formatted(sku, supplierId);
     }
 }

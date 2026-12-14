@@ -85,6 +85,7 @@ export class Products {
     'minThreshold',
     'packSize',
     'unitPrice',
+    'vatRate',
     'actions',
   ];
 
