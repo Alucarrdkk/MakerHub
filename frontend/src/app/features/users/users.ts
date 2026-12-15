@@ -4,12 +4,18 @@ import { MatDialog } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { MatTableModule } from '@angular/material/table';
+import { MatTooltipModule } from '@angular/material/tooltip';
 
 import { AuthService } from '../../core/auth/auth.service';
-import { ConfirmDialog, ConfirmDialogData } from '../../shared/components/confirm-dialog/confirm-dialog';
+import {
+  ConfirmDialog,
+  ConfirmDialogData,
+} from '../../shared/components/confirm-dialog/confirm-dialog';
+import { PageHeader } from '../../shared/components/page-header/page-header';
+import { EmptyState, ErrorState, LoadingState } from '../../shared/components/states/states';
 import { getErrorMessage } from '../../shared/models/api-error';
 import { Role, ROLE_LABELS, User } from '../../shared/models/user';
-import { NotificationService } from '../../shared/services/notification.service';
+import { ToastService } from '../../shared/services/toast.service';
 import { UserFormDialog, UserFormDialogData } from './user-form-dialog/user-form-dialog';
 import { UserService } from './user.service';
 
@@ -20,15 +26,24 @@ import { UserService } from './user.service';
  */
 @Component({
   selector: 'app-users',
-  imports: [MatButtonModule, MatIconModule, MatProgressBarModule, MatTableModule],
+  imports: [
+    MatButtonModule,
+    MatIconModule,
+    MatProgressBarModule,
+    MatTableModule,
+    MatTooltipModule,
+    EmptyState,
+    ErrorState,
+    LoadingState,
+    PageHeader,
+  ],
   templateUrl: './users.html',
-  styleUrl: './users.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class Users {
   private readonly userService = inject(UserService);
   private readonly dialog = inject(MatDialog);
-  private readonly notification = inject(NotificationService);
+  private readonly toast = inject(ToastService);
 
   readonly currentUser = inject(AuthService).currentUser;
   /** Ordre des colonnes affichées par mat-table. */
@@ -79,7 +94,7 @@ export class Users {
       .subscribe((saved) => {
         // Le dialogue se ferme avec `true` uniquement après un enregistrement réussi.
         if (saved) {
-          this.notification.success(successMessage);
+          this.toast.success(successMessage);
           this.loadUsers();
         }
       });
@@ -104,10 +119,10 @@ export class Users {
   private deleteUser(user: User): void {
     this.userService.delete(user.id).subscribe({
       next: () => {
-        this.notification.success('Utilisateur supprimé.');
+        this.toast.success('Utilisateur supprimé.');
         this.loadUsers();
       },
-      error: (error: unknown) => this.notification.error(error),
+      error: (error: unknown) => this.toast.error(error),
     });
   }
 }

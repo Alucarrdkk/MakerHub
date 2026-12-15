@@ -9,6 +9,7 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { MatTableModule } from '@angular/material/table';
+import { MatTooltipModule } from '@angular/material/tooltip';
 import {
   catchError,
   combineLatest,
@@ -22,11 +23,23 @@ import {
   tap,
 } from 'rxjs';
 
-import { ConfirmDialog, ConfirmDialogData } from '../../shared/components/confirm-dialog/confirm-dialog';
+import {
+  ConfirmDialog,
+  ConfirmDialogData,
+} from '../../shared/components/confirm-dialog/confirm-dialog';
+import { PageHeader } from '../../shared/components/page-header/page-header';
+import { EmptyState, ErrorState, LoadingState } from '../../shared/components/states/states';
 import { getErrorMessage } from '../../shared/models/api-error';
 import { Product } from '../../shared/models/product';
-import { NotificationService } from '../../shared/services/notification.service';
-import { ProductFormDialog, ProductFormDialogData } from './product-form-dialog/product-form-dialog';
+import { ToastService } from '../../shared/services/toast.service';
+import {
+  openStockMovementDialog,
+  stockMovementSavedMessage,
+} from '../stock/stock-movement-dialog/stock-movement-dialog';
+import {
+  ProductFormDialog,
+  ProductFormDialogData,
+} from './product-form-dialog/product-form-dialog';
 import { ProductService } from './product.service';
 
 /** Délai d'attente après la dernière frappe avant d'interroger le serveur. */
@@ -35,7 +48,7 @@ const SEARCH_DEBOUNCE_MS = 300;
 /**
  * Page des produits (deux rôles) : liste filtrable par référence ou nom, mise en évidence
  * des produits sous leur seuil minimum, et accès à la création, la modification et la suppression.
- * Le formulaire lui-même vit dans ProductFormDialog.
+ * Le formulaire lui-même vit dans ProductFormDialog ; chaque ligne ouvre aussi la saisie d'un mouvement de stock.
  */
 @Component({
   selector: 'app-products',
@@ -49,6 +62,11 @@ const SEARCH_DEBOUNCE_MS = 300;
     MatInputModule,
     MatProgressBarModule,
     MatTableModule,
+    MatTooltipModule,
+    EmptyState,
+    ErrorState,
+    LoadingState,
+    PageHeader,
   ],
   templateUrl: './products.html',
   styleUrl: './products.scss',
@@ -57,17 +75,18 @@ const SEARCH_DEBOUNCE_MS = 300;
 export class Products {
   private readonly productService = inject(ProductService);
   private readonly dialog = inject(MatDialog);
-  private readonly notification = inject(NotificationService);
+  private readonly toast = inject(ToastService);
 
-  /** Ordre des colonnes affichées par mat-table. */
+  /** Ordre des colonnes affichées par mat-table (la référence est affichée sous le nom, dans la colonne « name »). */
   readonly columns = [
-    'sku',
     'name',
     'supplierName',
     'currentStock',
     'minThreshold',
     'packSize',
+    'leadTimeDays',
     'unitPrice',
+    'vatRate',
     'actions',
   ];
 
@@ -130,6 +149,16 @@ export class Products {
     this.openForm(product, 'Produit modifié.');
   }
 
+  /** Le produit est présélectionné ; la liste est rechargée pour afficher le nouveau stock. */
+  openStockMovement(product: Product): void {
+    openStockMovementDialog(this.dialog, { product }).subscribe((movement) => {
+      if (movement) {
+        this.toast.success(stockMovementSavedMessage(movement));
+        this.reload();
+      }
+    });
+  }
+
   confirmDelete(product: Product): void {
     const data: ConfirmDialogData = {
       title: 'Supprimer un produit',
@@ -160,7 +189,7 @@ export class Products {
       .subscribe((saved) => {
         // Le dialogue se ferme avec `true` uniquement après un enregistrement réussi.
         if (saved) {
-          this.notification.success(successMessage);
+          this.toast.success(successMessage);
           this.reload();
         }
       });
@@ -169,10 +198,10 @@ export class Products {
   private deleteProduct(product: Product): void {
     this.productService.delete(product.id).subscribe({
       next: () => {
-        this.notification.success('Produit supprimé.');
+        this.toast.success('Produit supprimé.');
         this.reload();
       },
-      error: (error: unknown) => this.notification.error(error),
+      error: (error: unknown) => this.toast.error(error),
     });
   }
 }

@@ -1,0 +1,159 @@
+/* Formulaires, dialogues, boutons « danger » et messages d'erreur. */
+@use '@angular/material' as mat;
+@use 'icons';
+
+/* Formulaire en colonne : les mat-form-field prennent toute la largeur, espacés régulièrement.
+   Sous chaque champ, Material ne réserve qu'une ligne (16 px) au texte d'aide ou d'erreur, posé en
+   position absolue : sans écart suffisant, ce texte touche le champ suivant et son libellé flottant.
+   L'écart de 16 px garde donc toujours une ligne d'aide lisible et un rythme vertical régulier,
+   que les messages soient affichés ou non (la hauteur ne change pas quand une erreur apparaît). */
+.form-column {
+  display: flex;
+  flex-direction: column;
+  gap: var(--app-space-4);
+
+  mat-form-field {
+    width: 100%;
+  }
+}
+
+/* Dans un dialogue, .form-column est posée sur <mat-dialog-content> : la règle « display: block » de Material,
+   de même spécificité mais chargée après nos styles, l'emporterait et l'écart entre champs disparaîtrait. */
+.mat-mdc-dialog-content.form-column {
+  display: flex;
+}
+
+/* Deux champs courts côte à côte dans un formulaire en colonne (ex. seuil et conditionnement) */
+.form-row {
+  display: flex;
+  gap: var(--app-space-4);
+
+  > * {
+    flex: 1;
+    min-width: 0;
+  }
+}
+
+/* Texte d'explication dans un formulaire (ex. « Un nouveau produit démarre avec un stock de 0 »). */
+.form-note {
+  margin: 0;
+  padding: var(--app-space-3) var(--app-space-4);
+  border-radius: var(--app-radius-sm);
+  background: var(--app-surface-muted);
+  border: 1px solid var(--app-border);
+  font-size: var(--app-text-sm);
+  color: var(--app-text-secondary);
+}
+
+/* Message d'erreur renvoyé par le backend, affiché en tête d'un formulaire */
+.error-banner {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--app-space-2);
+  margin-bottom: var(--app-space-3);
+  padding: var(--app-space-3) var(--app-space-4);
+  border: 1px solid currentcolor;
+  border-radius: var(--app-radius-sm);
+  background: var(--app-error-soft);
+  color: var(--app-error);
+
+  .mat-icon {
+    flex: none;
+    @include icons.size(var(--app-icon-md));
+  }
+}
+
+/* Pied d'un formulaire de page (Paramètres) : traçabilité « Dernière modification … » à gauche, boutons
+   à droite ; ils passent l'un sous l'autre si la place manque. */
+.form-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--app-space-3) var(--app-space-4);
+}
+
+.form-footer-audit {
+  margin: 0;
+  font-size: var(--app-text-sm);
+  color: var(--app-text-secondary);
+}
+
+.form-footer-actions {
+  display: flex;
+  gap: var(--app-space-2);
+  margin-left: auto;
+}
+
+/* --- Dialogues --- */
+
+/* Le titre est séparé du contenu par un filet, comme l'en-tête d'une carte. Material ne propose pas
+   de jeton pour la bordure du titre : on cible donc ses classes, préfixées par le conteneur du dialogue. */
+.mat-mdc-dialog-container .mat-mdc-dialog-title {
+  border-bottom: 1px solid var(--app-border);
+  margin-bottom: var(--app-space-4);
+}
+
+/* Boutons d'action à droite, espacés ; le bouton secondaire (Annuler), à gauche du principal, reste neutre. */
+.mat-mdc-dialog-actions {
+  gap: var(--app-space-2);
+
+  @include mat.button-overrides(
+    (
+      text-label-text-color: var(--app-text-secondary),
+    )
+  );
+}
+
+/* Bouton à bascule choisi : texte en semi-gras en plus du fond bleu clair, pour que la sélection
+   ne dépende pas de la seule couleur (accessibilité). Jeton officiel, limité à l'option choisie. */
+.mat-button-toggle-checked {
+  @include mat.button-toggle-overrides(
+    (
+      label-text-weight: var(--app-weight-semibold),
+    )
+  );
+}
+
+/* --- Variantes « danger » : on surcharge les jetons du thème avec les mixins officiels --- */
+
+/* Action destructrice (supprimer, annuler un bon) : rouge, quel que soit le type de bouton. */
+.danger-button {
+  @include mat.button-overrides(
+    (
+      filled-container-color: var(--app-error),
+      filled-label-text-color: var(--app-surface),
+      outlined-label-text-color: var(--app-error),
+      outlined-outline-color: var(--app-error),
+      text-label-text-color: var(--app-error),
+    )
+  );
+}
+
+/* Icône d'un bouton d'icône (cloche, œil du mot de passe, actions des tableaux) : elle prend la taille prévue
+   par le thème (icon-size de _theme). Sans cette règle, la police des icônes impose 24 px alors que Material
+   calcule la marge intérieure du bouton pour une icône de 20 px : l'icône est décalée de 2 px vers la droite
+   et vers le bas. */
+.mat-mdc-icon-button .mat-icon {
+  @include icons.size(var(--mat-icon-button-icon-size));
+}
+
+/* Bouton d'icône destructif dans un tableau : neutre au repos, rouge au survol. */
+.danger-icon-button:not(:disabled):hover {
+  @include mat.icon-button-overrides(
+    (
+      icon-color: var(--app-error),
+      state-layer-color: var(--app-error),
+    )
+  );
+}
+
+.snackbar-error {
+  @include mat.snack-bar-overrides(
+    (
+      container-color: var(--app-error),
+      supporting-text-color: var(--app-surface),
+      button-color: var(--app-surface),
+    )
+  );
+}

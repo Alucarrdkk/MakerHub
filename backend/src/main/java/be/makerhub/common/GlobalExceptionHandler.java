@@ -7,6 +7,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.TypeMismatchException;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.dao.PessimisticLockingFailureException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.http.ResponseEntity;
@@ -21,6 +22,8 @@ import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 
+import be.makerhub.ai.AiException;
+
 /**
  * Point unique de traduction des exceptions en réponses HTTP au format {@link ApiError}.
  * Les services lèvent des exceptions métier ; ce sont ces méthodes qui choisissent le code HTTP,
@@ -34,6 +37,9 @@ public class GlobalExceptionHandler {
 
     private static final Logger log = LoggerFactory.getLogger(GlobalExceptionHandler.class);
 
+    /** Message commun des erreurs par champ, qu'elles viennent de @Valid ou d'un service. */
+    private static final String INVALID_DATA = "Données invalides";
+
     /** Échec de @Valid sur un corps de requête : on renvoie le message de chaque champ en erreur. */
     @ExceptionHandler(MethodArgumentNotValidException.class)
     public ResponseEntity<ApiError> handleValidation(MethodArgumentNotValidException exception) {
@@ -42,7 +48,15 @@ public class GlobalExceptionHandler {
             // putIfAbsent : si un champ viole plusieurs règles, on garde un seul message
             fieldErrors.putIfAbsent(error.getField(), error.getDefaultMessage());
         }
-        ApiError body = new ApiError(HttpStatus.BAD_REQUEST.value(), "Données invalides", fieldErrors);
+        ApiError body = new ApiError(HttpStatus.BAD_REQUEST.value(), INVALID_DATA, fieldErrors);
+        return ResponseEntity.badRequest().body(body);
+    }
+
+    /** Champ refusé par un service : même réponse qu'un échec de @Valid, pour que le front n'ait qu'un cas. */
+    @ExceptionHandler(InvalidFieldException.class)
+    public ResponseEntity<ApiError> handleInvalidField(InvalidFieldException exception) {
+        ApiError body = new ApiError(HttpStatus.BAD_REQUEST.value(), INVALID_DATA,
+                Map.of(exception.getField(), exception.getMessage()));
         return ResponseEntity.badRequest().body(body);
     }
 
@@ -58,6 +72,29 @@ public class GlobalExceptionHandler {
         return build(HttpStatus.BAD_REQUEST, "Requête invalide : paramètre « " + exception.getValue() + " » incorrect");
     }
 
+    /** Demande mal formée détectée par un service (règle de forme que Bean Validation ne sait pas exprimer). */
+    @ExceptionHandler(InvalidRequestException.class)
+    public ResponseEntity<ApiError> handleInvalidRequest(InvalidRequestException exception) {
+        return build(HttpStatus.BAD_REQUEST, exception.getMessage());
+    }
+
+    /**
+     * Échec d'un appel à l'IA (assistant, rapport hebdomadaire) : le message français est déjà prêt,
+     * seul le code HTTP dépend de la raison.
+     * 503 : IA non configurée (pas de clé) ; 422 : refus du modèle ou question trop vaste (trop d'outils,
+     * budget de jetons épuisé en réflexion) ; 502 : erreur du fournisseur ; 504 : échéance dépassée.
+     */
+    @ExceptionHandler(AiException.class)
+    public ResponseEntity<ApiError> handleAi(AiException exception) {
+        HttpStatus status = switch (exception.getFailure()) {
+            case NOT_CONFIGURED -> HttpStatus.SERVICE_UNAVAILABLE;
+            case REFUSED, TOO_MANY_STEPS, TOO_COMPLEX -> HttpStatus.UNPROCESSABLE_CONTENT;
+            case PROVIDER_ERROR -> HttpStatus.BAD_GATEWAY;
+            case TIMEOUT -> HttpStatus.GATEWAY_TIMEOUT;
+        };
+        return build(status, exception.getMessage());
+    }
+
     @ExceptionHandler(ResourceNotFoundException.class)
     public ResponseEntity<ApiError> handleNotFound(ResourceNotFoundException exception) {
         return build(HttpStatus.NOT_FOUND, exception.getMessage());
@@ -69,12 +106,34 @@ public class GlobalExceptionHandler {
     }
 
     /**
+     * Action refusée à ce rôle en fonction des données (ex. bon au-delà du seuil d'approbation) : 403 avec le
+     * message précis de la règle, plus utile que le message générique des refus de route (SecurityErrorHandler).
+     */
+    @ExceptionHandler(ForbiddenActionException.class)
+    public ResponseEntity<ApiError> handleForbiddenAction(ForbiddenActionException exception) {
+        return build(HttpStatus.FORBIDDEN, exception.getMessage());
+    }
+
+    /**
      * Contrainte de la base violée (ex. deux créations simultanées du même username : les deux passent
      * la vérification du service, mais l'index UNIQUE refuse la seconde).
      */
     @ExceptionHandler(DataIntegrityViolationException.class)
     public ResponseEntity<ApiError> handleDataIntegrity(DataIntegrityViolationException exception) {
         return build(HttpStatus.CONFLICT, "Opération impossible : elle entre en conflit avec des données existantes");
+    }
+
+    /**
+     * Verrou de la base impossible à obtenir, le plus souvent un interblocage (deadlock) que PostgreSQL a résolu
+     * en annulant l'une des deux transactions. Rien n'a été enregistré : ce n'est pas une panne mais une
+     * collision avec une autre opération simultanée, que l'utilisateur peut simplement relancer.
+     * La classe mère couvre aussi ses sous-classes, dont CannotAcquireLockException (interblocage ou verrou
+     * non obtenu, traduction par Spring des erreurs PostgreSQL correspondantes).
+     */
+    @ExceptionHandler(PessimisticLockingFailureException.class)
+    public ResponseEntity<ApiError> handleLockFailure(PessimisticLockingFailureException exception) {
+        log.warn("Conflit de verrou en base : {}", exception.getMessage());
+        return build(HttpStatus.CONFLICT, "L'opération est entrée en conflit avec une autre : réessayez");
     }
 
     /**

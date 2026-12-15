@@ -7,8 +7,10 @@ import org.springframework.transaction.annotation.Transactional;
 
 import be.makerhub.common.BusinessRuleException;
 import be.makerhub.common.ResourceNotFoundException;
+import be.makerhub.order.PurchaseOrderLineRepository;
 import be.makerhub.product.dto.ProductRequest;
 import be.makerhub.product.dto.ProductResponse;
+import be.makerhub.stock.StockMovementRepository;
 import be.makerhub.supplier.Supplier;
 import be.makerhub.supplier.SupplierService;
 
@@ -22,10 +24,16 @@ public class ProductService {
 
     private final ProductRepository productRepository;
     private final SupplierService supplierService;
+    private final StockMovementRepository stockMovementRepository;
+    private final PurchaseOrderLineRepository purchaseOrderLineRepository;
 
-    public ProductService(ProductRepository productRepository, SupplierService supplierService) {
+    public ProductService(ProductRepository productRepository, SupplierService supplierService,
+                          StockMovementRepository stockMovementRepository,
+                          PurchaseOrderLineRepository purchaseOrderLineRepository) {
         this.productRepository = productRepository;
         this.supplierService = supplierService;
+        this.stockMovementRepository = stockMovementRepository;
+        this.purchaseOrderLineRepository = purchaseOrderLineRepository;
     }
 
     /** Liste triée par nom ; si un texte est fourni, ne garde que les produits dont la référence ou le nom le contient. */
@@ -58,6 +66,8 @@ public class ProductService {
                 data.minThreshold(),
                 data.packSize(),
                 data.unitPrice(),
+                VatRate.ofPercent(data.vatRate()),
+                data.leadTimeDays(),
                 supplier);
         return ProductMapper.toResponse(productRepository.save(product));
     }
@@ -77,17 +87,34 @@ public class ProductService {
         product.setMinThreshold(data.minThreshold());
         product.setPackSize(data.packSize());
         product.setUnitPrice(data.unitPrice());
+        // Les bons existants gardent le taux copié dans leurs lignes : seul le catalogue change
+        product.setVatRate(VatRate.ofPercent(data.vatRate()));
+        // Prévisions et propositions suivent aussitôt ; un bon déjà validé garde sa livraison prévue (PurchaseOrder)
+        product.setLeadTimeDays(data.leadTimeDays());
         product.setSupplier(supplierService.getSupplier(data.supplierId()));
         // Pas besoin de save() : l'entité est suivie par JPA et sera mise à jour à la fin de la transaction
         return ProductMapper.toResponse(product);
     }
 
+    /**
+     * Supprime un produit. Les clés étrangères refuseraient de toute façon la suppression s'il a des
+     * mouvements ou s'il figure dans un bon de commande, mais on vérifie d'abord pour renvoyer un message
+     * clair plutôt qu'une erreur SQL générique. L'historique des mouvements et des commandes n'est jamais effacé.
+     */
     @Transactional
     public void delete(Long id) {
-        productRepository.delete(getProduct(id));
+        Product product = getProduct(id);
+        if (stockMovementRepository.existsByProductId(id)) {
+            throw new BusinessRuleException("Ce produit a des mouvements de stock : il ne peut pas être supprimé");
+        }
+        if (purchaseOrderLineRepository.existsByProductId(id)) {
+            throw new BusinessRuleException("Ce produit figure dans des bons de commande : il ne peut pas être supprimé");
+        }
+        productRepository.delete(product);
     }
 
-    private Product getProduct(Long id) {
+    /** Utilisé aussi par StockMovementService pour retrouver le produit d'un mouvement. */
+    public Product getProduct(Long id) {
         return productRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Produit introuvable (id " + id + ")"));
     }
@@ -104,6 +131,8 @@ public class ProductService {
                 request.minThreshold(),
                 request.packSize(),
                 request.unitPrice(),
+                request.vatRate(),
+                request.leadTimeDays(),
                 request.supplierId());
     }
 

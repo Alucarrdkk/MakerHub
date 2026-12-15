@@ -1,0 +1,169 @@
+<app-page-header
+  heading="Assistant IA"
+  subtitle="Posez vos questions sur le stock, les prévisions et les commandes. Les réponses s'appuient sur les données de Prévistock."
+>
+  @if (status(); as status) {
+    @if (status.configured) {
+      <button
+        mat-stroked-button
+        type="button"
+        [disabled]="pending() || exchanges().length === 0"
+        (click)="newConversation()"
+      >
+        <mat-icon>add_comment</mat-icon>
+        Nouvelle conversation
+      </button>
+    }
+  }
+</app-page-header>
+
+@if (statusError(); as message) {
+  <app-error-state class="card" [message]="message" (retry)="loadStatus()" />
+} @else if (status(); as status) {
+  @if (!status.configured) {
+    <!-- Seule la marche à suivre est donnée : aucune clé n'est jamais affichée. -->
+    <app-empty-state
+      class="card"
+      icon="power_off"
+      message="L'assistant IA n'est pas configuré. Ajoutez la clé API dans le fichier .env (voir .env.example) puis redémarrez l'application."
+    />
+  } @else {
+    <section class="card" aria-label="Conversation avec l'assistant">
+      @if (exchanges().length === 0) {
+        <app-empty-state
+          icon="smart_toy"
+          message="Posez une question ci-dessous ou choisissez une suggestion."
+        >
+          <ul class="suggestions" aria-label="Suggestions de questions">
+            @for (suggestion of suggestions; track suggestion) {
+              <li>
+                <button
+                  mat-stroked-button
+                  type="button"
+                  class="suggestion"
+                  [disabled]="pending()"
+                  (click)="askSuggestion(suggestion)"
+                >
+                  {{ suggestion }}
+                </button>
+              </li>
+            }
+          </ul>
+        </app-empty-state>
+      } @else {
+        <!-- Pas d'aria-live ici : chaque nouvelle bulle relirait la conversation. Voir « announcement ». -->
+        <ol #conversation class="conversation">
+          @for (exchange of exchanges(); track exchange.id) {
+            <li class="exchange">
+              <div class="message message--user">
+                <span class="visually-hidden">Vous :</span>
+                <p class="question">{{ exchange.question }}</p>
+              </div>
+
+              @if (exchange.state === 'pending') {
+                <!-- Annoncée par la zone aria-live permanente plus bas (une zone insérée avec son texte est souvent ignorée). -->
+                <div class="message message--assistant thinking">
+                  <mat-progress-spinner mode="indeterminate" diameter="20" aria-hidden="true" />
+                  {{ thinkingMessage }}
+                </div>
+              } @else if (exchange.state === 'answered') {
+                <div class="message message--assistant">
+                  <span class="visually-hidden">Assistant :</span>
+                  <app-markdown-view [content]="exchange.response.reply" />
+
+                  @if (exchange.response.truncated) {
+                    <p class="answer-note">
+                      <span class="badge badge--warning">Réponse incomplète</span>
+                      La réponse a été coupée : posez une question plus précise pour la suite.
+                    </p>
+                  }
+
+                  @if (exchange.response.draftOrders.length > 0) {
+                    <div class="drafts">
+                      @for (order of exchange.response.draftOrders; track order.id) {
+                        <a mat-stroked-button [routerLink]="['/orders', order.id]">
+                          <mat-icon>receipt_long</mat-icon>
+                          Ouvrir le brouillon {{ order.reference }}
+                        </a>
+                      }
+                      <p class="answer-note">
+                        <mat-icon class="note-icon" aria-hidden="true">info</mat-icon>
+                        Brouillon à vérifier et valider dans « Bons de commande » : l'assistant ne
+                        valide jamais un bon.
+                      </p>
+                    </div>
+                  }
+
+                  @if (exchange.response.sources.length > 0) {
+                    <p class="detail sources">
+                      Données consultées : {{ exchange.response.sources.join(', ') }}
+                    </p>
+                  }
+
+                  <p class="detail answered-by">
+                    <span class="visually-hidden">Réponse fournie par</span>
+                    {{ answeredBy(exchange.response) }}
+                  </p>
+                </div>
+              } @else {
+                <div class="message message--error" role="alert">
+                  <mat-icon class="note-icon" aria-hidden="true">error_outline</mat-icon>
+                  <div class="error-body">
+                    <p>{{ exchange.error }}</p>
+                    <button
+                      mat-stroked-button
+                      type="button"
+                      [disabled]="pending()"
+                      (click)="retry(exchange)"
+                    >
+                      <mat-icon>refresh</mat-icon>
+                      Réessayer
+                    </button>
+                  </div>
+                </div>
+              }
+            </li>
+          }
+        </ol>
+      }
+
+      <p class="visually-hidden" aria-live="polite">{{ announcement() }}</p>
+
+      <form class="composer" [formGroup]="composer" (ngSubmit)="send()">
+        <mat-form-field class="composer-field" subscriptSizing="dynamic">
+          <mat-label>Votre question</mat-label>
+          <textarea
+            #questionField
+            matInput
+            rows="2"
+            [formControl]="question"
+            [maxlength]="maxLength"
+            (keydown.enter)="sendOnEnter($event)"
+          ></textarea>
+          <mat-hint>Entrée pour envoyer, Maj+Entrée pour aller à la ligne</mat-hint>
+          <mat-hint align="end">{{ questionLength() }} / {{ maxLength }}</mat-hint>
+        </mat-form-field>
+        <button
+          mat-flat-button
+          type="submit"
+          class="send-button"
+          [disabled]="pending() || question.invalid"
+        >
+          <mat-icon>send</mat-icon>
+          Envoyer
+        </button>
+        <!-- Le fournisseur est fixé par le responsable pour toute l'application (page « Paramètres »). -->
+        @if (providerName(); as provider) {
+          <p class="detail provider-note">
+            Réponses rédigées par {{ provider }}, choisi par le responsable.
+            @if (isResponsable()) {
+              <a routerLink="/settings">Modifier</a>
+            }
+          </p>
+        }
+      </form>
+    </section>
+  }
+} @else {
+  <app-loading-state class="card" label="Connexion à l'assistant…" />
+}

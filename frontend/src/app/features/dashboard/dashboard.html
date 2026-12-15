@@ -1,3 +1,171 @@
-<h1 class="page-title">Tableau de bord</h1>
-<p>Bienvenue {{ user()?.fullName }} !</p>
-<p class="muted">Les indicateurs de stock apparaîtront ici dans une prochaine version.</p>
+<app-page-header
+  [heading]="'Bonjour ' + (user()?.fullName ?? '')"
+  [subtitle]="(today | date: 'fullDate') + ' — l\'essentiel de vos stocks et de vos commandes.'"
+>
+  <button mat-stroked-button type="button" [disabled]="loading()" (click)="load()">
+    <mat-icon>refresh</mat-icon>
+    {{ loading() && overview() ? 'Actualisation…' : 'Actualiser' }}
+  </button>
+</app-page-header>
+
+@if (loadError(); as message) {
+  <app-error-state class="card" [message]="message" (retry)="load()" />
+} @else if (overview(); as data) {
+  <!-- Rien n'est affiché avant la réponse : des compteurs à zéro laisseraient croire que tout va bien. -->
+  <ul class="counters counters--seven" aria-label="Indicateurs du jour">
+    @for (card of counterCards(); track card.key) {
+      @let value = data.counters[card.key];
+      <li>
+        <a
+          [class]="'counter ' + counterClass(card, value)"
+          [routerLink]="card.route"
+          [queryParams]="card.queryParams"
+        >
+          <div class="counter-icon" aria-hidden="true">
+            <mat-icon>{{ card.icon }}</mat-icon>
+          </div>
+          <span class="counter-body">
+            <span class="counter-value">{{ value }}</span>
+            <span class="counter-label">{{ card.label }}</span>
+          </span>
+        </a>
+      </li>
+    }
+  </ul>
+
+  <div class="panels">
+    <section class="card" aria-labelledby="to-process-title">
+      <div class="card-header">
+        <h2 id="to-process-title" class="card-title">Produits à traiter</h2>
+        <!-- Libellé court pour tenir dans l'en-tête de la carte ; le complément masqué visuellement
+             donne la destination au lecteur d'écran, sans contredire le texte visible. -->
+        <a mat-button routerLink="/forecasts">
+          Tout voir<span class="visually-hidden"> les prévisions</span>
+          <mat-icon iconPositionEnd>arrow_forward</mat-icon>
+        </a>
+      </div>
+      @if (data.criticalProducts.length === 0) {
+        <app-empty-state
+          icon="check_circle"
+          tone="success"
+          message="Aucun produit à traiter : tous les stocks sont suffisants."
+        />
+      } @else {
+        <div class="table-scroll">
+          <table class="simple-table">
+            <thead>
+              <tr>
+                <th scope="col">Produit</th>
+                <th scope="col" class="number-column">Stock / seuil</th>
+                <th scope="col">Rupture estimée</th>
+                <th scope="col">Statut</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (forecast of data.criticalProducts; track forecast.productId) {
+                <tr>
+                  <td class="product-cell">
+                    <span class="cell-title">{{ forecast.name }}</span>
+                    <span class="sku">{{ forecast.sku }}</span>
+                  </td>
+                  <td class="number-column">
+                    {{ forecast.currentStock | number }} / {{ forecast.minThreshold | number }}
+                    <span class="muted">{{ forecast.unit }}</span>
+                  </td>
+                  <td class="nowrap"><app-stockout-estimate [forecast]="forecast" /></td>
+                  <td>
+                    <span [class]="'badge ' + forecastStatusBadge(forecast.status)">
+                      {{ forecastStatusLabel(forecast.status) }}
+                    </span>
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      }
+    </section>
+
+    <div class="side-column">
+      <!-- Mis en évidence seulement s'il y a des retards ; sinon, un message rassurant suffit. -->
+      <section
+        class="card"
+        [class.card--alert]="data.lateDeliveries.length > 0"
+        aria-labelledby="late-title"
+      >
+        <div class="card-header">
+          <h2 id="late-title" class="card-title">Livraisons en retard</h2>
+        </div>
+        @if (data.lateDeliveries.length === 0) {
+          <app-empty-state
+            icon="check_circle"
+            tone="success"
+            [compact]="true"
+            message="Aucune livraison en retard."
+          />
+        } @else {
+          <ul class="order-list">
+            @for (order of data.lateDeliveries; track order.id) {
+              <li>
+                <div class="order-main">
+                  <a class="order-reference" [routerLink]="['/orders', order.id]">{{
+                    order.reference
+                  }}</a>
+                  <span class="badge badge--error-strong">{{ lateLabel(order) }}</span>
+                </div>
+                <div class="detail">
+                  {{ order.supplierName }} · prévue le
+                  {{ order.expectedDeliveryDate | date: 'dd/MM/yyyy' }}
+                </div>
+              </li>
+            }
+          </ul>
+        }
+      </section>
+
+      <section class="card" aria-labelledby="orders-title">
+        <div class="card-header">
+          <h2 id="orders-title" class="card-title">Commandes en cours</h2>
+          <a mat-button routerLink="/orders">
+            Tout voir<span class="visually-hidden"> les bons de commande</span>
+            <mat-icon iconPositionEnd>arrow_forward</mat-icon>
+          </a>
+        </div>
+        @if (visibleOrders().length === 0) {
+          <app-empty-state
+            icon="local_shipping"
+            [compact]="true"
+            message="Aucune commande en attente de livraison."
+          />
+        } @else {
+          <ul class="order-list">
+            @for (order of visibleOrders(); track order.id) {
+              <li>
+                <div class="order-main">
+                  <a class="order-reference" [routerLink]="['/orders', order.id]">{{
+                    order.reference
+                  }}</a>
+                  <span [class]="'badge ' + orderStatusBadge(order.status)">{{
+                    orderStatusLabel(order.status)
+                  }}</span>
+                  @if (order.late) {
+                    <span class="badge badge--error-strong">En retard</span>
+                  }
+                </div>
+                <div class="detail">
+                  {{ order.supplierName }} · livraison prévue le
+                  {{ order.expectedDeliveryDate | date: 'dd/MM/yyyy' }}
+                </div>
+              </li>
+            }
+          </ul>
+          @if (hiddenOrderCount() > 0) {
+            <p class="more detail">Et {{ hiddenOrderCount() }} autre(s) bon(s) en cours.</p>
+          }
+        }
+      </section>
+    </div>
+  </div>
+} @else if (loading()) {
+  <app-loading-state class="card" label="Chargement du tableau de bord…" />
+}

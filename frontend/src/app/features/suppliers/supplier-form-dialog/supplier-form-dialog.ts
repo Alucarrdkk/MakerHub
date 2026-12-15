@@ -7,6 +7,7 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 
 import { getErrorMessage } from '../../../shared/models/api-error';
+import { LEAD_TIME_MAX, LEAD_TIME_MIN } from '../../../shared/models/product';
 import { Supplier, SupplierRequest } from '../../../shared/models/supplier';
 import { integer } from '../../../shared/validators/number-validators';
 import { notBlank } from '../../../shared/validators/not-blank';
@@ -16,8 +17,6 @@ import { SupplierService } from '../supplier.service';
 const NAME_MAX = 100;
 const EMAIL_MAX = 150;
 const PHONE_MAX = 30;
-const LEAD_TIME_MIN = 0;
-const LEAD_TIME_MAX = 365;
 
 /** Données d'ouverture du dialogue : le fournisseur à modifier, ou null pour une création. */
 export interface SupplierFormDialogData {
@@ -56,17 +55,19 @@ export class SupplierFormDialog {
 
   private readonly formBuilder = inject(NonNullableFormBuilder);
   readonly form = this.formBuilder.group({
-    name: [this.editedSupplier?.name ?? '', [notBlank, Validators.maxLength(NAME_MAX)]],
+    // Validators.required en plus de notBlank : il affiche l'astérisque « obligatoire » (voir notBlank).
+    name: [
+      this.editedSupplier?.name ?? '',
+      [Validators.required, notBlank, Validators.maxLength(NAME_MAX)],
+    ],
     // E-mail et téléphone sont facultatifs : seules la longueur et le format sont contrôlés.
     email: [this.editedSupplier?.email ?? '', [Validators.email, Validators.maxLength(EMAIL_MAX)]],
     phone: [this.editedSupplier?.phone ?? '', [Validators.maxLength(PHONE_MAX)]],
     // number | null : le champ est vide tant que l'utilisateur n'a rien saisi en création.
-    leadTimeDays: this.formBuilder.control<number | null>(this.editedSupplier?.leadTimeDays ?? null, [
-      Validators.required,
-      integer,
-      Validators.min(LEAD_TIME_MIN),
-      Validators.max(LEAD_TIME_MAX),
-    ]),
+    leadTimeDays: this.formBuilder.control<number | null>(
+      this.editedSupplier?.leadTimeDays ?? null,
+      [Validators.required, integer, Validators.min(LEAD_TIME_MIN), Validators.max(LEAD_TIME_MAX)],
+    ),
   });
 
   save(): void {
@@ -92,7 +93,7 @@ export class SupplierFormDialog {
 
   /**
    * Pendant l'enregistrement, Échap et le clic à l'extérieur ne ferment plus le dialogue :
-   * sinon l'élément serait enregistré sans notification ni rafraîchissement de la liste.
+   * sinon l'élément serait enregistré sans message de confirmation ni rafraîchissement de la liste.
    */
   private setSaving(saving: boolean): void {
     this.saving.set(saving);

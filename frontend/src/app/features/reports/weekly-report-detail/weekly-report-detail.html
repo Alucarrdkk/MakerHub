@@ -1,0 +1,44 @@
+<a routerLink="/reports" class="back-link">
+  <mat-icon aria-hidden="true">arrow_back</mat-icon>
+  Rapports hebdomadaires
+</a>
+
+@if (notFound()) {
+  <app-empty-state
+    class="card"
+    role="alert"
+    icon="search_off"
+    message="Ce rapport est introuvable : il a peut-être été remplacé ou supprimé."
+  />
+} @else if (loadError(); as message) {
+  <app-error-state class="card" [message]="message" (retry)="loadReport()" />
+} @else if (report(); as report) {
+  <app-page-header
+    [heading]="'Rapport — semaine ' + report.weekNumber"
+    [subtitle]="
+      'Du ' +
+      (report.weekStart | date: 'dd/MM/yyyy') +
+      ' au ' +
+      (report.weekEnd | date: 'dd/MM/yyyy')
+    "
+  />
+
+  <article class="card">
+    <div class="card-body report-body">
+      <app-markdown-view [content]="report.content" />
+    </div>
+    <footer class="report-footer">
+      <mat-icon class="footer-icon" aria-hidden="true">auto_awesome</mat-icon>
+      <p>
+        Rédigé par l'IA (modèle {{ report.aiModel }}) à partir des chiffres calculés par Prévistock.
+        Vérifiez avant toute décision.
+        <span class="detail">
+          Généré le {{ report.generatedAt | date: 'dd/MM/yyyy' }} à
+          {{ report.generatedAt | date: 'HH:mm' }} · {{ generatedBy(report) }}
+        </span>
+      </p>
+    </footer>
+  </article>
+} @else {
+  <app-loading-state class="card" label="Chargement du rapport…" />
+}

@@ -7,6 +7,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import java.util.List;
 import java.util.Optional;
 
 import org.junit.jupiter.api.Test;
@@ -18,8 +19,10 @@ import org.mockito.junit.jupiter.MockitoExtension;
 
 import be.makerhub.common.BusinessRuleException;
 import be.makerhub.common.ResourceNotFoundException;
+import be.makerhub.order.PurchaseOrderRepository;
 import be.makerhub.product.ProductRepository;
 import be.makerhub.supplier.dto.SupplierRequest;
+import be.makerhub.supplier.dto.SupplierResponse;
 
 /**
  * Tests unitaires des règles métier de SupplierService (repositories simulés, ni base ni Spring).
@@ -32,6 +35,9 @@ class SupplierServiceTest {
 
     @Mock
     private ProductRepository productRepository;
+
+    @Mock
+    private PurchaseOrderRepository purchaseOrderRepository;
 
     @InjectMocks
     private SupplierService supplierService;
@@ -110,6 +116,19 @@ class SupplierServiceTest {
     }
 
     @Test
+    void delete_whenSupplierHasPurchaseOrders_throwsBusinessRuleException() {
+        Supplier supplier = new Supplier("Sans produit mais commandé", null, null, 4);
+        when(supplierRepository.findById(1L)).thenReturn(Optional.of(supplier));
+        when(productRepository.existsBySupplierId(1L)).thenReturn(false);
+        when(purchaseOrderRepository.existsBySupplierId(1L)).thenReturn(true);
+
+        assertThatThrownBy(() -> supplierService.delete(1L))
+                .isInstanceOf(BusinessRuleException.class)
+                .hasMessage("Ce fournisseur a des bons de commande : il ne peut pas être supprimé");
+        verify(supplierRepository, never()).delete(any());
+    }
+
+    @Test
     void delete_whenSupplierHasNoProduct_deletesIt() {
         Supplier supplier = new Supplier("Sans produit", null, null, 4);
         when(supplierRepository.findById(1L)).thenReturn(Optional.of(supplier));
@@ -118,6 +137,25 @@ class SupplierServiceTest {
         supplierService.delete(1L);
 
         verify(supplierRepository).delete(supplier);
+    }
+
+    @Test
+    void search_withText_searchesNameContainingTheStrippedText() {
+        when(supplierRepository.findByNameContainingIgnoreCaseOrderByNameAsc("visserie"))
+                .thenReturn(List.of(new Supplier("Visserie Express", null, null, 2)));
+
+        List<SupplierResponse> suppliers = supplierService.search("  visserie ");
+
+        assertThat(suppliers).extracting(SupplierResponse::name).containsExactly("Visserie Express");
+    }
+
+    @Test
+    void search_withBlankText_returnsAllSuppliers() {
+        when(supplierRepository.findAllByOrderByNameAsc()).thenReturn(List.of(
+                new Supplier("Atelier Fournitures", null, null, 6), new Supplier("Visserie Express", null, null, 2)));
+
+        assertThat(supplierService.search("  ")).hasSize(2);
+        verify(supplierRepository, never()).findByNameContainingIgnoreCaseOrderByNameAsc(any());
     }
 
     @Test

@@ -1,0 +1,47 @@
+/* Classes communes (simple-table, sku, number-column, error-banner, muted) : voir styles.scss. */
+
+/* Consigne à gauche, raccourcis à droite ; passent l'un sous l'autre si la place manque */
+.intro {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--app-space-2) var(--app-space-4);
+
+  p {
+    flex: 1 1 20rem;
+    margin: 0;
+  }
+}
+
+.shortcuts {
+  display: flex;
+  gap: var(--app-space-1);
+}
+
+/* Le tableau est encadré comme une carte : on voit d'un coup d'œil ce qui est à saisir. */
+.reception-table {
+  margin: var(--app-space-4) 0;
+  border: 1px solid var(--app-border);
+  border-radius: var(--app-radius-md);
+  border-collapse: separate;
+  border-spacing: 0;
+  overflow: hidden;
+}
+
+.quantity-field {
+  width: 9rem;
+}
+
+/* Résumé de ce qui va être enregistré, dans un encart neutre (rouge s'il reste une erreur de saisie). */
+.summary {
+  margin: 0;
+  padding: var(--app-space-3) var(--app-space-4);
+  border-radius: var(--app-radius-sm);
+  background: var(--app-surface-muted);
+}
+
+.summary--error {
+  background: var(--app-error-soft);
+  color: var(--app-error);
+}

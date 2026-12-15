@@ -35,9 +35,13 @@ public class UserService {
     }
 
     public UserResponse findByUsername(String username) {
-        User user = userRepository.findByUsername(username)
+        return UserMapper.toResponse(getByUsername(username));
+    }
+
+    /** Entité d'un utilisateur ; utilisé aussi pour enregistrer l'auteur d'un bon de commande. */
+    public User getByUsername(String username) {
+        return userRepository.findByUsername(username)
                 .orElseThrow(() -> new ResourceNotFoundException("Utilisateur introuvable : " + username));
-        return UserMapper.toResponse(user);
     }
 
     @Transactional

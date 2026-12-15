@@ -1,4 +1,4 @@
-# Configuration du backend MakerHub.
+# Configuration du backend Prévistock.
 # Chaque valeur ${NOM:défaut} peut être remplacée par une variable d'environnement
 # (fichier .env à la racine du projet, voir .env.example).
 
@@ -23,29 +23,134 @@ spring:
       # Le schéma est créé par Flyway ; Hibernate vérifie seulement que les entités correspondent
       ddl-auto: validate
     open-in-view: false
+    properties:
+      # Quand Hibernate ne sait pas paginer en SQL une requête qui charge aussi une collection (ex. les lignes
+      # d'un bon), il lit TOUS les résultats puis découpe la page en mémoire. Par défaut ce n'est qu'un
+      # avertissement (HHH90003004) ; ici c'est une erreur, pour qu'une telle requête soit repérée dès les
+      # tests (listes paginées : bons de commande, mouvements de stock, notifications).
+      hibernate.query.fail_on_pagination_over_collection_fetch: true
 
   # Scripts SQL : schéma (database/migrations) puis données de démonstration (database/seed)
   flyway:
     locations: classpath:db/migration,classpath:db/seed
 
-  # Assistant IA : AI_PROVIDER choisit le fournisseur ("anthropic" pour Claude, "google-genai" pour Gemini)
+  # Assistant IA : Claude ET Gemini sont créés tous les deux (pas de spring.ai.model.chat : les deux
+  # autoconfigurations de Spring AI s'activent quand cette propriété est absente). Le responsable choisit le
+  # fournisseur dans les paramètres de gestion ; AI_PROVIDER ne fixe que le fournisseur par défaut (voir app.ai.default-provider).
+  # Un fournisseur sans clé (valeur "not-set") est « non configuré » ; sans aucune clé, l'application fonctionne
+  # normalement et seul l'assistant répond « non configuré ».
   ai:
-    model:
-      chat: ${AI_PROVIDER:anthropic}
+    chat:
+      client:
+        # Le ChatClient.Builder de Spring AI n'accepte qu'UN modèle : AiConfig construit un ChatClient par modèle
+        enabled: false
     anthropic:
       api-key: ${ANTHROPIC_API_KEY:not-set}
+      # Délai d'une requête HTTP vers Anthropic, et nombre de nouvelles tentatives du SDK (2 par défaut)
+      timeout: 60s
+      max-retries: 1
+      chat:
+        model: ${ANTHROPIC_MODEL:claude-opus-5-5}
+        # La réflexion du modèle (non désactivable) consomme aussi ce budget de jetons
+        max-tokens: 8192
+        # NE JAMAIS définir temperature, top-p, top-k ni tool-choice : claude-opus-5-5 les refuse (erreur 400)
     google:
       genai:
+        # Sans clé Gemini : "not-set". Une clé vide est aussi tolérée (AiConfig fournit son propre client Google,
+        # celui de Spring AI refuserait de démarrer) : Gemini est alors simplement « non configuré ».
         api-key: ${GEMINI_API_KEY:not-set}
+        chat:
+          model: ${GEMINI_MODEL:gemini-3.5-flash}
+          max-output-tokens: 8192
+    # Nouvelles tentatives utilisées par Gemini (Anthropic a les siennes, voir max-retries) :
+    # 2 essais au plus, pour rester loin de l'échéance de 90 s (défaut Spring AI : 10 essais)
+    retry:
+      max-attempts: 2
+      backoff:
+        initial-interval: 1s
+        multiplier: 2
+        max-interval: 5s
+    tools:
+      # Pas de « throw-exception-on-error » : le traitement des erreurs d'outils est remplacé par le bean
+      # de AiConfig (erreur renvoyée au modèle en JSON), qui ignore cette propriété.
+      # Garde-fous d'une question : au-delà, la question est arrêtée (422 « trop de recherches »)
+      limits:
+        max-total-tool-calls: 10
+        max-calls-per-tool-default: 4
+        max-calls-per-tool:
+          # Crochets : le nom de l'outil est gardé tel quel (avec ses majuscules)
+          "[prepareDraftOrder]": 3
+        on-limit-exceeded: throw
+    # Serveur MCP (Model Context Protocol) : publie l'outil « produits à commander » (be.makerhub.mcp) pour un client
+    # IA externe (Claude Desktop, Claude Code...). Noms des propriétés vérifiés dans les métadonnées de
+    # spring-ai-autoconfigure-mcp-server-common 2.0.1.
+    mcp:
+      server:
+        name: previstock
+        version: 1.0.0
+        # Méthodes synchrones (Spring MVC classique), comme le reste de l'API
+        type: SYNC
+        # Sans état : chaque requête JSON-RPC est indépendante (ni session MCP, ni flux SSE ouvert), comme l'API REST
+        # et son jeton JWT. Suffisant pour un outil en lecture qui n'envoie aucune notification au client.
+        protocol: STATELESS
+        # Point d'accès sous /api : la règle anyRequest().authenticated() de SecurityConfig impose le jeton JWT
+        # (401 sans jeton). En mode STATELESS, Spring AI 2.0.1 lit aussi cette propriété « streamable-http ».
+        streamable-http:
+          mcp-endpoint: /api/mcp
+        instructions: >-
+          Serveur MCP de Prévistock, logiciel de gestion de stock de l'entreprise. Outil en lecture seule : getProductsToOrder
+          (produits à réapprovisionner et quantités proposées). Aucune commande ne peut être créée ici.
+        # Pas de recherche des annotations @McpTool / @McpResource... : seul McpServerConfig publie des outils
+        annotation-scanner:
+          enabled: false
+        # Le serveur ne publie que des outils : on n'annonce pas de prompts, ressources ni complétions (vides)
+        capabilities:
+          prompt: false
+          resource: false
+          completion: false
 
 server:
   port: 8080
 
-# Jetons d'authentification (JWT)
 app:
+  # Fuseau horaire de l'atelier : définit « aujourd'hui » pour les dates de rupture estimées
+  time-zone: ${APP_TIME_ZONE:Europe/Brussels}
+  # Vérification des ruptures prévues et des livraisons en retard (notifications)
+  notifications:
+    # Tous les jours à 7 h (secondes minutes heures jour mois jour-de-semaine), dans le fuseau app.time-zone
+    check-cron: "0 0 7 * * *"
+    # Vérification aussi au démarrage, pour que la démo affiche des alertes dès le lancement
+    check-on-startup: true
+  ai:
+    # Fournisseur par défaut (assistant et rapport hebdomadaire), tant que le responsable n'en a pas choisi un
+    # dans les paramètres ou si celui qu'il a choisi n'a pas de clé : "anthropic" (Claude) ou "google-genai"
+    # (Gemini). S'il n'a pas de clé, le premier fournisseur qui en a une est pris à sa place (Claude puis Gemini).
+    default-provider: ${AI_PROVIDER:anthropic}
+    # Échéance globale d'une question à l'assistant ou d'un rapport (appels d'outils compris) :
+    # sous les 100 s du frontend et les 120 s de nginx. « 0 » = pas d'échéance (tests, même thread)
+    request-timeout: 90s
+    # Prix des modèles pour le coût ESTIMÉ affiché sous chaque réponse (AiCostCalculator), en dollars par million
+    # de jetons, réflexion comprise dans la sortie. Relevés sur les pages officielles le 2026-12-08 :
+    # à mettre à jour quand les prix changent. Un modèle absent de la liste affiche « coût inconnu ».
+    pricing:
+      models:
+        - model: claude-opus-5-5
+          input-per-million: 4.00
+          output-per-million: 20.00
+        # Prix valables jusqu'à 100 000 jetons d'entrée par requête (au-delà : 0,50 / 2,50)
+        - model: claude-haiku-5-5
+          input-per-million: 0.10
+          output-per-million: 0.50
+        - model: gemini-3.5-flash-lite
+          input-per-million: 0.30
+          output-per-million: 2.50
+  reports:
+    # Rapport hebdomadaire : le lundi à 7 h (secondes minutes heures jour mois jour-de-semaine), fuseau app.time-zone
+    weekly-cron: "0 0 7 * * MON"
+  # Jetons d'authentification (JWT)
   jwt:
-    # Clé de signature HS256 : au moins 32 caractères. La valeur par défaut ne sert qu'au développement,
-    # en production elle doit venir de la variable d'environnement JWT_SECRET.
-    secret: ${JWT_SECRET:change-me-this-is-a-development-secret-key}
+    # Clé de signature HS256 : au moins 32 caractères, à fournir en production par la variable JWT_SECRET.
+    # Absente ou vide : JwtService prend sa clé de développement et journalise un avertissement au démarrage.
+    secret: ${JWT_SECRET:}
     # Durée de validité d'un jeton : 480 min = une journée de travail, ensuite il faut se reconnecter
     expiration-minutes: 480

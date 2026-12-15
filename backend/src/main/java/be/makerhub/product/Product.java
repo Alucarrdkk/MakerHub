@@ -3,6 +3,7 @@ package be.makerhub.product;
 import java.math.BigDecimal;
 
 import jakarta.persistence.Column;
+import jakarta.persistence.Convert;
 import jakarta.persistence.Entity;
 import jakarta.persistence.FetchType;
 import jakarta.persistence.GeneratedValue;
@@ -18,7 +19,7 @@ import be.makerhub.supplier.Supplier;
  * Produit du catalogue de l'atelier, correspondant à la table {@code products} (migration V2).
  *
  * Le stock actuel n'a volontairement pas de setter : selon les règles métier, il ne change
- * que par un mouvement de stock (étape 3). Un nouveau produit démarre donc toujours à 0.
+ * que par un mouvement de stock (StockMovementService). Un nouveau produit démarre donc toujours à 0.
  */
 @Entity
 @Table(name = "products")
@@ -40,8 +41,8 @@ public class Product {
 
     // updatable = false : Hibernate n'écrit jamais cette colonne lors d'une modification du produit.
     // Sinon, un PUT réécrirait le stock lu en début de transaction et pourrait écraser un mouvement
-    // de stock enregistré entre-temps. Le stock ne sera modifié que par une requête dédiée
-    // des mouvements de stock (étape 3).
+    // de stock enregistré entre-temps. Le stock n'est modifié que par la requête atomique
+    // ProductRepository.addToStock, appelée par StockMovementService.
     @Column(name = "current_stock", nullable = false, updatable = false)
     private int currentStock;
 
@@ -56,6 +57,16 @@ public class Product {
     @Column(name = "unit_price", nullable = false, precision = 10, scale = 2)
     private BigDecimal unitPrice;
 
+    // Taux de TVA du produit, stocké en pourcentage entier (21) ; recopié dans chaque ligne de bon à sa création
+    @Convert(converter = VatRateConverter.class)
+    @Column(name = "vat_rate", nullable = false)
+    private VatRate vatRate;
+
+    // Délai de livraison du produit, en jours (V13) : seule valeur utilisée par les prévisions et les bons.
+    // Le délai du fournisseur n'est qu'un « délai habituel » proposé à la création d'un produit.
+    @Column(name = "lead_time_days", nullable = false)
+    private int leadTimeDays;
+
     // LAZY : le fournisseur n'est chargé que si on en a besoin ; la liste le charge en une seule
     // requête grâce à @EntityGraph dans ProductRepository (évite le problème N+1)
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
@@ -67,7 +78,7 @@ public class Product {
     }
 
     public Product(String sku, String name, String unit, int minThreshold, int packSize,
-                   BigDecimal unitPrice, Supplier supplier) {
+                   BigDecimal unitPrice, VatRate vatRate, int leadTimeDays, Supplier supplier) {
         this.sku = sku;
         this.name = name;
         this.unit = unit;
@@ -75,6 +86,8 @@ public class Product {
         this.minThreshold = minThreshold;
         this.packSize = packSize;
         this.unitPrice = unitPrice;
+        this.vatRate = vatRate;
+        this.leadTimeDays = leadTimeDays;
         this.supplier = supplier;
     }
 
@@ -137,6 +150,22 @@ public class Product {
 
     public void setUnitPrice(BigDecimal unitPrice) {
         this.unitPrice = unitPrice;
+    }
+
+    public VatRate getVatRate() {
+        return vatRate;
+    }
+
+    public void setVatRate(VatRate vatRate) {
+        this.vatRate = vatRate;
+    }
+
+    public int getLeadTimeDays() {
+        return leadTimeDays;
+    }
+
+    public void setLeadTimeDays(int leadTimeDays) {
+        this.leadTimeDays = leadTimeDays;
     }
 
     public Supplier getSupplier() {

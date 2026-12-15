@@ -1,150 +1,31 @@
-/* Styles globaux de l'application.
-   Le thème Angular Material est défini ici, une seule fois. Les couleurs des composants
-   maison viennent des variables CSS du thème (--mat-sys-…) pour rester cohérentes partout. */
-@use '@angular/material' as mat;
+/* Styles globaux de l'application : ce fichier ne fait qu'assembler les partiels de src/styles/.
+     _tokens      couleurs, typographie, espacements, rayons, tailles d'icône (variables CSS --app-*)
+     _breakpoints points de rupture de la mise en page (variables Sass et mixin below)
+     _icons       mixin de taille d'icône
+     _theme       thème Angular Material 3 branché sur ces variables
+     _base        page, titres, liens, focus clavier, utilitaires
+     _tables      cartes de tableau, barre d'outils, mat-table, tableau simple
+     _cards       cartes, indicateurs chiffrés, liste d'informations
+     _badges      pastilles de statut
+     _forms       formulaires, dialogues, boutons « danger », messages d'erreur
+   Les pages n'écrivent aucune couleur en dur et réutilisent ces classes et ces variables ; seules
+   quelques dimensions propres à un composant restent dans son fichier SCSS.
+   _breakpoints et _icons sont aussi utilisés par les styles des composants (@use 'breakpoints' / 'icons',
+   chemin src/styles déclaré dans angular.json). */
+@use 'styles/tokens';
+@use 'styles/theme';
+@use 'styles/base';
+@use 'styles/tables';
+@use 'styles/cards';
+@use 'styles/badges';
+@use 'styles/forms';
 
-/* Icônes Material hébergées localement (paquet npm material-icons) : aucun CDN,
-   la démo fonctionne donc hors ligne. */
+/* Icônes Material et police Inter hébergées localement (paquets npm) : aucun CDN,
+   la démo fonctionne donc hors ligne. Inter (licence SIL OFL 1.1) en version variable :
+   un seul fichier couvre toutes les graisses. */
 @import 'material-icons/iconfont/filled.css';
-
-/* Police système : rien à télécharger et bon rendu sur chaque OS. */
-$font-family: (system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif);
+@import '@fontsource-variable/inter/wght.css';
 
 html {
-  /* Thème clair uniquement (theme-type: light), même si l'OS est en mode sombre. */
-  @include mat.theme(
-    (
-      color: (
-        primary: mat.$azure-palette,
-        theme-type: light,
-      ),
-      typography: (
-        plain-family: $font-family,
-        brand-family: $font-family,
-      ),
-      density: 0,
-    )
-  );
-}
-
-html,
-body {
-  height: 100%;
-}
-
-body {
-  margin: 0;
-  font: var(--mat-sys-body-medium);
-  background: var(--mat-sys-surface-container-low);
-  color: var(--mat-sys-on-surface);
-}
-
-/* En-tête de page : titre à gauche, actions à droite */
-.page-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin-bottom: 1.25rem;
-}
-
-.page-title {
-  margin: 0 0 1rem;
-  font: var(--mat-sys-headline-small);
-}
-
-.page-header .page-title {
-  margin-bottom: 0;
-}
-
-.muted {
-  color: var(--mat-sys-on-surface-variant);
-}
-
-/* Message d'erreur renvoyé par le backend, affiché en tête d'un formulaire */
-.error-banner {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  margin-bottom: 1rem;
-  padding: 0.75rem 1rem;
-  border-radius: var(--mat-sys-corner-small);
-  background: var(--mat-sys-error-container);
-  color: var(--mat-sys-on-error-container);
-}
-
-/* Variantes « danger » : on surcharge les jetons du thème avec les mixins officiels
-   plutôt que d'écrire des couleurs en dur. */
-.snackbar-error {
-  @include mat.snack-bar-overrides(
-    (
-      container-color: var(--mat-sys-error),
-      supporting-text-color: var(--mat-sys-on-error),
-      button-color: var(--mat-sys-on-error),
-    )
-  );
-}
-
-.danger-button {
-  @include mat.button-overrides(
-    (
-      filled-container-color: var(--mat-sys-error),
-      filled-label-text-color: var(--mat-sys-on-error),
-    )
-  );
-}
-
-/* Formulaire en colonne : les mat-form-field prennent toute la largeur */
-.form-column {
-  display: flex;
-  flex-direction: column;
-
-  mat-form-field {
-    width: 100%;
-  }
-}
-
-/* Deux champs courts côte à côte dans un formulaire en colonne (ex. seuil et conditionnement) */
-.form-row {
-  display: flex;
-  gap: 1rem;
-
-  > * {
-    flex: 1;
-    min-width: 0;
-  }
-}
-
-/* --- Pages de liste (Utilisateurs, Produits, Fournisseurs) : mêmes tableaux partout --- */
-
-/* Tableau posé sur une carte. overflow: auto (et non hidden) : sur un petit écran,
-   un tableau trop large défile horizontalement au lieu d'être coupé. */
-.table-card {
-  overflow: auto;
-  background: var(--mat-sys-surface);
-  border: 1px solid var(--mat-sys-outline-variant);
-  border-radius: var(--mat-sys-corner-medium);
-}
-
-.actions-column {
-  width: 7rem;
-  text-align: right;
-  white-space: nowrap;
-}
-
-/* Les nombres sont alignés à droite pour se comparer facilement d'une ligne à l'autre */
-.number-column {
-  text-align: right;
-}
-
-/* Ligne affichée quand le tableau est vide (chargement, liste vide, aucun résultat, erreur) */
-.empty-row {
-  padding: 1rem;
-  color: var(--mat-sys-on-surface-variant);
-}
-
-.load-error {
-  display: flex;
-  align-items: center;
-  gap: 1rem;
-  color: var(--mat-sys-error);
+  @include theme.apply;
 }

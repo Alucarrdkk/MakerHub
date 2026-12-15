@@ -20,9 +20,11 @@ import be.makerhub.supplier.dto.SupplierRequest;
 import be.makerhub.supplier.dto.SupplierResponse;
 
 /**
- * Gestion des fournisseurs, accessible à tout utilisateur connecté (magasinier et responsable).
+ * Fournisseurs : lecture pour tout utilisateur connecté, écriture (création, modification, suppression)
+ * réservée au responsable, voir SecurityConfig. Changer la liste des fournisseurs engage l'atelier.
  */
-@Tag(name = "Fournisseurs", description = "Consultation et gestion des fournisseurs")
+@Tag(name = "Fournisseurs", description = "Consultation des fournisseurs (tous les utilisateurs) et gestion "
+        + "(création, modification, suppression : responsable uniquement, 403 pour un magasinier)")
 @RestController
 @RequestMapping("/api/suppliers")
 public class SupplierController {
@@ -58,7 +60,8 @@ public class SupplierController {
         return supplierService.update(id, request);
     }
 
-    @Operation(summary = "Supprimer un fournisseur (refusé s'il a encore des produits)")
+    @Operation(summary = "Supprimer un fournisseur",
+            description = "409 si le fournisseur a encore des produits ou s'il a des bons de commande (historique).")
     @DeleteMapping("/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void delete(@PathVariable Long id) {

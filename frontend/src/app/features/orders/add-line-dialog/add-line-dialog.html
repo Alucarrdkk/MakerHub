@@ -1,0 +1,68 @@
+<!-- null tant que les produits ne sont pas chargés : « aucun produit » n'est affiché qu'une fois la liste connue. -->
+@let available = products();
+<form [formGroup]="form" (ngSubmit)="save()" novalidate>
+  <h2 mat-dialog-title>Ajouter une ligne</h2>
+
+  <mat-dialog-content class="form-column">
+    @if (saveError(); as message) {
+      <div class="error-banner" role="alert">
+        <mat-icon aria-hidden="true">error_outline</mat-icon>
+        <span>{{ message }}</span>
+      </div>
+    }
+
+    <p class="muted">Produits de {{ order.supplierName }} qui ne sont pas encore dans le bon.</p>
+
+    @if (available && available.length === 0) {
+      <p role="status">
+        Aucun produit à ajouter : tous les produits de ce fournisseur sont déjà dans le bon, ou il n'en a
+        aucun.
+      </p>
+    } @else {
+      <app-product-picker [control]="form.controls.product" [products]="available ?? []" />
+
+      @let product = selectedProduct();
+      <mat-form-field>
+        <mat-label>Quantité</mat-label>
+        <input
+          matInput
+          type="number"
+          formControlName="quantity"
+          [min]="limits.ORDER_QUANTITY_MIN"
+          [max]="limits.ORDER_QUANTITY_MAX"
+          step="1"
+        />
+        <!-- Un @if par élément projeté : mat-form-field ne place correctement qu'un nœud seul. -->
+        @if (product) {
+          <span matTextSuffix>{{ product.unit }}</span>
+        }
+        @if (product) {
+          <!-- Avertissement seulement : le fournisseur peut accepter une quantité hors colis. -->
+          <mat-hint [class.warning-text]="offPackQuantity()">
+            @if (offPackQuantity()) {
+              Ce n'est pas un multiple du conditionnement ({{ product.packSize | number }} par colis).
+            } @else {
+              Conditionnement : {{ product.packSize | number }} par colis.
+            }
+          </mat-hint>
+        }
+        <mat-error>
+          @if (form.controls.quantity.hasError('required')) {
+            La quantité est obligatoire.
+          } @else if (form.controls.quantity.hasError('max')) {
+            La quantité ne peut pas dépasser {{ limits.ORDER_QUANTITY_MAX | number }}.
+          } @else {
+            Nombre entier supérieur ou égal à {{ limits.ORDER_QUANTITY_MIN }}.
+          }
+        </mat-error>
+      </mat-form-field>
+    }
+  </mat-dialog-content>
+
+  <mat-dialog-actions align="end">
+    <button mat-button type="button" mat-dialog-close>Annuler</button>
+    <button mat-flat-button type="submit" [disabled]="saving() || available?.length === 0">
+      {{ saving() ? 'Ajout…' : 'Ajouter' }}
+    </button>
+  </mat-dialog-actions>
+</form>

@@ -14,7 +14,7 @@ import org.springframework.context.annotation.Configuration;
  */
 @Configuration
 @OpenAPIDefinition(
-        info = @Info(title = "MakerHub API", version = "1.0"),
+        info = @Info(title = "Prévistock API", version = "1.0"),
         security = @SecurityRequirement(name = OpenApiConfig.BEARER_SCHEME))
 @SecurityScheme(
         name = OpenApiConfig.BEARER_SCHEME,

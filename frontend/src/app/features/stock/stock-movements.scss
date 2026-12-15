@@ -1,0 +1,12 @@
+/* La carte du tableau et ses colonnes communes sont définies dans styles.scss (partagées par les pages de liste). */
+
+/* Une entrée de stock est en vert : on distingue d'un coup d'œil ce qui entre de ce qui sort. */
+.quantity--in {
+  color: var(--app-success);
+  font-weight: var(--app-weight-medium);
+}
+
+/* Un motif long est coupé au lieu d'élargir tout le tableau */
+.reason-cell {
+  max-width: 14rem;
+}

@@ -2,6 +2,7 @@ package be.makerhub.security;
 
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.http.HttpMethod;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.ProviderManager;
 import org.springframework.security.authentication.dao.DaoAuthenticationProvider;
@@ -48,9 +49,26 @@ public class SecurityConfig {
                 .csrf(AbstractHttpConfigurer::disable)
                 // Aucune session HTTP : chaque requête doit porter son jeton
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+                // Toutes les règles « ce rôle n'a jamais accès à cette route » sont ici, à un seul endroit.
+                // La règle qui dépend des données (validation d'un bon au-delà du seuil d'approbation) est
+                // vérifiée par l'entité PurchaseOrder : cette configuration ne voit que l'URL.
+                // Un refus de route a lieu AVANT la lecture du bon : un magasinier reçoit 403, jamais 404 ni 409.
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers(PUBLIC_URLS).permitAll()
                         .requestMatchers("/api/users/**").hasRole("RESPONSABLE")
+                        // Décider d'un bon soumis et annuler un bon validé engagent l'atelier : responsable seul
+                        .requestMatchers(HttpMethod.POST, "/api/purchase-orders/*/approve",
+                                "/api/purchase-orders/*/reject", "/api/purchase-orders/*/cancel").hasRole("RESPONSABLE")
+                        // Fournisseurs : consultation pour tous, création / modification / suppression par le responsable
+                        .requestMatchers(HttpMethod.POST, "/api/suppliers").hasRole("RESPONSABLE")
+                        .requestMatchers(HttpMethod.PUT, "/api/suppliers/*").hasRole("RESPONSABLE")
+                        .requestMatchers(HttpMethod.DELETE, "/api/suppliers/*").hasRole("RESPONSABLE")
+                        // Paramètres de gestion : consultation pour tous, modification par le responsable
+                        .requestMatchers(HttpMethod.PUT, "/api/settings").hasRole("RESPONSABLE")
+                        // Coût de l'IA : le responsable choisit le fournisseur et le paie, lui seul suit la dépense
+                        .requestMatchers("/api/ai-usage/**").hasRole("RESPONSABLE")
+                        // Fiche de l'entreprise (nom imprimé sur les bons) : consultation pour tous, modification par le responsable
+                        .requestMatchers(HttpMethod.PUT, "/api/company").hasRole("RESPONSABLE")
                         .anyRequest().authenticated())
                 .exceptionHandling(errors -> errors
                         .authenticationEntryPoint(securityErrorHandler)

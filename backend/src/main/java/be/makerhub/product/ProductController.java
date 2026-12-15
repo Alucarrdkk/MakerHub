@@ -62,7 +62,8 @@ public class ProductController {
         return productService.update(id, request);
     }
 
-    @Operation(summary = "Supprimer un produit")
+    @Operation(summary = "Supprimer un produit",
+            description = "409 si le produit a des mouvements de stock ou figure dans des bons de commande (historique).")
     @DeleteMapping("/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void delete(@PathVariable Long id) {

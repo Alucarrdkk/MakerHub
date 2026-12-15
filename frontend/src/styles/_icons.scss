@@ -1,0 +1,7 @@
+/* Taille d'une icône Material (mat-icon) : largeur, hauteur et taille de police doivent changer ensemble,
+   sinon le glyphe déborde de sa boîte. Utilisation : @use 'icons';  puis  @include icons.size(var(--app-icon-md)); */
+@mixin size($size) {
+  width: $size;
+  height: $size;
+  font-size: $size;
+}

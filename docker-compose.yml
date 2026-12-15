@@ -31,10 +31,12 @@ services:
       DB_URL: jdbc:postgresql://db:5432/makerhub
       DB_USER: makerhub
       DB_PASSWORD: makerhub
-      JWT_SECRET: ${JWT_SECRET:-change-me-this-is-a-development-secret-key}
+      JWT_SECRET: ${JWT_SECRET:-}
       AI_PROVIDER: ${AI_PROVIDER:-anthropic}
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-not-set}
       GEMINI_API_KEY: ${GEMINI_API_KEY:-not-set}
+      ANTHROPIC_MODEL: ${ANTHROPIC_MODEL:-claude-opus-5-5}
+      GEMINI_MODEL: ${GEMINI_MODEL:-gemini-3.5-flash}
     ports:
       - "8080:8080"
     depends_on:

@@ -1,0 +1,33 @@
+<section class="card" aria-labelledby="ai-usage-title">
+  <div class="card-header">
+    <h2 id="ai-usage-title" class="card-title">Coût de l'IA</h2>
+  </div>
+  @if (loadError(); as message) {
+    <app-error-state class="compact" [message]="message" (retry)="load()" />
+  } @else if (periods(); as periods) {
+    <dl class="info-grid">
+      @for (period of periods; track period.label) {
+        <div>
+          <dt>{{ period.label }}</dt>
+          <dd class="counter-value">{{ period.cost }}</dd>
+          <dd class="detail">{{ period.calls }}</dd>
+          <dd class="detail">{{ period.split }}</dd>
+        </div>
+      }
+    </dl>
+    <div class="card-body detail">
+      @if (hasUnknownCosts()) {
+        <p>
+          Les appels au coût inconnu (délai dépassé, échec ou modèle sans prix) ne sont pas compris
+          dans les montants.
+        </p>
+      }
+      <p>
+        Montants estimés en dollars : la facture du fournisseur fait foi. Ni l'auteur, ni la
+        question, ni la réponse ne sont conservés.
+      </p>
+    </div>
+  } @else {
+    <app-loading-state label="Chargement du coût de l'IA…" />
+  }
+</section>

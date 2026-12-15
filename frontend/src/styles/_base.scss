@@ -1,0 +1,147 @@
+/* Base : page, typographie, liens, focus clavier et petites classes utilitaires partagées. */
+
+@use 'icons';
+
+html,
+body {
+  height: 100%;
+}
+
+body {
+  margin: 0;
+  font-family: var(--app-font);
+  font-size: var(--app-text-md);
+  line-height: 1.5;
+  background: var(--app-bg);
+  color: var(--app-text);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+/* Liens : couleur principale sans soulignement, souligné au survol pour confirmer qu'on peut cliquer.
+   Les liens qui ont l'apparence d'un bouton ou d'une entrée de menu Material (<a mat-button>,
+   <a mat-menu-item>) gardent leur propre style. */
+a:not(.mat-mdc-button-base, .mat-mdc-menu-item) {
+  color: var(--app-primary);
+  text-decoration: none;
+  border-radius: 2px;
+
+  &:hover {
+    color: var(--app-primary-strong);
+    text-decoration: underline;
+    text-underline-offset: 2px;
+  }
+}
+
+/* Focus clavier toujours visible (accessibilité), mais pas au clic de souris (:focus-visible). */
+:focus-visible {
+  outline: 2px solid var(--app-primary);
+  outline-offset: 2px;
+}
+
+/* --- Échelle typographique --- */
+
+.page-title {
+  margin: 0;
+  font-size: var(--app-text-xl);
+  font-weight: var(--app-weight-semibold);
+  line-height: 1.3;
+  letter-spacing: -0.01em;
+}
+
+.page-subtitle {
+  margin: var(--app-space-1) 0 0;
+  color: var(--app-text-secondary);
+}
+
+.section-title {
+  margin: 0;
+  font-size: var(--app-text-lg);
+  font-weight: var(--app-weight-semibold);
+  line-height: 1.5;
+}
+
+/* --- Utilitaires --- */
+
+.muted {
+  color: var(--app-text-secondary);
+}
+
+/* Seconde ligne d'une cellule (délai, seuil, « dans X jours ») : plus petite et plus discrète.
+   Définie avant .warning-text pour qu'un détail d'avertissement garde sa couleur. */
+.detail {
+  font-size: var(--app-text-xs);
+  line-height: 1.4;
+  color: var(--app-text-secondary);
+}
+
+/* Avertissement non bloquant (ex. quantité hors conditionnement) : couleur seule, sans fond */
+.warning-text {
+  color: var(--app-warning);
+}
+
+/* Cellule courte (date, quantité et unité) qu'il ne faut pas couper sur deux lignes */
+.nowrap {
+  white-space: nowrap;
+}
+
+/* Unité après une quantité (« 12 pièce ») : plus discrète que le nombre, qui est l'information. */
+.unit {
+  color: var(--app-text-secondary);
+}
+
+/* Chiffres de même largeur : les colonnes de nombres et les compteurs s'alignent d'une ligne à l'autre. */
+.tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Référence produit ou de bon : police à chasse fixe discrète, pour distinguer facilement des codes proches. */
+.sku {
+  font-family: var(--app-font-mono);
+  font-size: 0.8125em;
+  white-space: nowrap;
+  color: var(--app-text-secondary);
+}
+
+/* Référence d'un bon de commande (BC-2026-0001) : lien en chasse fixe, repérable dans une liste. */
+.order-reference {
+  font-family: var(--app-font-mono);
+  font-size: var(--app-text-sm);
+  font-weight: var(--app-weight-semibold);
+  white-space: nowrap;
+}
+
+/* Date dépassée (livraison prévue d'un bon en retard), dans la liste des bons comme sur son détail. */
+.late-date {
+  color: var(--app-error);
+  font-weight: var(--app-weight-semibold);
+}
+
+/* Texte trop long pour sa cellule : coupé par « … » (le texte complet est dans une infobulle). */
+.truncate {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Texte lu par les lecteurs d'écran mais invisible à l'écran (ex. en-tête « Actions » d'un tableau). */
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* Élément masqué qui garde sa place : les éléments voisins ne bougent pas d'une ligne à l'autre. */
+.invisible {
+  visibility: hidden;
+}
+
+/* Icônes des menus Material : le thème fixe leur boîte à 20 px (item-icon-size), mais le glyphe gardait la taille
+   de police par défaut (24 px). Il débordait de sa boîte et paraissait décalé vers le bas et la droite. */
+.mat-mdc-menu-item .mat-icon {
+  @include icons.size(var(--app-icon-md));
+}

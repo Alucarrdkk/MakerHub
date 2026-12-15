@@ -1,37 +1,39 @@
-import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
+import { BreakpointObserver } from '@angular/cdk/layout';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  effect,
+  inject,
+  signal,
+  untracked,
+} from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
 import { MatButtonModule } from '@angular/material/button';
+import { MatDividerModule } from '@angular/material/divider';
 import { MatIconModule } from '@angular/material/icon';
-import { MatListModule } from '@angular/material/list';
+import { MatMenuModule } from '@angular/material/menu';
 import { MatSidenavModule } from '@angular/material/sidenav';
-import { MatToolbarModule } from '@angular/material/toolbar';
-import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import { filter, map } from 'rxjs';
 
 import { AuthService } from '../core/auth/auth.service';
-import { Role, ROLE_LABELS } from '../shared/models/user';
+import { ROLE_LABELS } from '../shared/models/user';
+import { findMenuEntry, initialsOf, menuSectionsFor } from './menu';
+import { NotificationBell } from './notification-bell/notification-bell';
+import { SidebarBrand } from './sidebar-brand/sidebar-brand';
 
 /**
- * Une entrée du menu latéral. `icon` est le nom d'une icône Material (ex. "home").
- * Sans `roles`, l'entrée est visible par tout utilisateur connecté.
+ * Sous cette largeur (tablette), le menu latéral devient un tiroir ouvert par le bouton « Menu ».
+ * Même valeur que $compact-layout dans src/styles/_breakpoints.scss : les deux doivent rester accordées.
  */
-interface MenuEntry {
-  label: string;
-  icon: string;
-  route: string;
-  roles?: Role[];
-}
+const COMPACT_LAYOUT_QUERY = '(max-width: 1099.98px)';
 
 /**
- * Menu de l'application : chaque nouvelle page ajoutée aux étapes suivantes
- * n'a besoin que d'une ligne ici (le filtrage par rôle est automatique).
+ * Coquille de l'application une fois connecté : menu latéral sombre (logo et nom de l'entreprise, puis
+ * sections), barre du haut (titre de la page, cloche des notifications, menu du compte) et page courante.
+ * Sur un écran étroit, le menu se replie en tiroir pour laisser toute la largeur au contenu.
  */
-const MENU: MenuEntry[] = [
-  { label: 'Tableau de bord', icon: 'dashboard', route: '/' },
-  { label: 'Produits', icon: 'category', route: '/products' },
-  { label: 'Fournisseurs', icon: 'local_shipping', route: '/suppliers' },
-  { label: 'Utilisateurs', icon: 'group', route: '/users', roles: ['RESPONSABLE'] },
-];
-
-/** Coquille de l'application une fois connecté : menu latéral, barre du haut et page courante. */
 @Component({
   selector: 'app-layout',
   imports: [
@@ -39,10 +41,12 @@ const MENU: MenuEntry[] = [
     RouterLink,
     RouterLinkActive,
     MatButtonModule,
+    MatDividerModule,
     MatIconModule,
-    MatListModule,
+    MatMenuModule,
     MatSidenavModule,
-    MatToolbarModule,
+    NotificationBell,
+    SidebarBrand,
   ],
   templateUrl: './layout.html',
   styleUrl: './layout.scss',
@@ -50,18 +54,51 @@ const MENU: MenuEntry[] = [
 })
 export class Layout {
   private readonly authService = inject(AuthService);
+  private readonly router = inject(Router);
 
   readonly user = this.authService.currentUser;
   readonly roleLabel = computed(() => {
     const user = this.user();
     return user ? ROLE_LABELS[user.role] : '';
   });
+  readonly initials = computed(() => initialsOf(this.user()?.fullName ?? ''));
 
   /** Recalculé automatiquement si l'utilisateur connecté change. */
-  readonly menu = computed(() => {
-    const role = this.user()?.role;
-    return MENU.filter((entry) => !entry.roles || (role && entry.roles.includes(role)));
-  });
+  readonly menuSections = computed(() => menuSectionsFor(this.user()?.role));
+
+  /** Vrai sur un écran étroit : le menu est alors un tiroir, fermé par défaut. */
+  readonly compact = toSignal(
+    inject(BreakpointObserver)
+      .observe(COMPACT_LAYOUT_QUERY)
+      .pipe(map((state) => state.matches)),
+    { initialValue: false },
+  );
+  readonly drawerOpen = signal(false);
+
+  /** Adresse courante, suivie pour afficher le titre de la page dans la barre du haut. */
+  private readonly url = toSignal(
+    this.router.events.pipe(
+      filter((event) => event instanceof NavigationEnd),
+      map((event) => event.urlAfterRedirects),
+    ),
+    { initialValue: this.router.url },
+  );
+  readonly currentEntry = computed(() => findMenuEntry(this.url()));
+
+  constructor() {
+    // Le tiroir repart fermé à chaque changement de disposition. Sinon, l'ouverture automatique du menu
+    // fixe sur grand écran (qui émet openedChange(true)) le laisserait ouvert par-dessus le contenu
+    // quand la fenêtre passe sous 1100 px.
+    effect(() => {
+      this.compact();
+      untracked(() => this.drawerOpen.set(false));
+    });
+  }
+
+  /** En mode tiroir, choisir une page referme le menu ; sans effet quand le menu est fixe. */
+  closeDrawer(): void {
+    this.drawerOpen.set(false);
+  }
 
   logout(): void {
     this.authService.logout();

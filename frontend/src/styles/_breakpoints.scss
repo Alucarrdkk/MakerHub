@@ -1,0 +1,28 @@
+/* Points de rupture de la mise en page, définis une seule fois.
+   Valeurs « .98 » : la règle s'applique strictement SOUS la largeur ronde (1100 px…), sans chevaucher
+   une règle min-width posée sur cette même largeur.
+   Utilisation : @use 'breakpoints' as bp;  puis  @include bp.below(bp.$compact-layout) { … } */
+
+/* Téléphone : indicateurs sur deux colonnes, nom de l'utilisateur masqué dans la barre du haut. */
+$phone: 599.98px;
+
+/* Page de connexion : un seul volet (le volet d'identité est masqué). */
+$login-split: 899.98px;
+
+/* Tablette : le menu latéral devient un tiroir. Même valeur que COMPACT_LAYOUT_QUERY
+   dans src/app/layout/layout.ts : les deux doivent rester accordées. */
+$compact-layout: 1099.98px;
+
+/* Tableau de bord : les blocs passent sur une seule colonne. */
+$dashboard-panels: 1199.98px;
+
+/* Tableau de bord : sept indicateurs sur une ligne au-delà, une ligne de quatre et une de trois en dessous
+   (avec le menu latéral, chaque tuile garde ainsi assez de largeur pour son libellé). */
+$seven-counters: 1439.98px;
+
+/* Applique le contenu sous la largeur donnée (écrans plus étroits). */
+@mixin below($breakpoint) {
+  @media (max-width: $breakpoint) {
+    @content;
+  }
+}

@@ -1,0 +1,61 @@
+/* Les cartes, les indicateurs (.counter), les pastilles et le tableau simple viennent de styles.scss. */
+@use 'breakpoints' as bp;
+
+/* Deux colonnes sur un écran d'ordinateur portable, une seule en dessous */
+.panels {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+  gap: var(--app-space-4);
+  align-items: start;
+}
+
+@include bp.below(bp.$dashboard-panels) {
+  .panels {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.side-column {
+  display: flex;
+  flex-direction: column;
+  gap: var(--app-space-4);
+}
+
+/* Des livraisons en retard : liseré rouge, comme les lignes en retard de la page des bons */
+.card--alert {
+  border-left: 3px solid var(--app-error);
+}
+
+/* Le tableau de bord n'utilise pas .col-grow : sa colonne produit reste lisible sans tout occuper. */
+.product-cell {
+  min-width: 12rem;
+}
+
+.order-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  li {
+    padding: var(--app-space-3) var(--app-space-4);
+    border-bottom: 1px solid var(--app-border);
+  }
+
+  li:last-child {
+    border-bottom: 0;
+  }
+}
+
+.order-main {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--app-space-2);
+  margin-bottom: 2px;
+}
+
+.more {
+  margin: 0;
+  padding: var(--app-space-2) var(--app-space-4) var(--app-space-3);
+  border-top: 1px solid var(--app-border);
+}

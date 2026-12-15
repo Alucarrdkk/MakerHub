@@ -18,8 +18,10 @@ import org.mockito.junit.jupiter.MockitoExtension;
 
 import be.makerhub.common.BusinessRuleException;
 import be.makerhub.common.ResourceNotFoundException;
+import be.makerhub.order.PurchaseOrderLineRepository;
 import be.makerhub.product.dto.ProductRequest;
 import be.makerhub.product.dto.ProductResponse;
+import be.makerhub.stock.StockMovementRepository;
 import be.makerhub.supplier.Supplier;
 import be.makerhub.supplier.SupplierService;
 
@@ -36,6 +38,12 @@ class ProductServiceTest {
 
     @Mock
     private SupplierService supplierService;
+
+    @Mock
+    private StockMovementRepository stockMovementRepository;
+
+    @Mock
+    private PurchaseOrderLineRepository purchaseOrderLineRepository;
 
     @InjectMocks
     private ProductService productService;
@@ -74,11 +82,13 @@ class ProductServiceTest {
         // Stock 0 et seuil 5 : le produit est immédiatement signalé à réapprovisionner
         assertThat(response.belowThreshold()).isTrue();
         assertThat(response.supplierName()).isEqualTo("Filaments Benelux");
+        // Délai saisi (7 jours) conservé, même s'il diffère du délai habituel du fournisseur (4 jours)
+        assertThat(response.leadTimeDays()).isEqualTo(7);
     }
 
     @Test
     void update_whenSkuBelongsToAnotherProduct_throwsBusinessRuleException() {
-        Product product = new Product("OLD-001", "Ancien", "pièce", 5, 1, BigDecimal.ONE, SUPPLIER);
+        Product product = new Product("OLD-001", "Ancien", "pièce", 5, 1, BigDecimal.ONE, VatRate.STANDARD, SUPPLIER.getLeadTimeDays(), SUPPLIER);
         when(productRepository.findById(1L)).thenReturn(Optional.of(product));
         when(productRepository.existsBySkuIgnoreCaseAndIdNot("FIL-PLA-BLK", 1L)).thenReturn(true);
 
@@ -103,7 +113,32 @@ class ProductServiceTest {
                 .isInstanceOf(ResourceNotFoundException.class);
     }
 
+    @Test
+    void delete_whenProductHasStockMovements_throwsBusinessRuleException() {
+        Product product = new Product("FIL-PLA-BLK", "PLA noir", "bobine", 5, 1, BigDecimal.ONE, VatRate.STANDARD, SUPPLIER.getLeadTimeDays(), SUPPLIER);
+        when(productRepository.findById(1L)).thenReturn(Optional.of(product));
+        when(stockMovementRepository.existsByProductId(1L)).thenReturn(true);
+
+        assertThatThrownBy(() -> productService.delete(1L))
+                .isInstanceOf(BusinessRuleException.class)
+                .hasMessage("Ce produit a des mouvements de stock : il ne peut pas être supprimé");
+        verify(productRepository, never()).delete(any());
+    }
+
+    @Test
+    void delete_whenProductIsInPurchaseOrder_throwsBusinessRuleException() {
+        Product product = new Product("ELE-ESP32", "ESP32", "pièce", 5, 1, BigDecimal.ONE, VatRate.STANDARD, SUPPLIER.getLeadTimeDays(), SUPPLIER);
+        when(productRepository.findById(1L)).thenReturn(Optional.of(product));
+        when(stockMovementRepository.existsByProductId(1L)).thenReturn(false);
+        when(purchaseOrderLineRepository.existsByProductId(1L)).thenReturn(true);
+
+        assertThatThrownBy(() -> productService.delete(1L))
+                .isInstanceOf(BusinessRuleException.class)
+                .hasMessage("Ce produit figure dans des bons de commande : il ne peut pas être supprimé");
+        verify(productRepository, never()).delete(any());
+    }
+
     private static ProductRequest request(String sku, Long supplierId) {
-        return new ProductRequest(sku, "Produit test", "pièce", 5, 10, new BigDecimal("1.50"), supplierId);
+        return new ProductRequest(sku, "Produit test", "pièce", 5, 10, new BigDecimal("1.50"), 21, 7, supplierId);
     }
 }

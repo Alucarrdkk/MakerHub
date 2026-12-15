@@ -91,6 +91,12 @@
 			<groupId>org.springframework.ai</groupId>
 			<artifactId>spring-ai-starter-model-google-genai</artifactId>
 		</dependency>
+		<!-- Serveur MCP (Model Context Protocol) : expose l'outil « produits à commander » à un client IA externe
+		     (Claude Desktop, Claude Code...), sur le point d'accès /api/mcp de cette même application -->
+		<dependency>
+			<groupId>org.springframework.ai</groupId>
+			<artifactId>spring-ai-starter-mcp-server-webmvc</artifactId>
+		</dependency>
 
 		<!-- Swagger : documentation interactive de l'API sur /swagger-ui.html -->
 		<dependency>

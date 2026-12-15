@@ -4,7 +4,7 @@
   <mat-dialog-content class="form-column">
     @if (saveError(); as message) {
       <div class="error-banner" role="alert">
-        <mat-icon aria-hidden="true">error</mat-icon>
+        <mat-icon aria-hidden="true">error_outline</mat-icon>
         <span>{{ message }}</span>
       </div>
     }
@@ -61,14 +61,51 @@
       <mat-error>Le fournisseur est obligatoire.</mat-error>
     </mat-form-field>
 
+    <!-- Délai propre au produit, seul utilisé par les calculs ; celui du fournisseur n'est qu'une proposition. -->
+    <mat-form-field>
+      <mat-label>Délai de livraison (jours)</mat-label>
+      <input
+        matInput
+        type="number"
+        formControlName="leadTimeDays"
+        [min]="limits.LEAD_TIME_MIN"
+        [max]="limits.LEAD_TIME_MAX"
+        step="1"
+      />
+      @if (selectedSupplier(); as supplier) {
+        <mat-hint>
+          {{ isEditMode ? 'Délai habituel du fournisseur' : 'Proposé : délai habituel du fournisseur' }}
+          ({{ supplier.leadTimeDays }} j)
+        </mat-hint>
+      }
+      <mat-error>
+        @if (form.controls.leadTimeDays.hasError('required')) {
+          Le délai de livraison est obligatoire.
+        } @else if (form.controls.leadTimeDays.hasError('integer')) {
+          Le délai doit être un nombre entier de jours.
+        } @else {
+          Entre {{ limits.LEAD_TIME_MIN }} et {{ limits.LEAD_TIME_MAX }} jours.
+        }
+      </mat-error>
+    </mat-form-field>
+
     <div class="form-row">
       <mat-form-field>
         <mat-label>Seuil minimum</mat-label>
-        <input matInput type="number" formControlName="minThreshold" min="0" step="1" />
-        <mat-hint>« Stock bas » au seuil ou en dessous</mat-hint>
+        <input
+          matInput
+          type="number"
+          formControlName="minThreshold"
+          [min]="limits.MIN_THRESHOLD_MIN"
+          [max]="limits.MIN_THRESHOLD_MAX"
+          step="1"
+        />
+        <mat-hint>« Stock bas » si stock ≤ seuil</mat-hint>
         <mat-error>
           @if (form.controls.minThreshold.hasError('required')) {
             Le seuil minimum est obligatoire.
+          } @else if (form.controls.minThreshold.hasError('max')) {
+            Le seuil ne peut pas dépasser {{ limits.MIN_THRESHOLD_MAX | number }}.
           } @else {
             Nombre entier supérieur ou égal à {{ limits.MIN_THRESHOLD_MIN }}.
           }
@@ -77,11 +114,20 @@
 
       <mat-form-field>
         <mat-label>Conditionnement</mat-label>
-        <input matInput type="number" formControlName="packSize" min="1" step="1" />
+        <input
+          matInput
+          type="number"
+          formControlName="packSize"
+          [min]="limits.PACK_SIZE_MIN"
+          [max]="limits.PACK_SIZE_MAX"
+          step="1"
+        />
         <mat-hint>Quantité par colis</mat-hint>
         <mat-error>
           @if (form.controls.packSize.hasError('required')) {
             Le conditionnement est obligatoire.
+          } @else if (form.controls.packSize.hasError('max')) {
+            Le conditionnement ne peut pas dépasser {{ limits.PACK_SIZE_MAX | number }}.
           } @else {
             Nombre entier supérieur ou égal à {{ limits.PACK_SIZE_MIN }}.
           }
@@ -90,7 +136,7 @@
     </div>
 
     <mat-form-field>
-      <mat-label>Prix unitaire</mat-label>
+      <mat-label>Prix unitaire HTVA</mat-label>
       <input matInput type="number" formControlName="unitPrice" min="0" step="0.01" />
       <span matTextSuffix>€</span>
       <mat-error>
@@ -104,6 +150,17 @@
       </mat-error>
     </mat-form-field>
 
+    <mat-form-field>
+      <mat-label>Taux de TVA</mat-label>
+      <mat-select formControlName="vatRate">
+        @for (option of vatRateOptions; track option.value) {
+          <mat-option [value]="option.value">{{ option.label }}</mat-option>
+        }
+      </mat-select>
+      <mat-hint>Appliqué uniquement sur le PDF des bons de commande</mat-hint>
+      <mat-error>Le taux de TVA est obligatoire.</mat-error>
+    </mat-form-field>
+
     <!-- Hors du formulaire réactif : le stock n'est jamais envoyé au backend. -->
     @if (editedProduct; as product) {
       <mat-form-field>
@@ -112,7 +169,9 @@
         <mat-hint>Lecture seule : le stock évolue uniquement par les mouvements de stock.</mat-hint>
       </mat-form-field>
     } @else {
-      <p class="muted">Un nouveau produit démarre avec un stock de 0 ; il évoluera par les mouvements de stock.</p>
+      <p class="form-note">
+        Un nouveau produit démarre avec un stock de 0 ; il évoluera par les mouvements de stock.
+      </p>
     }
   </mat-dialog-content>
 

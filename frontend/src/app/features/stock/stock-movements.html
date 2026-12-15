@@ -1,0 +1,155 @@
+<app-page-header
+  heading="Mouvements de stock"
+  subtitle="Historique des entrées et des sorties : chaque variation du stock est tracée ici."
+>
+  <button mat-flat-button type="button" (click)="openCreate()">
+    <mat-icon>add</mat-icon>
+    Nouveau mouvement
+  </button>
+</app-page-header>
+
+<div class="table-card">
+  <!-- Tableau vide : c'est la ligne « Chargement… » qui l'annonce ; la barre ne sert qu'à un rechargement. -->
+  @if (loading() && movements().length > 0) {
+    <mat-progress-bar
+      class="table-progress"
+      mode="indeterminate"
+      aria-label="Chargement des mouvements"
+    />
+  }
+
+  <div class="table-toolbar">
+    <app-product-picker
+      class="toolbar-field"
+      label="Filtrer par produit"
+      subscriptSizing="dynamic"
+      [control]="productFilter"
+      [products]="products()"
+    />
+    <mat-button-toggle-group
+      [formControl]="typeFilter"
+      aria-label="Filtrer par type de mouvement"
+      hideSingleSelectionIndicator
+    >
+      <mat-button-toggle value="ALL">Tous</mat-button-toggle>
+      <mat-button-toggle value="IN">Entrées</mat-button-toggle>
+      <mat-button-toggle value="OUT">Sorties</mat-button-toggle>
+    </mat-button-toggle-group>
+  </div>
+
+  <div class="table-scroll">
+    <table mat-table [dataSource]="movements()">
+      <ng-container matColumnDef="createdAt">
+        <th mat-header-cell *matHeaderCellDef>Date</th>
+        <td mat-cell *matCellDef="let movement" class="nowrap muted">
+          {{ movement.createdAt | date: 'dd/MM/yyyy HH:mm' }}
+        </td>
+      </ng-container>
+
+      <ng-container matColumnDef="product">
+        <th mat-header-cell *matHeaderCellDef class="col-grow">Produit</th>
+        <td mat-cell *matCellDef="let movement" class="col-grow product-cell">
+          <span class="cell-title">{{ movement.productName }}</span>
+          <span class="sku">{{ movement.productSku }}</span>
+        </td>
+      </ng-container>
+
+      <ng-container matColumnDef="type">
+        <th mat-header-cell *matHeaderCellDef>Type</th>
+        <td mat-cell *matCellDef="let movement">
+          <!-- Vert pour une entrée, bleu pour une sortie : deux opérations normales, aucune n'est une alerte. -->
+          <span
+            class="badge"
+            [class.badge--success]="movement.type === 'IN'"
+            [class.badge--primary]="movement.type === 'OUT'"
+          >
+            {{ typeLabel(movement.type) }}
+          </span>
+        </td>
+      </ng-container>
+
+      <ng-container matColumnDef="quantity">
+        <th mat-header-cell *matHeaderCellDef class="number-column">Quantité</th>
+        <!-- Quantité signée : « + » pour une entrée, « − » (signe moins) pour une sortie. -->
+        <td
+          mat-cell
+          *matCellDef="let movement"
+          class="number-column quantity"
+          [class.quantity--in]="movement.type === 'IN'"
+        >
+          {{ movement.type === 'IN' ? '+' : '−' }}{{ movement.quantity | number }}
+          <span class="unit">{{ movement.unit }}</span>
+        </td>
+      </ng-container>
+
+      <ng-container matColumnDef="stockAfter">
+        <th mat-header-cell *matHeaderCellDef class="number-column">Stock après</th>
+        <td mat-cell *matCellDef="let movement" class="number-column">
+          {{ movement.stockAfter | number }} <span class="unit">{{ movement.unit }}</span>
+        </td>
+      </ng-container>
+
+      <ng-container matColumnDef="reason">
+        <th mat-header-cell *matHeaderCellDef>Motif</th>
+        <td
+          mat-cell
+          *matCellDef="let movement"
+          class="reason-cell"
+          [class.muted]="!movement.reason"
+        >
+          <!-- Un motif long est coupé par « … » ; le texte complet est dans l'infobulle, qui s'ouvre
+               aussi au clavier : le motif est focusable dès qu'il existe. -->
+          <span
+            class="truncate"
+            [matTooltip]="movement.reason ?? ''"
+            [attr.tabindex]="movement.reason ? 0 : null"
+            >{{ movement.reason ?? '—' }}</span
+          >
+        </td>
+      </ng-container>
+
+      <ng-container matColumnDef="createdByName">
+        <th mat-header-cell *matHeaderCellDef>Auteur</th>
+        <td
+          mat-cell
+          *matCellDef="let movement"
+          class="col-fit"
+          [class.muted]="!movement.createdByName"
+        >
+          {{ movement.createdByName ?? '—' }}
+        </td>
+      </ng-container>
+
+      <tr mat-header-row *matHeaderRowDef="columns"></tr>
+      <tr mat-row *matRowDef="let row; columns: columns"></tr>
+      <tr class="mat-mdc-row no-data-row" *matNoDataRow>
+        <td class="mat-mdc-cell empty-row" [attr.colspan]="columns.length">
+          @if (loading()) {
+            <app-loading-state label="Chargement des mouvements…" />
+          } @else if (loadError(); as message) {
+            <app-error-state [message]="message" (retry)="reload()" />
+          } @else if (hasActiveFilter()) {
+            <app-empty-state
+              icon="filter_alt_off"
+              message="Aucun mouvement ne correspond aux filtres choisis."
+            />
+          } @else {
+            <app-empty-state
+              icon="swap_vert"
+              message="Aucun mouvement de stock pour le moment. Enregistrez-en un avec « Nouveau mouvement »."
+            />
+          }
+        </td>
+      </tr>
+    </table>
+  </div>
+
+  <mat-paginator
+    [length]="totalElements()"
+    [pageIndex]="query().page"
+    [pageSize]="query().size"
+    [pageSizeOptions]="pageSizeOptions"
+    (page)="onPage($event)"
+    aria-label="Pagination de l'historique"
+  />
+</div>

@@ -1,0 +1,83 @@
+/* Les cartes, la liste d'informations (.info-grid), le tableau et les pastilles viennent de styles.scss. */
+@use 'icons';
+
+/* Lien de retour discret au-dessus du titre, comme un fil d'Ariane. */
+.back-link {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--app-space-1);
+  margin-bottom: var(--app-space-3);
+  font-size: var(--app-text-sm);
+  font-weight: var(--app-weight-medium);
+
+  .mat-icon {
+    @include icons.size(var(--app-icon-sm));
+  }
+}
+
+.badge-group {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: var(--app-space-2);
+}
+
+.info-grid {
+  margin-bottom: var(--app-space-6);
+}
+
+.late-hint {
+  color: var(--app-error);
+}
+
+/* Nombre de lignes à côté du titre de la carte, dans une petite pastille neutre. */
+.line-count {
+  margin-left: var(--app-space-1);
+  padding: 0 var(--app-space-2);
+  border-radius: var(--app-radius-sm);
+  background: var(--app-surface-hover);
+  font-size: var(--app-text-xs);
+  color: var(--app-text-secondary);
+}
+
+/* Justification d'une ligne proposée : sous le produit, plus petite mais lisible en entier */
+.justification {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--app-space-2);
+  max-width: 42rem;
+  margin: var(--app-space-2) 0 var(--app-space-1);
+  padding: var(--app-space-2) var(--app-space-3);
+  border-radius: var(--app-radius-sm);
+  background: var(--app-info-soft);
+  font-size: var(--app-text-xs);
+  line-height: 1.45;
+  color: var(--app-text);
+}
+
+.justification-icon {
+  flex-shrink: 0;
+  @include icons.size(var(--app-icon-xs));
+  color: var(--app-primary);
+}
+
+/* Édition de la quantité dans la cellule : champ compact suivi des boutons Enregistrer / Annuler */
+.quantity-form {
+  display: inline-flex;
+  align-items: center;
+  margin: var(--app-space-1) 0;
+}
+
+.quantity-field {
+  width: 9rem;
+}
+
+/* Ligne entièrement reçue : texte atténué et coche dans la colonne Reste, sans attirer l'œil */
+.line--received {
+  color: var(--app-text-secondary);
+}
+
+.received-icon {
+  @include icons.size(var(--app-icon-md));
+  vertical-align: middle;
+  color: var(--app-success);
+}

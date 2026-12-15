@@ -1,0 +1,200 @@
+/* Cartes : surface blanche bordée (blocs du tableau de bord, informations d'un bon, aide)
+   indicateurs chiffrés (tableau de bord, prévisions) et bandeaux d'information (détail d'un bon). */
+@use 'breakpoints' as bp;
+@use 'icons';
+
+.card {
+  background: var(--app-surface);
+  border: 1px solid var(--app-border);
+  border-radius: var(--app-radius-md);
+  box-shadow: var(--app-shadow-sm);
+}
+
+.card-body {
+  padding: var(--app-space-4);
+}
+
+/* --- Indicateurs chiffrés ---
+   Tuiles sur une ligne, qui passent à la ligne sur un écran étroit. L'icône est posée dans une pastille
+   colorée selon l'urgence (variantes ci-dessous) ; sans variante (valeur à 0), tout reste neutre. */
+.counters {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(10.5rem, 1fr));
+  gap: var(--app-space-4);
+  margin: 0 0 var(--app-space-6);
+  padding: 0;
+  list-style: none;
+}
+
+/* Les sept indicateurs du tableau de bord : sur une ligne si la place le permet, sinon une ligne de
+   quatre et une de trois (une grille « auto-fit » laisserait une tuile seule sur la dernière ligne),
+   puis deux colonnes sur téléphone. */
+.counters--seven {
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+}
+
+@include bp.below(bp.$seven-counters) {
+  .counters--seven {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+@include bp.below(bp.$phone) {
+  .counters--seven {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* Alignés en haut : les valeurs restent sur la même ligne même quand un libellé passe sur deux lignes. */
+.counter {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--app-space-2);
+  height: 100%;
+  padding: var(--app-space-4) var(--app-space-3) var(--app-space-4) var(--app-space-4);
+  box-sizing: border-box;
+  background: var(--app-surface);
+  border: 1px solid var(--app-border);
+  border-radius: var(--app-radius-md);
+  box-shadow: var(--app-shadow-sm);
+  color: inherit;
+  transition:
+    border-color var(--app-transition),
+    box-shadow var(--app-transition);
+}
+
+/* Indicateur cliquable : toute la tuile mène à l'écran où traiter ce qu'elle compte. */
+a.counter:hover {
+  border-color: var(--app-border-strong);
+  box-shadow: var(--app-shadow-md);
+  text-decoration: none;
+}
+
+.counter-icon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  border-radius: var(--app-radius-md);
+  background: var(--app-surface-hover);
+  color: var(--app-text-secondary);
+
+  .mat-icon {
+    @include icons.size(var(--app-icon-md));
+  }
+}
+
+.counter-body {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.counter-value {
+  font-size: var(--app-text-2xl);
+  font-weight: var(--app-weight-semibold);
+  line-height: 1.15;
+  font-variant-numeric: tabular-nums;
+  color: var(--app-text);
+}
+
+.counter-label {
+  font-size: var(--app-text-sm);
+  line-height: 1.3;
+  color: var(--app-text-secondary);
+}
+
+.counter--error-strong {
+  .counter-icon {
+    background: var(--app-error);
+    color: var(--app-surface);
+  }
+
+  .counter-value {
+    color: var(--app-error);
+  }
+}
+
+.counter--error .counter-icon {
+  background: var(--app-error-soft);
+  color: var(--app-error);
+}
+
+.counter--warning .counter-icon {
+  background: var(--app-warning-soft);
+  color: var(--app-warning);
+}
+
+.counter--primary .counter-icon {
+  background: var(--app-info-soft);
+  color: var(--app-info);
+}
+
+/* --- Bandeaux d'information (ex. étape du circuit d'approbation d'un bon) ---
+   Icône et texte sur un fond teinté, avec un liseré à gauche de la couleur du message. Variante --info
+   pour une situation normale (attente), --warning pour ce qui demande une correction (refus). */
+.notice {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--app-space-3);
+  margin-bottom: var(--app-space-4);
+  padding: var(--app-space-3) var(--app-space-4);
+  border: 1px solid var(--app-border);
+  border-left-width: 3px;
+  border-radius: var(--app-radius-sm);
+  background: var(--app-surface);
+  color: var(--app-text);
+
+  .mat-icon {
+    flex: none;
+    @include icons.size(var(--app-icon-md));
+  }
+
+  p {
+    margin: 0;
+  }
+
+  p + p {
+    margin-top: var(--app-space-1);
+  }
+}
+
+.notice--info {
+  border-left-color: var(--app-info);
+  background: var(--app-info-soft);
+
+  .mat-icon {
+    color: var(--app-info);
+  }
+}
+
+.notice--warning {
+  border-left-color: var(--app-warning);
+  background: var(--app-warning-soft);
+
+  .mat-icon {
+    color: var(--app-warning);
+  }
+}
+
+/* --- Liste « intitulé : valeur » sur plusieurs colonnes (informations d'un bon) --- */
+.info-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
+  gap: var(--app-space-4) var(--app-space-6);
+  margin: 0;
+  padding: var(--app-space-4) var(--app-space-5);
+
+  dt {
+    margin-bottom: var(--app-space-1);
+    font-size: var(--app-text-xs);
+    font-weight: var(--app-weight-semibold);
+    letter-spacing: 0.02em;
+    color: var(--app-text-secondary);
+  }
+
+  dd {
+    margin: 0;
+  }
+}

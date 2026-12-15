@@ -1,0 +1,45 @@
+/* Pastilles (rôle, type de mouvement, stock bas, statuts de prévision et de bon).
+   Une seule forme pour toute l'application ; seule la variante de couleur change.
+   Sans variante, la pastille est neutre. Tous les couples texte / fond respectent le contraste AA. */
+
+.badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.125rem var(--app-space-2);
+  border-radius: var(--app-radius-sm);
+  font-size: var(--app-text-xs);
+  font-weight: var(--app-weight-semibold);
+  line-height: 1.125rem;
+  white-space: nowrap;
+  vertical-align: middle;
+  background: var(--app-surface-hover);
+  color: var(--app-text-secondary);
+}
+
+/* Information, suivi en cours (bon validé, rôle responsable…) */
+.badge--primary {
+  background: var(--app-info-soft);
+  color: var(--app-info);
+}
+
+/* Terminé avec succès (entrée de stock, bon reçu). */
+.badge--success {
+  background: var(--app-success-soft);
+  color: var(--app-success);
+}
+
+.badge--warning {
+  background: var(--app-warning-soft);
+  color: var(--app-warning);
+}
+
+.badge--error {
+  background: var(--app-error-soft);
+  color: var(--app-error);
+}
+
+/* Variante la plus forte (rouge plein), réservée à ce qui est déjà en défaut : produit en rupture, retard. */
+.badge--error-strong {
+  background: var(--app-error);
+  color: var(--app-surface);
+}

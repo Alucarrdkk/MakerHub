@@ -8,7 +8,11 @@ export interface Supplier {
   /** Coordonnées facultatives : null si non renseignées. */
   email: string | null;
   phone: string | null;
-  /** Délai de livraison en jours, utilisé plus tard pour calculer les quantités à commander. */
+  /**
+   * Délai habituel de livraison, en jours. Il ne sert qu'à pré-remplir le délai d'un nouveau produit de ce
+   * fournisseur : les calculs utilisent le délai propre à chaque produit (Product.leadTimeDays).
+   * Le modifier ne change donc pas les produits existants.
+   */
   leadTimeDays: number;
 }
 
