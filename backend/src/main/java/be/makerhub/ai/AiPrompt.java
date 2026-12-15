@@ -14,7 +14,7 @@ import org.springframework.ai.chat.messages.Message;
  * @param userMessage  dernier message, toujours en fin de conversation (aucun pré-remplissage de la réponse)
  * @param tools        objet portant les méthodes @Tool proposées au modèle ; null = aucun outil (rapport)
  * @param toolContext  données transmises aux outils sans être montrées au modèle ; vide si aucun outil
- * @param username     utilisateur à l'origine de l'appel, pour le journal et le suivi du coût ; null pour une tâche planifiée
+ * @param username     utilisateur à l'origine de l'appel, pour le journal ; null pour une tâche planifiée
  *
  * Aucun fournisseur ici : AiClient appelle toujours le fournisseur effectif, choisi par le responsable dans les
  * paramètres de gestion (AppSettingsService.effectiveAiProvider).

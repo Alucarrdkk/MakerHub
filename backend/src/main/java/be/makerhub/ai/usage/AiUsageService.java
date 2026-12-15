@@ -15,8 +15,6 @@ import be.makerhub.ai.AiFeature;
 import be.makerhub.ai.AiProviderStatus;
 import be.makerhub.ai.usage.dto.AiUsageSummaryResponse;
 import be.makerhub.ai.usage.dto.AiUsageTotals;
-import be.makerhub.user.User;
-import be.makerhub.user.UserService;
 
 /**
  * Suivi du coût de l'IA : enregistre chaque appel (appelé par AiClient, seul point d'accès au modèle) et calcule
@@ -27,28 +25,23 @@ import be.makerhub.user.UserService;
 public class AiUsageService {
 
     private final AiUsageRepository aiUsageRepository;
-    private final UserService userService;
     private final Clock clock;
 
-    public AiUsageService(AiUsageRepository aiUsageRepository, UserService userService, Clock clock) {
+    public AiUsageService(AiUsageRepository aiUsageRepository, Clock clock) {
         this.aiUsageRepository = aiUsageRepository;
-        this.userService = userService;
         this.clock = clock;
     }
 
     /**
-     * Enregistre un appel, réussi ou non.
+     * Enregistre un appel, réussi ou non. Sans auteur : un total des dépenses n'en a pas besoin.
      *
-     * @param username auteur de l'appel ; null pour une tâche planifiée
-     * @param target   fournisseur et modèle appelés
-     * @param outcome  issue de l'appel (OK, TRUNCATED ou la raison de l'échec)
+     * @param target  fournisseur et modèle appelés
+     * @param outcome issue de l'appel (OK, TRUNCATED ou la raison de l'échec)
      */
     @Transactional
-    public void record(AiFeature feature, String username, AiProviderStatus target, AiCost cost, String outcome) {
-        // Compte supprimé pendant l'appel : la dépense est conservée, sans auteur
-        User user = userService.findEntityByUsername(username).orElse(null);
-        aiUsageRepository.save(new AiUsage(clock.instant(), user, feature, target.provider().id(), target.model(),
-                cost, outcome));
+    public void record(AiFeature feature, AiProviderStatus target, AiCost cost, String outcome) {
+        aiUsageRepository.save(new AiUsage(clock.instant(), feature, target.provider().id(), target.model(), cost,
+                outcome));
     }
 
     /** Totaux du mois en cours, du mois précédent et depuis le début. Les mois suivent le fuseau de l'atelier. */

@@ -484,7 +484,7 @@ class AiClientTest {
         aiClient.generate(prompt("?"));
 
         // 1 000 × 4 $ / 1 000 000 + 100 × 20 $ / 1 000 000
-        verify(aiUsageService).record(AiFeature.ASSISTANT, "magasinier", CONFIGURED.statusOf(AiProvider.ANTHROPIC),
+        verify(aiUsageService).record(AiFeature.ASSISTANT, CONFIGURED.statusOf(AiProvider.ANTHROPIC),
                 new AiCost(1000, 100, new BigDecimal("0.006000")), "OK");
     }
 
@@ -495,7 +495,7 @@ class AiClientTest {
 
         assertFailure(() -> aiClient.generate(prompt("?")), AiFailure.REFUSED);
 
-        verify(aiUsageService).record(AiFeature.ASSISTANT, "magasinier", CONFIGURED.statusOf(AiProvider.ANTHROPIC),
+        verify(aiUsageService).record(AiFeature.ASSISTANT, CONFIGURED.statusOf(AiProvider.ANTHROPIC),
                 new AiCost(1000, 0, new BigDecimal("0.004000")), "REFUSED");
     }
 
@@ -513,7 +513,7 @@ class AiClientTest {
     @Test
     void generate_whenRecordingFails_stillReturnsTheAnswer(CapturedOutput output) {
         doThrow(new IllegalStateException("base indisponible")).when(aiUsageService)
-                .record(any(), any(), any(), any(), any());
+                .record(any(), any(), any(), any());
         model.thenReply("Le stock va bien.");
 
         assertThat(aiClient.generate(prompt("?")).text()).isEqualTo("Le stock va bien.");

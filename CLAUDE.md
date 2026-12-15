@@ -217,8 +217,8 @@ dollars (`AiCostCalculator`, prix par modèle dans `app.ai.pricing` de `applicat
 sans prix affiche « coût inconnu »). Sortie facturée = total − entrée (la réflexion de Gemini est comptée à part).
 C'est une estimation : la facture du fournisseur fait foi.
 Coût total (étape 19, V14, paquet `ai.usage`) : `AiClient` enregistre **chaque** appel, échecs compris, dans `ai_usage`
-(auteur, fonctionnalité `ASSISTANT` ou `WEEKLY_REPORT`, modèle, jetons, coût figé, issue), **jamais** la question ni la
-réponse ; si l'enregistrement échoue, la réponse est quand même renvoyée. Le **responsable seul** consulte les totaux
+(date, fonctionnalité `ASSISTANT` ou `WEEKLY_REPORT`, modèle, jetons, coût figé, issue), **jamais** l'auteur, la question
+ni la réponse (minimisation des données) ; si l'enregistrement échoue, la réponse est quand même renvoyée. Le **responsable seul** consulte les totaux
 (`GET /api/ai-usage/summary`, carte « Coût de l'IA » de la page Paramètres) : mois en cours, mois précédent, depuis le
 début. Un coût inconnu (NULL) est compté à part, jamais comme 0. Pas de plafond.
 

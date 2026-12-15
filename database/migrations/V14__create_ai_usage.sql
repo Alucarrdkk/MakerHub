@@ -1,15 +1,11 @@
 -- Étape 19 : historique des appels à l'IA, pour que le responsable suive ce qu'elle coûte.
 -- Une ligne par appel (question à l'assistant ou rapport hebdomadaire), y compris les appels en échec :
 -- ils peuvent avoir consommé des jetons. Les totaux sont calculés à partir de ces lignes, jamais stockés.
--- La question et la réponse ne sont PAS enregistrées : on suit une dépense, pas ce que les employés demandent.
+-- Ni l'auteur, ni la question, ni la réponse ne sont enregistrés : on suit une dépense, pas les employés.
 
 CREATE TABLE ai_usage (
     id                 BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     created_at         TIMESTAMPTZ   NOT NULL DEFAULT now(),
-    -- Auteur de l'appel ; null pour le rapport automatique du lundi.
-    -- ON DELETE SET NULL : supprimer un compte ne doit pas effacer une dépense.
-    user_id            BIGINT
-        CONSTRAINT fk_ai_usage_user REFERENCES users (id) ON DELETE SET NULL,
     feature            VARCHAR(20)   NOT NULL
         CONSTRAINT ck_ai_usage_feature CHECK (feature IN ('ASSISTANT', 'WEEKLY_REPORT')),
     -- Fournisseur (anthropic ou google-genai) et modèle qui ont été appelés

@@ -23,11 +23,7 @@ import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.ResultActions;
 
-import be.makerhub.ai.AiCost;
-import be.makerhub.ai.AiFeature;
 import be.makerhub.ai.AiIntegrationTest;
-import be.makerhub.ai.AiProvider;
-import be.makerhub.ai.AiProviderStatus;
 
 /**
  * Suivi du coût de l'IA, sur une vraie base et avec un modèle simulé : chaque appel est enregistré, et seul le
@@ -39,9 +35,6 @@ class AiUsageIntegrationTest extends AiIntegrationTest {
 
     @Autowired
     private JdbcTemplate jdbcTemplate;
-
-    @Autowired
-    private AiUsageService aiUsageService;
 
     @Autowired
     private Clock clock;
@@ -96,10 +89,10 @@ class AiUsageIntegrationTest extends AiIntegrationTest {
                 .andExpect(jsonPath("$.currentMonth.weeklyReportCostUsd").value(0.018))
                 .andExpect(jsonPath("$.currentMonth.estimatedCostUsd").value(0.024));
         Map<String, Object> question = jdbcTemplate.queryForMap("""
-                SELECT u.username, a.ai_provider, a.ai_model, a.input_tokens, a.output_tokens, a.outcome
-                FROM ai_usage a JOIN users u ON u.id = a.user_id WHERE a.feature = 'ASSISTANT'
+                SELECT ai_provider, ai_model, input_tokens, output_tokens, outcome
+                FROM ai_usage WHERE feature = 'ASSISTANT'
                 """);
-        assertThat(question).containsEntry("username", "magasinier").containsEntry("ai_provider", "anthropic")
+        assertThat(question).containsEntry("ai_provider", "anthropic")
                 .containsEntry("ai_model", "claude-opus-5-5").containsEntry("input_tokens", 1000)
                 .containsEntry("output_tokens", 100).containsEntry("outcome", "OK");
     }
@@ -119,20 +112,6 @@ class AiUsageIntegrationTest extends AiIntegrationTest {
                 .andExpect(jsonPath("$.currentMonth.callCount").value(1))
                 .andExpect(jsonPath("$.currentMonth.unknownCostCallCount").value(1))
                 .andExpect(jsonPath("$.currentMonth.estimatedCostUsd").value(0));
-    }
-
-    /** Rapport planifié (aucun auteur) ou compte supprimé pendant l'appel : la dépense est conservée, sans auteur. */
-    @Test
-    void record_withoutExistingAuthor_keepsTheCost() throws Exception {
-        AiProviderStatus claude = new AiProviderStatus(AiProvider.ANTHROPIC, "claude-opus-5-5", true);
-        AiCost cost = new AiCost(1000, 100, new BigDecimal("0.006000"));
-
-        aiUsageService.record(AiFeature.WEEKLY_REPORT, null, claude, cost, "OK");
-        aiUsageService.record(AiFeature.ASSISTANT, "compte-supprime", claude, cost, "OK");
-
-        summary(responsible).andExpect(jsonPath("$.currentMonth.estimatedCostUsd").value(0.012));
-        assertThat(jdbcTemplate.queryForObject("SELECT count(*) FROM ai_usage WHERE user_id IS NULL", Integer.class))
-                .isEqualTo(2);
     }
 
     /** Les mois commencent à minuit dans le fuseau de l'atelier, et le total remonte au premier appel. */

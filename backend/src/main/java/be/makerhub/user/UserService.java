@@ -1,7 +1,6 @@
 package be.makerhub.user;
 
 import java.util.List;
-import java.util.Optional;
 
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -43,11 +42,6 @@ public class UserService {
     public User getByUsername(String username) {
         return userRepository.findByUsername(username)
                 .orElseThrow(() -> new ResourceNotFoundException("Utilisateur introuvable : " + username));
-    }
-
-    /** Compte s'il existe encore : pour garder la trace d'une action dont l'auteur a pu être supprimé entre-temps. */
-    public Optional<User> findEntityByUsername(String username) {
-        return userRepository.findByUsername(username);
     }
 
     @Transactional

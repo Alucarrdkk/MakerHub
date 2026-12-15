@@ -301,7 +301,7 @@ public class AiClient {
     private void trackCall(AiPrompt prompt, AiProviderStatus target, long start, AiCost cost, String outcome) {
         logCall(prompt, target, start, cost, outcome);
         try {
-            aiUsageService.record(prompt.feature(), prompt.username(), target, cost, outcome);
+            aiUsageService.record(prompt.feature(), target, cost, outcome);
         } catch (RuntimeException exception) {
             // La réponse est déjà obtenue (et payée) : un suivi en panne ne doit pas en priver l'utilisateur
             log.warn("Coût de l'appel IA non enregistré : {}", exception.getMessage());
