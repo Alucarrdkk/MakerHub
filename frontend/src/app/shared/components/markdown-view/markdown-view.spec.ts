@@ -19,6 +19,14 @@ describe('MarkdownView', () => {
     expect(element.querySelector('li strong')?.textContent).toBe('Vis M3');
   });
 
+  it('affiche une sous-liste à l’intérieur de sa puce', () => {
+    const element = render('- **Quantités :**\n  - 810 pièces\n  - 11 bobines\n- Ruptures');
+
+    expect(element.querySelectorAll(':scope > ul > li')).toHaveLength(2);
+    const nested = element.querySelectorAll(':scope > ul > li:first-child > ul > li');
+    expect([...nested].map((item) => item.textContent)).toEqual(['810 pièces', '11 bobines']);
+  });
+
   it('affiche le HTML hostile comme du texte, sans créer de balise', () => {
     const element = render(
       '<script>alert(1)</script> <img src=x onerror="alert(2)"> [ici](javascript:alert(3))',

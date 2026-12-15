@@ -13,9 +13,39 @@ describe('markdown-lite', () => {
       { kind: 'heading', level: 3, segments: [{ text: 'Détail', bold: false }] },
       {
         kind: 'list',
-        items: [[{ text: 'Vis M3', bold: false }], [{ text: 'Écrous M4', bold: false }]],
+        items: [
+          { segments: [{ text: 'Vis M3', bold: false }], children: [] },
+          { segments: [{ text: 'Écrous M4', bold: false }], children: [] },
+        ],
       },
       { kind: 'paragraph', segments: [{ text: 'Fin.', bold: false }] },
+    ]);
+  });
+
+  it('range les puces indentées sous la puce qui les précède', () => {
+    const text = (value: string) => [{ text: value, bold: false }];
+
+    expect(parseMarkdown('- Quantités\n  - 810 pièces\n    - 11 bobines\n- Ruptures')).toEqual([
+      {
+        kind: 'list',
+        items: [
+          // La puce de troisième niveau est rangée au deuxième.
+          { segments: text('Quantités'), children: [text('810 pièces'), text('11 bobines')] },
+          { segments: text('Ruptures'), children: [] },
+        ],
+      },
+    ]);
+  });
+
+  it('garde au premier niveau une liste entièrement indentée', () => {
+    expect(parseMarkdown('  - Vis\n  - Écrous')).toEqual([
+      {
+        kind: 'list',
+        items: [
+          { segments: [{ text: 'Vis', bold: false }], children: [] },
+          { segments: [{ text: 'Écrous', bold: false }], children: [] },
+        ],
+      },
     ]);
   });
 
@@ -41,7 +71,12 @@ describe('markdown-lite', () => {
 
     expect(blocks).toEqual([
       { kind: 'paragraph', segments: [{ text: '<script>alert(1)</script>', bold: false }] },
-      { kind: 'list', items: [[{ text: '<img src=x onerror="alert(2)">', bold: false }]] },
+      {
+        kind: 'list',
+        items: [
+          { segments: [{ text: '<img src=x onerror="alert(2)">', bold: false }], children: [] },
+        ],
+      },
       { kind: 'paragraph', segments: [{ text: '[ici](javascript:alert(3))', bold: false }] },
     ]);
   });
@@ -52,8 +87,8 @@ describe('markdown-lite', () => {
   });
 
   it('donne un texte sans mise en forme pour les lecteurs d’écran', () => {
-    expect(toPlainText('### Bilan\n- **Vis** : 3 pièces\n- Écrous')).toBe(
-      'Bilan Vis : 3 pièces Écrous',
+    expect(toPlainText('### Bilan\n- **Vis** : 3 pièces\n  - M3\n- Écrous')).toBe(
+      'Bilan Vis : 3 pièces M3 Écrous',
     );
   });
 });
