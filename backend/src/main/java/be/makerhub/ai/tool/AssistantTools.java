@@ -16,6 +16,7 @@ import org.springframework.ai.tool.annotation.ToolParam;
 import org.springframework.stereotype.Component;
 
 import be.makerhub.ai.AssistantTurn;
+import be.makerhub.ai.tool.DraftPreparation.DraftLine;
 import be.makerhub.ai.tool.MovementHistory.MovementEntry;
 import be.makerhub.ai.tool.OpenOrders.OpenOrder;
 import be.makerhub.ai.tool.OrderDetail.OrderLine;
@@ -279,13 +280,20 @@ public class AssistantTools {
         // L'auteur du brouillon est l'utilisateur connecté, transmis par le serveur (jamais choisi par le modèle)
         ProposalResponse proposal = orderProposalService.generateProposalsForSupplier(supplierId, turn.username());
         if (proposal.orders().isEmpty()) {
-            return new DraftPreparation(false, null, supplierName, 0, 0, null, NOTHING_TO_ORDER);
+            return new DraftPreparation(false, null, supplierName, 0, 0, null, List.of(), NOTHING_TO_ORDER);
         }
         // Génération limitée à un fournisseur : un seul brouillon créé ou complété
         PurchaseOrderSummary draft = proposal.orders().getFirst();
         turn.addDraftOrder(draft);
         return new DraftPreparation(true, draft.reference(), supplierName, proposal.createdLineCount(),
-                draft.lineCount(), draft.totalAmount(), DRAFT_READY);
+                draft.lineCount(), draft.totalAmount(), draftLines(draft.id()), DRAFT_READY);
+    }
+
+    private List<DraftLine> draftLines(Long orderId) {
+        return purchaseOrderService.findById(orderId).lines().stream()
+                .limit(MAX_ORDER_LINES)
+                .map(line -> new DraftLine(line.sku(), line.name(), line.unit(), line.quantityOrdered()))
+                .toList();
     }
 
     // ---------- Conversions ----------
