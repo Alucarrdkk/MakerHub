@@ -7,7 +7,8 @@
  *
  * Syntaxe reconnue :
  * - titres « ## » et « ### » ;
- * - listes à puces « - » (et « * », que certains modèles utilisent malgré la consigne) ;
+ * - listes à puces « - » (et « * », que certains modèles utilisent malgré la consigne), avec un niveau de
+ *   sous-liste pour les puces indentées ;
  * - gras « **…** » ;
  * - paragraphes séparés par une ligne vide (les retours à la ligne internes sont conservés).
  * Tout le reste (liens, tableaux, code, HTML…) reste du texte brut.
@@ -19,13 +20,19 @@ export interface MarkdownSegment {
   bold: boolean;
 }
 
+/** Puce d'une liste, avec ses sous-puces (un seul niveau : une puce plus profonde y est rangée aussi). */
+export interface MarkdownListItem {
+  segments: MarkdownSegment[];
+  children: MarkdownSegment[][];
+}
+
 export type MarkdownBlock =
   | { kind: 'heading'; level: 2 | 3; segments: MarkdownSegment[] }
   | { kind: 'paragraph'; segments: MarkdownSegment[] }
-  | { kind: 'list'; items: MarkdownSegment[][] };
+  | { kind: 'list'; items: MarkdownListItem[] };
 
 const HEADING = /^(#{2,3})\s+(.*)$/;
-const LIST_ITEM = /^\s*[-*]\s+(.*)$/;
+const LIST_ITEM = /^(\s*)[-*]\s+(.*)$/;
 const BOLD = /\*\*(.+?)\*\*/g;
 
 /** Découpe le texte en blocs, ligne par ligne. */
@@ -33,7 +40,9 @@ export function parseMarkdown(source: string): MarkdownBlock[] {
   const blocks: MarkdownBlock[] = [];
   // Lignes du paragraphe en cours, regroupées jusqu'à la ligne vide (ou au titre, à la liste) qui le termine.
   let paragraphLines: string[] = [];
-  let list: MarkdownSegment[][] | null = null;
+  let list: MarkdownListItem[] | null = null;
+  // Indentation de la première puce : une puce plus décalée qu'elle est une sous-puce.
+  let listIndent = 0;
 
   const closeOpenBlocks = (): void => {
     if (paragraphLines.length > 0) {
@@ -59,9 +68,16 @@ export function parseMarkdown(source: string): MarkdownBlock[] {
       if (list === null) {
         closeOpenBlocks();
         list = [];
+        listIndent = listItem[1].length;
         blocks.push({ kind: 'list', items: list });
       }
-      list.push(parseInline(listItem[1]));
+      const segments = parseInline(listItem[2]);
+      const parent = list.at(-1);
+      if (parent && listItem[1].length > listIndent) {
+        parent.children.push(segments);
+      } else {
+        list.push({ segments, children: [] });
+      }
     } else {
       // Une ligne ordinaire après une liste commence un nouveau paragraphe.
       list = null;
@@ -88,7 +104,11 @@ export function parseInline(text: string): MarkdownSegment[] {
 /** Texte sans mise en forme (annonce aux lecteurs d'écran) : les blocs séparés par une espace. */
 export function toPlainText(source: string): string {
   return parseMarkdown(source)
-    .flatMap((block) => (block.kind === 'list' ? block.items : [block.segments]))
+    .flatMap((block) =>
+      block.kind === 'list'
+        ? block.items.flatMap((item) => [item.segments, ...item.children])
+        : [block.segments],
+    )
     .map((segments) => segments.map((segment) => segment.text).join(''))
     .join(' ');
 }

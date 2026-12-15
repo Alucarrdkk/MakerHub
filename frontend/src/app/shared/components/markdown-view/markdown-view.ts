@@ -38,7 +38,18 @@ import { parseMarkdown } from '../../utils/markdown-lite';
       } @else if (block.kind === 'list') {
         <ul class="md-list">
           @for (item of block.items; track $index) {
-            <li><ng-container *ngTemplateOutlet="inline; context: { $implicit: item }" /></li>
+            <li>
+              <ng-container *ngTemplateOutlet="inline; context: { $implicit: item.segments }" />
+              @if (item.children.length > 0) {
+                <ul class="md-list md-list--nested">
+                  @for (child of item.children; track $index) {
+                    <li>
+                      <ng-container *ngTemplateOutlet="inline; context: { $implicit: child }" />
+                    </li>
+                  }
+                </ul>
+              }
+            </li>
           }
         </ul>
       } @else {
@@ -78,6 +89,10 @@ import { parseMarkdown } from '../../utils/markdown-lite';
     .md-list {
       margin: 0 0 var(--app-space-3);
       padding-left: var(--app-space-5);
+    }
+
+    .md-list--nested {
+      margin: var(--app-space-1) 0 0;
     }
 
     .md-list li + li {
