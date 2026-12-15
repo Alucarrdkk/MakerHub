@@ -17,6 +17,13 @@
   margin-bottom: var(--app-space-6);
 }
 
+/* Carte « Coût de l'IA » en fin de page, même largeur. */
+.settings-ai-usage {
+  display: block;
+  max-width: 60rem;
+  margin-top: var(--app-space-6);
+}
+
 /* Un réglage : le champ à gauche, son explication à droite ; l'un sous l'autre sur écran étroit. */
 .setting {
   display: grid;

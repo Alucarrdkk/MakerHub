@@ -65,6 +65,8 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.DELETE, "/api/suppliers/*").hasRole("RESPONSABLE")
                         // Paramètres de gestion : consultation pour tous, modification par le responsable
                         .requestMatchers(HttpMethod.PUT, "/api/settings").hasRole("RESPONSABLE")
+                        // Coût de l'IA : le responsable choisit le fournisseur et le paie, lui seul suit la dépense
+                        .requestMatchers("/api/ai-usage/**").hasRole("RESPONSABLE")
                         // Fiche de l'entreprise (nom imprimé sur les bons) : consultation pour tous, modification par le responsable
                         .requestMatchers(HttpMethod.PUT, "/api/company").hasRole("RESPONSABLE")
                         .anyRequest().authenticated())

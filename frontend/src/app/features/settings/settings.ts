@@ -29,6 +29,7 @@ import {
 import { ToastService } from '../../shared/services/toast.service';
 import { integer, maxDecimals } from '../../shared/validators/number-validators';
 import { AssistantService } from '../assistant/assistant.service';
+import { AiUsageCard } from './ai-usage-card/ai-usage-card';
 import { CompanyCard } from './company-card/company-card';
 import { SettingsService } from './settings.service';
 
@@ -37,7 +38,7 @@ const L = SETTINGS_LIMITS;
 /**
  * Page « Paramètres » (réservée au RESPONSABLE) : fiche de l'entreprise (carte CompanyCard, enregistrée à part),
  * réglage des paramètres de gestion (seuil d'approbation, marge « À commander », jours de couverture,
- * seuil de hausse inhabituelle) et du fournisseur d'IA.
+ * seuil de hausse inhabituelle) et du fournisseur d'IA, puis coût de l'IA (carte AiUsageCard, lecture seule).
  * Le serveur les applique immédiatement ; la page ne fait qu'afficher, valider et envoyer les valeurs.
  *
  * La liste des fournisseurs d'IA (avec ou sans clé) vient de /api/assistant/status, chargé en même
@@ -54,6 +55,7 @@ const L = SETTINGS_LIMITS;
     MatIconModule,
     MatInputModule,
     MatRadioModule,
+    AiUsageCard,
     CompanyCard,
     ErrorState,
     LoadingState,

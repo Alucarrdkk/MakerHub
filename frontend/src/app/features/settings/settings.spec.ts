@@ -9,6 +9,7 @@ import type { Mock } from 'vitest';
 import { AssistantStatus } from '../../shared/models/assistant';
 import { Settings } from '../../shared/models/settings';
 import { ToastService } from '../../shared/services/toast.service';
+import { AiUsageCard } from './ai-usage-card/ai-usage-card';
 import { CompanyCard } from './company-card/company-card';
 import { SettingsPage } from './settings';
 
@@ -51,6 +52,10 @@ function status(claudeConfigured = true): AssistantStatus {
  */
 @Component({ selector: 'app-company-card', template: '<p>Carte Entreprise</p>' })
 class CompanyCardStub {}
+
+/** Remplace de même la carte « Coût de l'IA », testée dans ai-usage-card.spec.ts. */
+@Component({ selector: 'app-ai-usage-card', template: '' })
+class AiUsageCardStub {}
 
 /** Page « Paramètres » : chargement, bornes des champs, état du bouton et enregistrement. */
 describe('SettingsPage', () => {
@@ -107,8 +112,8 @@ describe('SettingsPage', () => {
       ],
     });
     TestBed.overrideComponent(SettingsPage, {
-      remove: { imports: [CompanyCard] },
-      add: { imports: [CompanyCardStub] },
+      remove: { imports: [CompanyCard, AiUsageCard] },
+      add: { imports: [CompanyCardStub, AiUsageCardStub] },
     });
     http = TestBed.inject(HttpTestingController);
   });

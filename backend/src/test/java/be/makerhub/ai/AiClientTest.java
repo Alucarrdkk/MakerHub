@@ -10,9 +10,12 @@ import static be.makerhub.ai.ScriptedChatModel.toolCalls;
 import static be.makerhub.ai.ScriptedChatModel.withUsage;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import java.math.BigDecimal;
@@ -40,6 +43,7 @@ import org.springframework.ai.tool.annotation.Tool;
 import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
 
+import be.makerhub.ai.usage.AiUsageService;
 import be.makerhub.settings.AppSettingsService;
 
 /**
@@ -68,6 +72,7 @@ class AiClientTest {
     private final ScriptedChatModel gemini = new ScriptedChatModel();
     /** Source du fournisseur effectif ; déclarée avant aiClient, qui en a besoin dès sa création. */
     private final AppSettingsService appSettingsService = mock(AppSettingsService.class);
+    private final AiUsageService aiUsageService = mock(AiUsageService.class);
     private AiClient aiClient = clientWith(CONFIGURED, Duration.ZERO);
 
     @AfterEach
@@ -94,7 +99,7 @@ class AiClientTest {
         model.thenReply("ok");
         List<Message> history = List.of(new UserMessage("Question 1"), new AssistantMessage("Réponse 1"));
 
-        aiClient.generate(new AiPrompt("Consignes", history, "Question 2", null, Map.of(), "magasinier"));
+        aiClient.generate(new AiPrompt(AiFeature.ASSISTANT, "Consignes", history, "Question 2", null, Map.of(), "magasinier"));
 
         List<Message> sent = model.lastPrompt().getInstructions();
         assertThat(sent).extracting(Message::getMessageType)
@@ -109,7 +114,7 @@ class AiClientTest {
         model.thenReply("ok");
         String json = "{\"period\":{\"weekStart\":\"2026-11-23\"},\"note\":\"{name}\"}";
 
-        aiClient.generate(new AiPrompt("Consignes {x}", List.of(), json, null, Map.of(), null));
+        aiClient.generate(new AiPrompt(AiFeature.ASSISTANT, "Consignes {x}", List.of(), json, null, Map.of(), null));
 
         assertThat(model.lastPrompt().getInstructions()).extracting(Message::getText)
                 .containsExactly("Consignes {x}", json);
@@ -120,7 +125,7 @@ class AiClientTest {
     void generate_neverSetsSamplingParameters() {
         model.thenReply("ok");
 
-        aiClient.generate(new AiPrompt("Consignes", List.of(), "Question", new SampleTools(), Map.of(),
+        aiClient.generate(new AiPrompt(AiFeature.ASSISTANT, "Consignes", List.of(), "Question", new SampleTools(), Map.of(),
                 "magasinier"));
 
         ChatOptions options = model.lastPrompt().getOptions();
@@ -137,7 +142,7 @@ class AiClientTest {
     void generate_withoutTools_proposesNoToolToTheModel() {
         model.thenReply("Rapport");
 
-        aiClient.generate(new AiPrompt("Consignes", List.of(), "{}", null, Map.of(), null));
+        aiClient.generate(new AiPrompt(AiFeature.ASSISTANT, "Consignes", List.of(), "{}", null, Map.of(), null));
 
         ToolCallingChatOptions options = (ToolCallingChatOptions) model.lastPrompt().getOptions();
         assertThat(options.getToolCallbacks()).isNullOrEmpty();
@@ -289,7 +294,7 @@ class AiClientTest {
         model.thenRespond(withUsage(toolCalls(toolCall("sampleTool", "{}")), 1_000, 50, 1_050))
                 .thenRespond(withUsage(text("Fini."), 1_200, 80, 1_280));
 
-        AiAnswer answer = aiClient.generate(new AiPrompt("Consignes", List.of(), "Question", new SampleTools(),
+        AiAnswer answer = aiClient.generate(new AiPrompt(AiFeature.ASSISTANT, "Consignes", List.of(), "Question", new SampleTools(),
                 Map.of(), "magasinier"));
 
         // 2 200 × 4 / 1 000 000 + 130 × 20 / 1 000 000 = 0,0088 + 0,0026
@@ -329,7 +334,7 @@ class AiClientTest {
     @Test
     void generate_whenNoChatClientIsAvailable_throwsNotConfigured() {
         aiClient = new AiClient(new AiChatClients(Map.of()), CONFIGURED, appSettingsService, COST_CALCULATOR,
-                Duration.ZERO);
+                aiUsageService, Duration.ZERO);
 
         assertFailure(() -> aiClient.generate(prompt("?")), AiFailure.NOT_CONFIGURED);
     }
@@ -470,6 +475,51 @@ class AiClientTest {
                 .doesNotContain("QUESTION-CONFIDENTIELLE", "RÉPONSE-CONFIDENTIELLE", "test-key");
     }
 
+    // ---------- Suivi du coût ----------
+
+    @Test
+    void generate_recordsTheCallWithItsCost() {
+        model.thenRespond(withUsage(text("ok"), 1000, 100, 1100));
+
+        aiClient.generate(prompt("?"));
+
+        // 1 000 × 4 $ / 1 000 000 + 100 × 20 $ / 1 000 000
+        verify(aiUsageService).record(AiFeature.ASSISTANT, CONFIGURED.statusOf(AiProvider.ANTHROPIC),
+                new AiCost(1000, 100, new BigDecimal("0.006000")), "OK");
+    }
+
+    /** Un refus a consommé des jetons : il compte dans la dépense. */
+    @Test
+    void generate_recordsTheCostOfAFailedCall() {
+        model.thenRespond(withUsage(textWithFinishReason("non", "refusal"), 1000, 0, 1000));
+
+        assertFailure(() -> aiClient.generate(prompt("?")), AiFailure.REFUSED);
+
+        verify(aiUsageService).record(AiFeature.ASSISTANT, CONFIGURED.statusOf(AiProvider.ANTHROPIC),
+                new AiCost(1000, 0, new BigDecimal("0.004000")), "REFUSED");
+    }
+
+    /** Sans clé, aucun appel n'est tenté : il n'y a rien à compter. */
+    @Test
+    void generate_whenNotConfigured_recordsNothing() {
+        aiClient = clientWith(NOT_CONFIGURED, Duration.ZERO);
+
+        assertFailure(() -> aiClient.generate(prompt("?")), AiFailure.NOT_CONFIGURED);
+
+        verifyNoInteractions(aiUsageService);
+    }
+
+    /** La réponse est déjà obtenue et payée : un enregistrement en panne ne doit pas en priver l'utilisateur. */
+    @Test
+    void generate_whenRecordingFails_stillReturnsTheAnswer(CapturedOutput output) {
+        doThrow(new IllegalStateException("base indisponible")).when(aiUsageService)
+                .record(any(), any(), any(), any());
+        model.thenReply("Le stock va bien.");
+
+        assertThat(aiClient.generate(prompt("?")).text()).isEqualTo("Le stock va bien.");
+        assertThat(output).contains("Coût de l'appel IA non enregistré");
+    }
+
     // ---------- Outils ----------
 
     /** Client avec cette configuration ; sans choix du responsable, le fournisseur effectif est celui par défaut. */
@@ -478,7 +528,8 @@ class AiClientTest {
                 AiProvider.ANTHROPIC, ChatClient.builder(model).build(),
                 AiProvider.GOOGLE_GEN_AI, ChatClient.builder(gemini).build()));
         givenEffectiveProvider(status.defaultProvider().orElse(null));
-        return new AiClient(chatClients, status, appSettingsService, COST_CALCULATOR, timeout);
+        return new AiClient(chatClients, status, appSettingsService, COST_CALCULATOR, aiUsageService,
+                timeout);
     }
 
     private void givenEffectiveProvider(AiProvider provider) {
@@ -486,7 +537,7 @@ class AiClientTest {
     }
 
     private static AiPrompt prompt(String question) {
-        return new AiPrompt("Consignes", List.of(), question, null, Map.of(), "magasinier");
+        return new AiPrompt(AiFeature.ASSISTANT, "Consignes", List.of(), question, null, Map.of(), "magasinier");
     }
 
     private static void assertFailure(Runnable call, AiFailure expected) {
