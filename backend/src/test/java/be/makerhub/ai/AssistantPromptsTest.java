@@ -57,6 +57,14 @@ class AssistantPromptsTest {
                         + "d'approbation, il est soumis à un responsable). »");
     }
 
+    /** L'utilisateur doit savoir ce que contient le brouillon sans l'ouvrir. */
+    @Test
+    void systemPrompt_asksToListTheDraftLines() {
+        assertThat(prompt).contains("récapitule ses lignes (produit et quantité avec son unité",
+                "toutes, même au-delà de 10", "dis combien de lignes manquent",
+                "Si lineCount dépasse addedLineCount, dis que le brouillon\n");
+    }
+
     /** Le seuil vient des paramètres de gestion, au format français : il n'est jamais écrit dans le texte. */
     @Test
     void systemPrompt_givesTheApprovalThresholdFromTheSettings() {

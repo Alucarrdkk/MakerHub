@@ -22,6 +22,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 
 import be.makerhub.IntegrationTest;
 import be.makerhub.ai.AssistantTurn;
+import be.makerhub.ai.tool.DraftPreparation.DraftLine;
 import be.makerhub.ai.tool.ProductsToOrderResult.ProductToOrder;
 import be.makerhub.common.ResourceNotFoundException;
 import be.makerhub.dashboard.DashboardService;
@@ -419,6 +420,9 @@ class AssistantToolsIntegrationTest extends IntegrationTest {
             assertThat(line.quantityOrdered()).isEqualTo(preview.proposedQuantity());
             assertThat(line.justification()).isEqualTo(preview.justification());
         });
+        // Le modèle reçoit les lignes du brouillon : il peut citer chaque quantité sans l'inventer
+        assertThat(result.lines()).containsExactlyElementsOf(detail.lines().stream()
+                .map(line -> new DraftLine(line.sku(), line.name(), line.unit(), line.quantityOrdered())).toList());
         assertThat(turn.sources()).containsExactly("Préparation d'un brouillon");
     }
 
@@ -442,6 +446,10 @@ class AssistantToolsIntegrationTest extends IntegrationTest {
         assertThat(detail.lines()).filteredOn(line -> line.productId() == tpu).singleElement()
                 .satisfies(line -> assertThat(line.quantityOrdered()).isEqualTo(2));
         assertThat(result.lineCount()).isEqualTo(detail.lineCount()).isEqualTo(expectedAdded + 1);
+        // Toutes les lignes du brouillon, y compris celle saisie à la main avant la préparation
+        assertThat(result.lines()).hasSize(expectedAdded + 1)
+                .filteredOn(line -> line.sku().equals("FIL-TPU-RED")).singleElement()
+                .satisfies(line -> assertThat(line.quantity()).isEqualTo(2));
         assertThat(draftCountOf(supplierId)).isEqualTo(1);
     }
 

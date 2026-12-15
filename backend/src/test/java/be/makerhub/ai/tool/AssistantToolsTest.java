@@ -33,6 +33,7 @@ import org.springframework.ai.tool.ToolCallback;
 import org.springframework.test.util.ReflectionTestUtils;
 
 import be.makerhub.ai.AssistantTurn;
+import be.makerhub.ai.tool.DraftPreparation.DraftLine;
 import be.makerhub.common.PageResponse;
 import be.makerhub.common.ResourceNotFoundException;
 import be.makerhub.dashboard.DashboardService;
@@ -324,18 +325,7 @@ class AssistantToolsTest {
     /** 35 lignes : 30 au plus, lineCount donne le total ; dates du jour dans le fuseau de l'atelier. */
     @Test
     void getOrderDetail_boundsLinesAndUsesTheWorkshopTimeZone() {
-        List<PurchaseOrderLineResponse> lines = IntStream.rangeClosed(1, 35)
-                .mapToObj(id -> new PurchaseOrderLineResponse((long) id, (long) id, "SKU-" + id, "Produit " + id,
-                        "pièce", 1, 10, 4, 6, new BigDecimal("1.50"), 21, new BigDecimal("15.00"), null))
-                .toList();
-        // 23 h 30 UTC le 29 = 0 h 30 le 30 à Bruxelles
-        PurchaseOrderDetail detail = new PurchaseOrderDetail(1L, "BC-2026-0001", 3L, "Visserie Express",
-                PurchaseOrderStatus.PARTIALLY_RECEIVED, Instant.parse("2026-11-29T23:30:00Z"),
-                Instant.parse("2026-11-29T23:30:00Z"), TODAY.plusDays(2), false, 35, new BigDecimal("525.00"),
-                Instant.parse("2026-11-28T23:30:00Z"), "Marc Magasinier", null, 2, "Marc Magasinier",
-                "Rita Responsable", Instant.parse("2026-11-28T10:00:00Z"), "Rita Responsable",
-                "Trop de panneaux pour ce projet", true, new BigDecimal("500.00"), lines);
-        when(purchaseOrderService.findByReference("bc-2026-0001")).thenReturn(detail);
+        when(purchaseOrderService.findByReference("bc-2026-0001")).thenReturn(orderWith35Lines());
 
         OrderDetail result = tools.getOrderDetail("bc-2026-0001", context);
 
@@ -430,7 +420,7 @@ class AssistantToolsTest {
 
         DraftPreparation result = tools.prepareDraftOrder(3L, context);
 
-        assertThat(result).isEqualTo(new DraftPreparation(false, null, "Visserie Express", 0, 0, null,
+        assertThat(result).isEqualTo(new DraftPreparation(false, null, "Visserie Express", 0, 0, null, List.of(),
                 "Aucun produit de ce fournisseur n'est à commander"));
         assertThat(turn.draftOrders()).isEmpty();
         assertThat(turn.sources()).containsExactly("Préparation d'un brouillon");
@@ -443,6 +433,7 @@ class AssistantToolsTest {
         when(supplierService.findById(3L)).thenReturn(new SupplierResponse(3L, "Visserie Express", null, null, 2));
         when(orderProposalService.generateProposalsForSupplier(3L, "magasinier"))
                 .thenReturn(new ProposalResponse(List.of(draft), 2));
+        when(purchaseOrderService.findById(draft.id())).thenReturn(orderWith35Lines());
 
         DraftPreparation result = tools.prepareDraftOrder(3L, context);
 
@@ -450,6 +441,8 @@ class AssistantToolsTest {
         assertThat(result.reference()).isEqualTo("BC-2026-0042");
         assertThat(result.addedLineCount()).isEqualTo(2);
         assertThat(result.lineCount()).isEqualTo(draft.lineCount());
+        assertThat(result.lines()).hasSize(AssistantTools.MAX_ORDER_LINES)
+                .startsWith(new DraftLine("SKU-1", "Produit 1", "pièce", 10));
         assertThat(result.message()).isEqualTo(AssistantTools.DRAFT_READY)
                 .contains("vérifié puis validé", "au-delà du seuil d'approbation, il est soumis à un responsable");
         assertThat(turn.draftOrders()).containsExactly(draft);
@@ -475,6 +468,20 @@ class AssistantToolsTest {
 
     private static List<Long> idsFromOneTo(long last) {
         return LongStream.rangeClosed(1, last).boxed().toList();
+    }
+
+    /** Bon de 35 lignes, de 10 pièces chacune. 23 h 30 UTC le 29 = 0 h 30 le 30 à Bruxelles. */
+    private static PurchaseOrderDetail orderWith35Lines() {
+        List<PurchaseOrderLineResponse> lines = IntStream.rangeClosed(1, 35)
+                .mapToObj(id -> new PurchaseOrderLineResponse((long) id, (long) id, "SKU-" + id, "Produit " + id,
+                        "pièce", 1, 10, 4, 6, new BigDecimal("1.50"), 21, new BigDecimal("15.00"), null))
+                .toList();
+        return new PurchaseOrderDetail(1L, "BC-2026-0001", 3L, "Visserie Express",
+                PurchaseOrderStatus.PARTIALLY_RECEIVED, Instant.parse("2026-11-29T23:30:00Z"),
+                Instant.parse("2026-11-29T23:30:00Z"), TODAY.plusDays(2), false, 35, new BigDecimal("525.00"),
+                Instant.parse("2026-11-28T23:30:00Z"), "Marc Magasinier", null, 2, "Marc Magasinier",
+                "Rita Responsable", Instant.parse("2026-11-28T10:00:00Z"), "Rita Responsable",
+                "Trop de panneaux pour ce projet", true, new BigDecimal("500.00"), lines);
     }
 
     private static ProductResponse product(int id) {

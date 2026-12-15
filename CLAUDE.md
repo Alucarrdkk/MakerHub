@@ -255,7 +255,7 @@ Chaque étape est vérifiée (build, tests, navigateur) avant la suivante.
 | 12 | Fiche entreprise : le nom, l'adresse et la TVA du client sur les bons de commande, dans le menu et pour l'IA | fait |
 | 13 | Assistant limité aux questions sur l'entreprise (refus fixe hors sujet, 112 seulement en cas de danger) | fait |
 | 14 | Serveur MCP exposant un outil en lecture (produits à commander), protégé par le JWT | fait |
-| 15 | Jeu de référence (golden dataset) de l'assistant et évaluation avec un vrai modèle | fait — 27 / 27 avec Claude Haiku |
+| 15 | Jeu de référence (golden dataset) de l'assistant et évaluation avec un vrai modèle | fait — dernière évaluation le 15/12/2026 : 27 / 27 avec Claude Haiku |
 | 16 | Taux de TVA par produit (0, 6, 12 ou 21 %), figé sur les lignes de bon, récapitulatif par taux sur le PDF | fait |
 | 17 | Délai de livraison par produit (le délai du fournisseur devient un délai habituel proposé à la création) | fait — évaluation golden relancée : 27 / 27 avec Claude Haiku |
 | 18 | Nouveau nom affiché : Prévistock (identifiants techniques inchangés) | fait — évaluation golden relancée : 26 / 27 avec Claude Haiku (seuil 90 % atteint) |
