@@ -216,6 +216,11 @@ Coût estimé : sous chaque réponse de l'assistant, jetons de toute la question
 dollars (`AiCostCalculator`, prix par modèle dans `app.ai.pricing` de `application.yaml`, à tenir à jour ; un modèle
 sans prix affiche « coût inconnu »). Sortie facturée = total − entrée (la réflexion de Gemini est comptée à part).
 C'est une estimation : la facture du fournisseur fait foi.
+Coût total (étape 19, V14, paquet `ai.usage`) : `AiClient` enregistre **chaque** appel, échecs compris, dans `ai_usage`
+(auteur, fonctionnalité `ASSISTANT` ou `WEEKLY_REPORT`, modèle, jetons, coût figé, issue), **jamais** la question ni la
+réponse ; si l'enregistrement échoue, la réponse est quand même renvoyée. Le **responsable seul** consulte les totaux
+(`GET /api/ai-usage/summary`, carte « Coût de l'IA » de la page Paramètres) : mois en cours, mois précédent, depuis le
+début. Un coût inconnu (NULL) est compté à part, jamais comme 0. Pas de plafond.
 
 ## Git / GitHub
 
@@ -254,3 +259,4 @@ Chaque étape est vérifiée (build, tests, navigateur) avant la suivante.
 | 16 | Taux de TVA par produit (0, 6, 12 ou 21 %), figé sur les lignes de bon, récapitulatif par taux sur le PDF | fait |
 | 17 | Délai de livraison par produit (le délai du fournisseur devient un délai habituel proposé à la création) | fait — évaluation golden relancée : 27 / 27 avec Claude Haiku |
 | 18 | Nouveau nom affiché : Prévistock (identifiants techniques inchangés) | fait — évaluation golden relancée : 26 / 27 avec Claude Haiku (seuil 90 % atteint) |
+| 19 | Coût total de l'IA conservé en base et affiché au responsable (page Paramètres) | fait |

@@ -56,6 +56,7 @@ Les droits sont vérifiés par le serveur, pas seulement masqués dans l'interfa
 | Créer, modifier, supprimer un fournisseur | non (consultation) | oui |
 | Gérer les comptes utilisateurs | non | oui |
 | Régler les paramètres de gestion (seuil d'approbation, marge, couverture, hausse inhabituelle, fournisseur d'IA) | non | oui |
+| Consulter le coût total estimé de l'IA (mois en cours, mois précédent, depuis le début) | non | oui |
 | Renseigner la fiche de l'entreprise (nom, adresse, TVA imprimés sur les bons de commande) | non | oui |
 
 ## Serveur MCP

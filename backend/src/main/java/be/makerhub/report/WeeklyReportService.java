@@ -16,6 +16,7 @@ import be.makerhub.ai.AiAnswer;
 import be.makerhub.ai.AiClient;
 import be.makerhub.ai.AiException;
 import be.makerhub.ai.AiFailure;
+import be.makerhub.ai.AiFeature;
 import be.makerhub.ai.AiPrompt;
 import be.makerhub.ai.AiStatus;
 import be.makerhub.common.PageResponse;
@@ -114,7 +115,7 @@ public class WeeklyReportService {
         // Le JSON est le message de l'utilisateur ; aucun outil : le modèle ne peut ni chercher ni écrire.
         // Rédigé par le fournisseur effectif (choisi par le responsable), comme les réponses de l'assistant
         String systemPrompt = WeeklyReportPrompts.systemPrompt(companyProfileService.current().name());
-        AiAnswer answer = aiClient.generate(new AiPrompt(systemPrompt, List.of(),
+        AiAnswer answer = aiClient.generate(new AiPrompt(AiFeature.WEEKLY_REPORT, systemPrompt, List.of(),
                 jsonMapper.writeValueAsString(facts), null, Map.of(), username));
         if (answer.truncated()) {
             log.warn("Rapport hebdomadaire de la semaine du {} incomplet : rédaction coupée par la limite de jetons",

@@ -96,8 +96,8 @@ public class AssistantService {
                 companyProfileService.current().name(), user.getFullName(), user.getRole(),
                 appSettingsService.current());
         try {
-            AiAnswer answer = aiClient.generate(new AiPrompt(systemPrompt, toMessages(history), request.message(),
-                    assistantTools, Map.of(AssistantTurn.CONTEXT_KEY, turn), username));
+            AiAnswer answer = aiClient.generate(new AiPrompt(AiFeature.ASSISTANT, systemPrompt, toMessages(history),
+                    request.message(), assistantTools, Map.of(AssistantTurn.CONTEXT_KEY, turn), username));
             AiCost cost = answer.cost();
             return new AssistantChatResponse(answer.text(), turn.draftOrders(), turn.sources(), answer.truncated(),
                     answer.provider().id(), answer.model(), cost.inputTokens(), cost.outputTokens(),

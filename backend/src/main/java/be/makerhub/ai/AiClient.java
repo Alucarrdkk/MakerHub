@@ -30,6 +30,7 @@ import org.springframework.ai.model.tool.ToolCallLimitExceededException;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
+import be.makerhub.ai.usage.AiUsageService;
 import be.makerhub.settings.AppSettingsService;
 
 /**
@@ -43,6 +44,7 @@ import be.makerhub.settings.AppSettingsService;
  * - interprète la fin de la réponse (refus, limite d'outils, réponse coupée) ;
  * - traduit toute erreur en AiException, avec un message français prêt à afficher ;
  * - calcule le coût estimé de l'appel (AiCostCalculator), à partir des jetons renvoyés par le fournisseur ;
+ * - enregistre l'appel et son coût (AiUsageService), pour le total affiché au responsable ;
  * - journalise une ligne par appel (fournisseur, modèle, durée, jetons, coût, issue), JAMAIS la clé ni le contenu échangé.
  *
  * Aucune température, top_p, top_k ni tool_choice n'est fixée ici : claude-opus-5-5 les refuse (erreur 400),
@@ -82,6 +84,7 @@ public class AiClient {
     // Source du fournisseur effectif. Pas de cycle : AppSettingsService ne dépend que d'AiStatus côté IA
     private final AppSettingsService appSettingsService;
     private final AiCostCalculator costCalculator;
+    private final AiUsageService aiUsageService;
     private final Duration requestTimeout;
 
     /**
@@ -96,11 +99,13 @@ public class AiClient {
      * @param requestTimeout échéance globale d'un appel ; 0 = pas d'échéance, appel dans le thread courant (tests)
      */
     public AiClient(AiChatClients chatClients, AiStatus aiStatus, AppSettingsService appSettingsService,
-                    AiCostCalculator costCalculator, @Value("${app.ai.request-timeout}") Duration requestTimeout) {
+                    AiCostCalculator costCalculator, AiUsageService aiUsageService,
+                    @Value("${app.ai.request-timeout}") Duration requestTimeout) {
         this.chatClients = chatClients;
         this.aiStatus = aiStatus;
         this.appSettingsService = appSettingsService;
         this.costCalculator = costCalculator;
+        this.aiUsageService = aiUsageService;
         this.requestTimeout = requestTimeout;
     }
 
@@ -119,11 +124,11 @@ public class AiClient {
             response = callWithDeadline(() -> call(chatClient, prompt));
             AiCost cost = costOf(target, response);
             AiAnswer answer = toAnswer(response, target, cost);
-            logCall(prompt, target, start, cost, answer.truncated() ? "TRUNCATED" : "OK");
+            trackCall(prompt, target, start, cost, answer.truncated() ? "TRUNCATED" : "OK");
             return answer;
         } catch (AiException exception) {
-            // Un appel en échec peut avoir consommé des jetons (et donc coûté) : ils sont journalisés aussi
-            logCall(prompt, target, start, costOf(target, response), exception.getFailure().name());
+            // Un appel en échec peut avoir consommé des jetons (et donc coûté) : ils sont suivis aussi
+            trackCall(prompt, target, start, costOf(target, response), exception.getFailure().name());
             throw exception;
         }
     }
@@ -290,6 +295,17 @@ public class AiClient {
         Map<String, Object> metadata = generation.getOutput().getMetadata();
         return metadata.keySet().stream().anyMatch(CLAUDE_REASONING_METADATA_KEYS::contains)
                 || Boolean.TRUE.equals(metadata.get(GEMINI_THOUGHT_METADATA_KEY));
+    }
+
+    /** Suit un appel terminé, réussi ou non : une ligne dans le journal, une ligne en base pour le total des coûts. */
+    private void trackCall(AiPrompt prompt, AiProviderStatus target, long start, AiCost cost, String outcome) {
+        logCall(prompt, target, start, cost, outcome);
+        try {
+            aiUsageService.record(prompt.feature(), prompt.username(), target, cost, outcome);
+        } catch (RuntimeException exception) {
+            // La réponse est déjà obtenue (et payée) : un suivi en panne ne doit pas en priver l'utilisateur
+            log.warn("Coût de l'appel IA non enregistré : {}", exception.getMessage());
+        }
     }
 
     /**
