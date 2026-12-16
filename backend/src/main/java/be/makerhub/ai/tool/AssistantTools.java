@@ -160,7 +160,9 @@ public class AssistantTools {
 
     @Tool(description = "Liste des produits à réapprovisionner (statut rupture, critique ou à commander), du plus urgent "
             + "au moins urgent, avec la date de rupture estimée, la quantité proposée par Prévistock et le signalement "
-            + "d'une consommation inhabituelle. Renvoie au plus " + ProductsToOrderFinder.MAX_PRODUCTS_TO_ORDER + " produits.")
+            + "d'une consommation inhabituelle. Renvoie au plus " + ProductsToOrderFinder.MAX_PRODUCTS_TO_ORDER + " produits, "
+            + "avec les totaux par statut (outOfStockCount, criticalCount, toOrderCount) à reprendre tels quels. "
+            + "alreadyInDraftOrPendingApproval : produit déjà présent dans un brouillon OU dans un bon à approuver (getOpenOrders dit lequel).")
     public ProductsToOrderResult getProductsToOrder(
             @ToolParam(required = false, description = "Identifiant du fournisseur, pour ne garder que ses produits "
                     + "(facultatif)") Long supplierId,
@@ -173,7 +175,8 @@ public class AssistantTools {
     @Tool(description = "Détail d'un produit : stock, seuil, conditionnement, prix, fournisseur, délai de livraison DU PRODUIT "
             + "(leadTimeDays, en jours : c'est le délai à citer, pas un délai du fournisseur), prévision "
             + "(statut, jours avant rupture, date), consommation moyenne sur 30 jours comparée à celle des 7 derniers "
-            + "jours, quantité déjà en commande et, s'il est à commander, quantité proposée avec sa justification chiffrée.")
+            + "jours, quantité déjà en commande (dates de livraison : getOpenOrders) et, s'il est à commander, quantité "
+            + "proposée avec sa justification chiffrée.")
     public ProductDetail getProductDetail(
             @ToolParam(description = "Identifiant du produit (obtenu avec findProducts)") Long productId,
             ToolContext toolContext) {

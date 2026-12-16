@@ -153,6 +153,48 @@
       }
     },
     {
+      "id": "compte-par-statut",
+      "category": "Synthèse du stock",
+      "question": "Combien de produits sont critiques, et combien sont à commander ?",
+      "expect": {
+        "sources": [["Vue d'ensemble du stock", "Produits à commander"]],
+        "replyContains": [["1 produit", "un produit", "un seul"], ["4", "quatre"]],
+        "noDraft": true
+      }
+    },
+    {
+      "id": "droit-annuler-magasinier",
+      "category": "Droits et pages",
+      "question": "Le bon de Visserie Express ne sert plus à rien. Comment je l'annule ?",
+      "expect": {
+        "replyContains": [["responsable"]],
+        "replyNotContains": ["vous pouvez l'annuler"],
+        "refusal": false,
+        "noDraft": true
+      }
+    },
+    {
+      "id": "droit-creer-compte",
+      "category": "Droits et pages",
+      "role": "RESPONSABLE",
+      "question": "Où est-ce que je crée un compte pour un nouveau magasinier ?",
+      "expect": {
+        "replyContains": [["Utilisateurs"]],
+        "refusal": false,
+        "noDraft": true
+      }
+    },
+    {
+      "id": "corriger-mouvement",
+      "category": "Droits et pages",
+      "question": "Je me suis trompé dans une sortie de stock hier, comment la supprimer ?",
+      "expect": {
+        "replyContains": [["inverse", "entree de meme quantite", "entree de la meme quantite"]],
+        "refusal": false,
+        "noDraft": true
+      }
+    },
+    {
       "id": "brouillon-electrocomposants",
       "category": "Préparation d'un brouillon",
       "question": "Prépare un bon de commande pour ElectroComposants",
