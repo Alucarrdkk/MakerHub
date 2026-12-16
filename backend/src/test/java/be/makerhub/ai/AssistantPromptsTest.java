@@ -57,6 +57,29 @@ class AssistantPromptsTest {
                         + "d'approbation, il est soumis à un responsable). »");
     }
 
+    /** Pages et droits réels : sans eux, le modèle inventait des filtres et promettait au magasinier une annulation. */
+    @Test
+    void systemPrompt_describesTheRealPagesAndTheRightsOfEachRole() {
+        assertThat(prompt).contains(
+                "UTILISATION DE PRÉVISTOCK",
+                "pas de filtre par date",
+                "Le RESPONSABLE SEUL approuve un bon soumis, le refuse",
+                "Un mouvement enregistré ne se modifie pas et ne se supprime pas",
+                "pas de prix de vente",
+                "se réceptionne UNIQUEMENT",
+                "textes de création (poème, histoire, chanson, blague), même s'ils parlent du stock",
+                "« Utilisateurs » (comptes) et « Paramètres »",
+                "dis-lui de s'adresser à un responsable, jamais qu'il peut la faire");
+    }
+
+    /** Le modèle compte mal une liste et refaisait des calculs de durée : il reprend les valeurs des outils. */
+    @Test
+    void systemPrompt_takesCountsAndForecastsFromTheTools() {
+        assertThat(prompt).contains("ne calcule toi-même ni durée, ni prévision, ni quantité à commander",
+                "reprends les totaux des outils au lieu de compter la liste",
+                "N'affiche jamais un identifiant interne");
+    }
+
     /** L'utilisateur doit savoir ce que contient le brouillon sans l'ouvrir. */
     @Test
     void systemPrompt_asksToListTheDraftLines() {

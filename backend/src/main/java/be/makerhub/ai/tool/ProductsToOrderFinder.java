@@ -38,7 +38,7 @@ public class ProductsToOrderFinder {
 
     /**
      * Produits dont la prévision n'est pas OK, du plus urgent au moins urgent, avec la quantité proposée par
-     * Prévistock. Liste bornée à 20 produits ; totalCount donne le nombre total.
+     * Prévistock. Liste bornée à 20 produits ; totalCount et les totaux par statut comptent tous les produits trouvés.
      *
      * @param supplierId fournisseur dont on ne garde que les produits ; null = tous les fournisseurs
      */
@@ -52,7 +52,16 @@ public class ProductsToOrderFinder {
                 .map(forecast -> toProductToOrder(forecast, previewByProduct.get(forecast.productId())))
                 .filter(product -> supplierId == null || supplierId.equals(product.supplierId()))
                 .toList();
-        return new ProductsToOrderResult(products.size(), products.stream().limit(MAX_PRODUCTS_TO_ORDER).toList());
+        return new ProductsToOrderResult(products.size(),
+                countByStatus(products, ForecastStatus.OUT_OF_STOCK),
+                countByStatus(products, ForecastStatus.CRITICAL),
+                countByStatus(products, ForecastStatus.TO_ORDER),
+                products.stream().limit(MAX_PRODUCTS_TO_ORDER).toList());
+    }
+
+    private static long countByStatus(List<ProductToOrder> products, ForecastStatus status) {
+        String label = StatusLabels.of(status);
+        return products.stream().filter(product -> product.status().equals(label)).count();
     }
 
     private static ProductToOrder toProductToOrder(ForecastResponse forecast, ProposalPreview preview) {
