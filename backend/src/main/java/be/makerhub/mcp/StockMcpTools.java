@@ -28,7 +28,8 @@ public class StockMcpTools {
             + "« rupture », « critique » ou « à commander »), du plus urgent au moins urgent, avec le stock actuel, "
             + "la consommation moyenne par jour, la date de rupture estimée, la quantité déjà en commande et la "
             + "quantité proposée par Prévistock (arrondie au conditionnement ; 0 si le besoin est déjà couvert). "
-            + "Renvoie au plus " + ProductsToOrderFinder.MAX_PRODUCTS_TO_ORDER + " produits ; totalCount donne le nombre total. Ne crée aucun bon de commande.")
+            + "Renvoie au plus " + ProductsToOrderFinder.MAX_PRODUCTS_TO_ORDER + " produits ; totalCount donne le nombre total, "
+            + "outOfStockCount, criticalCount et toOrderCount le détail par statut. Ne crée aucun bon de commande.")
     public ProductsToOrderResult getProductsToOrder(
             @ToolParam(required = false, description = "Identifiant du fournisseur, pour ne garder que ses produits "
                     + "(facultatif)") Long supplierId) {

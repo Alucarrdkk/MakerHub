@@ -232,6 +232,8 @@ class AssistantToolsTest {
         ProductsToOrderResult result = tools.getProductsToOrder(null, context);
 
         assertThat(result.totalCount()).isEqualTo(25);
+        // Le total par statut porte sur les 25 produits, pas seulement sur les 20 renvoyés
+        assertThat(result.toOrderCount()).isEqualTo(25);
         assertThat(result.products()).hasSize(ProductsToOrderFinder.MAX_PRODUCTS_TO_ORDER)
                 .extracting(ProductsToOrderResult.ProductToOrder::productId)
                 .containsExactlyElementsOf(idsFromOneTo(20));
@@ -248,6 +250,10 @@ class AssistantToolsTest {
         ProductsToOrderResult result = tools.getProductsToOrder(7L, context);
 
         assertThat(result.totalCount()).isEqualTo(2);
+        // Le produit en rupture appartient à un autre fournisseur : il n'est pas compté
+        assertThat(result.outOfStockCount()).isZero();
+        assertThat(result.criticalCount()).isEqualTo(1);
+        assertThat(result.toOrderCount()).isEqualTo(1);
         assertThat(result.products()).extracting(ProductsToOrderResult.ProductToOrder::productId)
                 .containsExactly(1L, 3L);
         assertThat(result.products()).extracting(ProductsToOrderResult.ProductToOrder::status)

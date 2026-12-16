@@ -185,6 +185,9 @@ Swagger : http://localhost:8080/swagger-ui.html — serveur MCP : http://localho
   l'application). Hors sujet : refus par la phrase fixe `OFF_TOPIC_REFUSAL`, sans outil ; si le message décrit un danger
   immédiat, seule la phrase `EMERGENCY_SENTENCE` (« appelez le 112 ») s'ajoute, même à une demande mixte, dont seule la partie
   métier est traitée. C'est une consigne, pas un filtre infaillible.
+- Mode d'emploi donné à l'assistant (bloc « UTILISATION DE PRÉVISTOCK » de `AssistantPrompts`) : pages, filtres et droits réels
+  de chaque rôle. Sans lui, le modèle invente. Le **tenir à jour** quand une page, un filtre ou un droit change. Les totaux
+  par statut viennent des outils (`ProductsToOrderResult`), jamais d'un comptage par le modèle.
 - Serveur MCP (paquet `mcp`, `spring.ai.mcp.server` dans `application.yaml`) : protocole `STATELESS` (chaque requête
   JSON-RPC est indépendante), point d'accès `/api/mcp`, protégé par le JWT comme le reste de l'API (401 sans jeton).
   **Un seul outil, en lecture** : `getProductsToOrder` (`StockMcpTools`), publié par le seul `ToolCallbackProvider` de
@@ -208,7 +211,7 @@ Modèles surchargeables par `ANTHROPIC_MODEL` (défaut `claude-opus-5-5`) et `GE
 Le `.env` est lu comme fichier de propriétés : une variable laissée vide vaut « vide », pas la valeur par défaut
 (clés à `not-set`, lignes de modèle commentées, voir `.env.example`). Sans clé (valeur `not-set`), l'application fonctionne et l'IA répond « assistant non configuré » (HTTP 503) ;
 les tests n'utilisent ni clé ni réseau. Seule exception, lancée à la demande : l'évaluation sur le **jeu de référence**
-(golden dataset, `src/test/resources/golden/assistant-golden.json`, 27 cas notés par `GoldenChecker` sur les sources
+(golden dataset, `src/test/resources/golden/assistant-golden.json`, 31 cas notés par `GoldenChecker` sur les sources
 consultées, les brouillons et des faits attendus ; rapport `target/golden-report.md`, seuil 90 %, Claude Haiku par
 défaut). La relancer après tout changement de consignes ou de modèle. Ne jamais définir `temperature`, `top-p`, `top-k` ni `tool-choice`
 (refusés par `claude-opus-5-5`). Conception : `docs/architecture/assistant-ia.md` et `docs/adr/`.
